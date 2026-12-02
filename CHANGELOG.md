@@ -6,6 +6,9 @@ Zenodo with its own DOI.
 
 ## [Unreleased]
 
+- **PRISMA.** The boxes of the diagram are wider and as tall as their text
+  needs: long source names and exclusion reasons no longer run out of
+  their box, and the rows below move down.
 - **Exports.** The decision log, the PRISMA counts and the records export
   can be limited to one or more imported files, for example to report each
   search of a review on its own; the records export names the file of each

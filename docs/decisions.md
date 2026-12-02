@@ -1078,3 +1078,19 @@ record lists counted a database once more for each of its records merged as a du
 kept record lists the sources of its duplicates, which also count through their own records,
 so the sources added up to more than the records identified.
 
+## D-58 · 2026-12-02 · decided · A PRISMA diagram that fits its text
+
+**Decision.** In the PRISMA diagram, a box is as tall as its text needs and never less than in
+the official template; a row takes the height of its tallest box and the rows below move down.
+Lines are broken by their measured width (the advance widths of Arial, with 4 % of room for a
+fallback font) rather than by a count of characters, a word wider than a line is cut, and
+"(n = 12)" stays whole. Boxes are 240 px wide instead of the template's 198 px; the font stays
+at 9 pt. In the variants with other methods, the box of reports excluded from those methods
+keeps its own height. Names are escaped once (a source or a reason holding "&" was escaped
+twice).
+
+**Why.** The height of the boxes of sources and of exclusion reasons was computed from the
+number of entries, so a reason long enough to break over lines ran out of its box, above and
+below. Wider boxes break fewer lines and keep the figure compact; a smaller font would be hard
+to read once the figure is reduced to the width of a journal column.
+
