@@ -2,7 +2,8 @@
 prisma.py — PRISMA 2020 flow diagram as SVG, following the official templates
 (prisma-statement.org, CC BY 4.0): white boxes with black borders, black
 arrows with triangular heads, Arial 9 pt, rounded phase bands "Identification /
-Screening / Included" and column headers in the template's light blue.
+Screening / Included" and column headers in the template's light blue. Boxes
+are a little wider than the template's and grow with their text (D-58).
 
     svg = prisma.render_svg(counts, variant="new_v2", lang="en")
 
@@ -16,16 +17,19 @@ from __future__ import annotations
 
 import html
 import re
+import unicodedata
 
 VARIANTS = ("new_v1", "new_v2", "updated_v1", "updated_v2")
 PX = 96                           # inches -> pixels, as in the Word templates
 BAND_FILL = "#9DC3E6"             # Office "Blue, Accent 5, Lighter 40 %" used by the templates
 FONT = "Arial, Helvetica, sans-serif"
 FONT_PX = 12                      # 9 pt
-BOX_W = round(2.064 * PX)         # 198 px, the template's box width
+BOX_W = round(2.5 * PX)           # 240 px: wider than the template's 198 px, so that source names
+                                  # and exclusion reasons break over fewer lines
+PREV_W = round(1.9 * PX)          # the "previous studies" column of updated reviews
 BAND_W = round(0.287 * PX)        # 28 px
 ROW_H = {"id": round(1.36 * PX), "one": round(0.576 * PX), "inc": round(0.792 * PX)}
-GAP_X = round(0.66 * PX)          # horizontal gap between boxes (3.33 - 0.61 - 2.06 in)
+GAP_X = round(0.66 * PX)          # horizontal gap between boxes, as in the template
 MARGIN = 12
 
 _L = {
@@ -77,21 +81,58 @@ _L = {
 
 
 _NBSP = "\u00a0"
+LINE_H = FONT_PX + 3              # one line of text
+PAD_X, PAD_Y = 7, 7               # between a box's border and its text
+
+# Advance widths of Arial (thousandths of the font size): a box is as tall as its text needs,
+# so lines are measured rather than counted in characters. Accented letters measure as their
+# base letter, anything else as a digit.
+_WIDTHS = {**dict.fromkeys(" !,./:;I[\\]ft", 278), **dict.fromkeys("ijl", 222), **dict.fromkeys("()-r`", 333),
+           **dict.fromkeys("ckssvxyzJ", 500), **dict.fromkeys("FTZ", 611), **dict.fromkeys("ABEKPSVXY&", 667),
+           **dict.fromkeys("CDHNRUw", 722), **dict.fromkeys("GOQ", 778), **dict.fromkeys("Mm", 833),
+           **dict.fromkeys("+<=>~", 584), "L": 556, "W": 944, "%": 889, "@": 1015, "'": 191, '"': 355, "*": 389,
+           "|": 260, "{": 334, "}": 334, "^": 469, _NBSP: 278}
+_SAFETY = 1.04                    # a little room for a fallback font, wider than Arial
 
 
-def _wrap(text: str, max_chars: int = 32) -> list[str]:
+def _text_w(text: str) -> float:
+    """The width in pixels of a line of text, at the diagram's font size."""
+    plain = unicodedata.normalize("NFD", text)
+    units = sum(_WIDTHS.get(ch, 556) for ch in plain if not unicodedata.combining(ch))
+    return units * FONT_PX / 1000 * _SAFETY
+
+
+def _wrap(text: str, max_w: float) -> list[str]:
+    """`text` broken into lines no wider than `max_w` pixels; a word wider than a line is cut."""
     # keep "(n = 1234)" on one line, as the template does
     text = re.sub(r"\((n = [^)]*)\)", lambda m: "(" + m.group(1).replace(" ", _NBSP) + ")", text)
-    words, lines, cur = [w for w in text.split(" ") if w], [], ""   # NBSP is not a separator
-    for w in words:
-        if cur and len(cur) + 1 + len(w) > max_chars:
+    lines, cur = [], ""
+    for word in (w for w in text.split(" ") if w):                   # NBSP is not a separator
+        while _text_w(word) > max_w and len(word) > 1:
+            if cur:
+                lines.append(cur)
+                cur = ""
+            cut = next((i for i in range(len(word) - 1, 1, -1) if _text_w(word[:i]) <= max_w), 1)
+            lines.append(word[:cut])
+            word = word[cut:]
+        if cur and _text_w(f"{cur} {word}") > max_w:
             lines.append(cur)
-            cur = w
+            cur = word
         else:
-            cur = f"{cur} {w}".strip()
+            cur = f"{cur} {word}".strip()
     if cur:
         lines.append(cur)
     return lines or [""]
+
+
+def _fit(lines: list[str], w: int) -> list[str]:
+    """The lines of a box `w` wide, wrapped to its inner width."""
+    return [piece for ln in lines for piece in _wrap(str(ln), w - 2 * PAD_X)]
+
+
+def _height(lines: list[str], w: int, least: int = 0) -> int:
+    """The height a box `w` wide needs for its text, never less than `least`."""
+    return max(least, LINE_H * len(_fit(lines, w)) + 2 * PAD_Y)
 
 
 class _Canvas:
@@ -101,25 +142,19 @@ class _Canvas:
         self.h = 0
 
     def box(self, x: int, y: int, w: int, h: int, lines: list[str], fill: str = "#FFFFFF",
-            rounded: bool = False, bold_first: bool = False, align: str = "left") -> tuple[int, int, int, int]:
+            rounded: bool = False, align: str = "left") -> tuple[int, int, int, int]:
         self.w, self.h = max(self.w, x + w), max(self.h, y + h)
         rx = ' rx="6" ry="6"' if rounded else ""
         self.parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{fill}" stroke="#000" '
                           f'stroke-width="1"{rx}/>')
-        wrapped: list[tuple[str, bool]] = []
-        for i, ln in enumerate(lines):
-            for piece in _wrap(ln, max(10, int(w / 6.2))):
-                wrapped.append((piece, bold_first and i == 0))
-        line_h = FONT_PX + 3
-        total = line_h * len(wrapped)
-        ty = y + (h - total) / 2 + FONT_PX - 1
-        for piece, bold in wrapped:
-            tx = x + 7 if align == "left" else x + w / 2
+        wrapped = _fit(lines, w)
+        ty = y + (h - LINE_H * len(wrapped)) / 2 + FONT_PX - 1
+        for piece in wrapped:
+            tx = x + PAD_X if align == "left" else x + w / 2
             anchor = "start" if align == "left" else "middle"
-            weight = ' font-weight="bold"' if bold else ""
             self.parts.append(f'<text x="{tx:.1f}" y="{ty:.1f}" font-family="{FONT}" font-size="{FONT_PX}" '
-                              f'text-anchor="{anchor}"{weight}>{html.escape(piece)}</text>')
-            ty += line_h
+                              f'text-anchor="{anchor}">{html.escape(piece)}</text>')
+            ty += LINE_H
         return x, y, w, h
 
     def band(self, x: int, y_top: int, y_bottom: int, label: str) -> None:
@@ -159,6 +194,9 @@ def _n(c: dict, key: str) -> int:
 
 
 def render_svg(counts: dict, variant: str = "new_v1", lang: str = "en") -> str:
+    """The flow diagram of `counts`. Every box is at least as tall as in the template and as
+    tall as its text needs: a row takes the height of its tallest box, and the rows below move
+    down, so that long source names or exclusion reasons never run out of their box."""
     if variant not in VARIANTS:
         raise ValueError(f"variant must be one of {VARIANTS}")
     L = _L.get(lang, _L["en"])
@@ -167,109 +205,123 @@ def render_svg(counts: dict, variant: str = "new_v1", lang: str = "en") -> str:
     cv = _Canvas()
     N = L["n"]
 
+    def n(label: str, key: str) -> str:
+        return f"{L[label]} ({N} = {_n(c, key)})"
+
     # Columns (left to right): [previous] | identified | removed/excluded | [other identified | other not retrieved]
+    prev_w = PREV_W
     x = MARGIN + BAND_W + 14
     col_prev = x if updated else None
     if updated:
-        x += round(1.59 * PX) + 18
+        x += prev_w + 18
     col1 = x
     col2 = col1 + BOX_W + GAP_X
     col3 = col2 + BOX_W + GAP_X if other else None
     col4 = col3 + BOX_W + GAP_X if other else None
+    wide = 2 * BOX_W + GAP_X
 
-    # Rows
-    y_head = MARGIN
-    y_id = y_head + 28 + 10
-    h_id = ROW_H["id"]
-    y_scr = y_id + h_id + 40
-    h1 = ROW_H["one"]
-    y_sought = y_scr + h1 + 36
-    y_assessed = y_sought + h1 + 36
+    # What each box says
+    sources = c.get("by_source") or {}
+    identified = [L["identified"], f"{L['databases']} ({N} = {_n(c, 'identified')})", f"{L['registers']} ({N} = 0)"]
+    if sources and len(sources) <= 6:
+        identified = [L["identified"]] + [f"{k} ({N} = {v})" for k, v in sources.items()]
+    removed = [L["removed"], n("dup", "duplicates_removed"), n("auto", "automation_excluded"), n("other_removed", "other_removed")]
+    other_identified = [L["other_identified"], n("websites", "other_websites"), n("organisations", "other_organisations"),
+                        n("citation", "other_citation")]
+    previous = [n("prev_studies", "previous_studies"), n("prev_reports", "previous_reports")]
     reasons = c.get("ft_excluded_reasons") or {}
-    h_excl = max(round(1.24 * PX), 40 + 15 * (len(reasons) + 1))
-    y_inc = y_assessed + max(h1, h_excl) + 40
-    h_inc = ROW_H["inc"]
+    excluded = [L["reports_excluded"]] + [f"{k} ({N} = {v})" for k, v in reasons.items()]
+    if not reasons:
+        excluded += [f"Reason {i} ({N} = 0)" for i in (1, 2, 3)]
+    other_excluded = [L["reports_excluded"], f"Reason 1 ({N} = 0)", f"Reason 2 ({N} = 0)"]
+    headers = [(col1, wide, L["id_header_db_new"] if updated else L["id_header_db"])]
+    if other:
+        headers.append((col3, wide, L["id_header_other_new"] if updated else L["id_header_other"]))
+    if updated:
+        headers.append((col_prev, prev_w, L["prev_header"]))
+    if updated:
+        included = [n("new_included_studies", "included"), n("new_included_reports", "reports_included")]
+    else:
+        included = [n("included_studies", "included"), n("included_reports", "reports_included")]
+    total = [f"{L['total_studies']} ({N} = {_n(c, 'included') + _n(c, 'previous_studies')})",
+             f"{L['total_reports']} ({N} = {_n(c, 'reports_included') + _n(c, 'previous_reports')})"]
+
+    def row(least: int, *boxes: list[str], w: int = BOX_W) -> int:
+        """The height of a row: the template's, or that of its tallest box."""
+        return max(_height(lines, w, least) for lines in boxes)
+
+    # Heights, then rows from top to bottom
+    h_head = max(_height([label], w, 28) for _, w, label in headers)
+    h_id = row(ROW_H["id"], identified, removed, *([other_identified] if other else []))
+    if updated:
+        h_id = max(h_id, _height(previous, prev_w))
+    h_scr = row(ROW_H["one"], [n("screened", "screened")], [n("excluded", "ta_excluded")])
+    h_sought = row(ROW_H["one"], [n("sought", "sought")], [n("not_retrieved", "not_retrieved")],
+                   *([[n("sought", "other_sought")], [n("not_retrieved", "other_not_retrieved")]] if other else []))
+    h_assessed = row(ROW_H["one"], [n("assessed", "assessed")], *([[n("assessed", "other_assessed")]] if other else []))
+    h_excl = row(max(round(1.24 * PX), h_assessed), excluded)
+    h_excl_other = row(max(round(1.24 * PX), h_assessed), other_excluded)
+    h_inc = row(ROW_H["inc"], included, *([total] if updated else []))
+    y_head = MARGIN
+    y_id = y_head + h_head + 10
+    y_scr = y_id + h_id + 40
+    y_sought = y_scr + h_scr + 36
+    y_assessed = y_sought + h_sought + 36
+    y_inc = y_assessed + (max(h_excl, h_excl_other) if other else h_excl) + 40
+    mid1 = col1 + BOX_W / 2
 
     # Headers
-    hdr_db = L["id_header_db_new"] if updated else L["id_header_db"]
-    cv.box(col1, y_head, 2 * BOX_W + GAP_X, 28, [hdr_db], fill=BAND_FILL, rounded=True, align="center")
-    if other:
-        cv.box(col3, y_head, 2 * BOX_W + GAP_X, 28, [L["id_header_other_new"] if updated else L["id_header_other"]],
-               fill=BAND_FILL, rounded=True, align="center")
-    if updated:
-        cv.box(col_prev, y_head, round(1.59 * PX), 28, [L["prev_header"]], fill=BAND_FILL, rounded=True, align="center")
+    for hx, hw, label in headers:
+        cv.box(hx, y_head, hw, h_head, [label], fill=BAND_FILL, rounded=True, align="center")
 
     # Identification row
-    sources = c.get("by_source") or {}
-    id_lines = [L["identified"], f"{L['databases']} ({N} = {_n(c, 'identified')})", f"{L['registers']} ({N} = 0)"]
-    if sources and len(sources) <= 6:
-        id_lines = [L["identified"]] + [f"{html.escape(str(k))} ({N} = {v})" for k, v in sources.items()]
-    h_id = max(h_id, 22 + 15 * len(id_lines))
-    cv.box(col1, y_id, BOX_W, h_id, id_lines)
-    cv.box(col2, y_id, BOX_W, h_id, [L["removed"], f"{L['dup']} ({N} = {_n(c, 'duplicates_removed')})",
-                                     f"{L['auto']} ({N} = {_n(c, 'automation_excluded')})",
-                                     f"{L['other_removed']} ({N} = {_n(c, 'other_removed')})"])
+    cv.box(col1, y_id, BOX_W, h_id, identified)
+    cv.box(col2, y_id, BOX_W, h_id, removed)
     cv.arrow(col1 + BOX_W, y_id + h_id / 2, col2, y_id + h_id / 2)
     if other:
-        cv.box(col3, y_id, BOX_W, h_id, [L["other_identified"], f"{L['websites']} ({N} = {_n(c, 'other_websites')})",
-                                         f"{L['organisations']} ({N} = {_n(c, 'other_organisations')})",
-                                         f"{L['citation']} ({N} = {_n(c, 'other_citation')})"])
+        cv.box(col3, y_id, BOX_W, h_id, other_identified)
     if updated:
-        cv.box(col_prev, y_id, round(1.59 * PX), h_id, [f"{L['prev_studies']} ({N} = {_n(c, 'previous_studies')})",
-                                                        f"{L['prev_reports']} ({N} = {_n(c, 'previous_reports')})"])
+        cv.box(col_prev, y_id, prev_w, h_id, previous)
     cv.band(MARGIN, y_id, y_id + h_id, L["identification"])
 
     # Screening rows
-    y_scr = y_id + h_id + 40
-    y_sought = y_scr + h1 + 36
-    y_assessed = y_sought + h1 + 36
-    y_inc = y_assessed + max(h1, h_excl) + 40
-    cv.box(col1, y_scr, BOX_W, h1, [f"{L['screened']} ({N} = {_n(c, 'screened')})"])
-    cv.box(col2, y_scr, BOX_W, h1, [f"{L['excluded']} ({N} = {_n(c, 'ta_excluded')})"])
-    cv.arrow(col1 + BOX_W / 2, y_id + h_id, col1 + BOX_W / 2, y_scr)
-    cv.arrow(col1 + BOX_W, y_scr + h1 / 2, col2, y_scr + h1 / 2)
-    cv.box(col1, y_sought, BOX_W, h1, [f"{L['sought']} ({N} = {_n(c, 'sought')})"])
-    cv.box(col2, y_sought, BOX_W, h1, [f"{L['not_retrieved']} ({N} = {_n(c, 'not_retrieved')})"])
-    cv.arrow(col1 + BOX_W / 2, y_scr + h1, col1 + BOX_W / 2, y_sought)
-    cv.arrow(col1 + BOX_W, y_sought + h1 / 2, col2, y_sought + h1 / 2)
-    excl_lines = [f"{L['reports_excluded']}"] + [f"{html.escape(str(k))} ({N} = {v})" for k, v in reasons.items()]
-    if not reasons:
-        excl_lines += [f"Reason 1 ({N} = 0)", f"Reason 2 ({N} = 0)", f"Reason 3 ({N} = 0)"]
-    cv.box(col1, y_assessed, BOX_W, h1, [f"{L['assessed']} ({N} = {_n(c, 'assessed')})"])
-    cv.box(col2, y_assessed, BOX_W, h_excl, excl_lines)
-    cv.arrow(col1 + BOX_W / 2, y_sought + h1, col1 + BOX_W / 2, y_assessed)
-    cv.arrow(col1 + BOX_W, y_assessed + h1 / 2, col2, y_assessed + h1 / 2)
+    cv.box(col1, y_scr, BOX_W, h_scr, [n("screened", "screened")])
+    cv.box(col2, y_scr, BOX_W, h_scr, [n("excluded", "ta_excluded")])
+    cv.arrow(mid1, y_id + h_id, mid1, y_scr)
+    cv.arrow(col1 + BOX_W, y_scr + h_scr / 2, col2, y_scr + h_scr / 2)
+    cv.box(col1, y_sought, BOX_W, h_sought, [n("sought", "sought")])
+    cv.box(col2, y_sought, BOX_W, h_sought, [n("not_retrieved", "not_retrieved")])
+    cv.arrow(mid1, y_scr + h_scr, mid1, y_sought)
+    cv.arrow(col1 + BOX_W, y_sought + h_sought / 2, col2, y_sought + h_sought / 2)
+    cv.box(col1, y_assessed, BOX_W, h_assessed, [n("assessed", "assessed")])
+    cv.box(col2, y_assessed, BOX_W, h_excl, excluded)
+    cv.arrow(mid1, y_sought + h_sought, mid1, y_assessed)
+    cv.arrow(col1 + BOX_W, y_assessed + h_assessed / 2, col2, y_assessed + h_assessed / 2)
     if other:
-        cv.box(col3, y_sought, BOX_W, h1, [f"{L['sought']} ({N} = {_n(c, 'other_sought')})"])
-        cv.box(col4, y_sought, BOX_W, h1, [f"{L['not_retrieved']} ({N} = {_n(c, 'other_not_retrieved')})"])
-        cv.arrow(col3 + BOX_W / 2, y_id + h_id, col3 + BOX_W / 2, y_sought)
-        cv.arrow(col3 + BOX_W, y_sought + h1 / 2, col4, y_sought + h1 / 2)
-        cv.box(col3, y_assessed, BOX_W, h1, [f"{L['assessed']} ({N} = {_n(c, 'other_assessed')})"])
-        cv.box(col4, y_assessed, BOX_W, h_excl, [L["reports_excluded"], f"Reason 1 ({N} = 0)", f"Reason 2 ({N} = 0)"])
-        cv.arrow(col3 + BOX_W / 2, y_sought + h1, col3 + BOX_W / 2, y_assessed)
-        cv.arrow(col3 + BOX_W, y_assessed + h1 / 2, col4, y_assessed + h1 / 2)
-    cv.band(MARGIN, y_scr, y_assessed + max(h1, h_excl), L["screening"])
+        mid3 = col3 + BOX_W / 2
+        cv.box(col3, y_sought, BOX_W, h_sought, [n("sought", "other_sought")])
+        cv.box(col4, y_sought, BOX_W, h_sought, [n("not_retrieved", "other_not_retrieved")])
+        cv.arrow(mid3, y_id + h_id, mid3, y_sought)
+        cv.arrow(col3 + BOX_W, y_sought + h_sought / 2, col4, y_sought + h_sought / 2)
+        cv.box(col3, y_assessed, BOX_W, h_assessed, [n("assessed", "other_assessed")])
+        cv.box(col4, y_assessed, BOX_W, h_excl_other, other_excluded)
+        cv.arrow(mid3, y_sought + h_sought, mid3, y_assessed)
+        cv.arrow(col3 + BOX_W, y_assessed + h_assessed / 2, col4, y_assessed + h_assessed / 2)
+    cv.band(MARGIN, y_scr, y_inc - 40, L["screening"])
 
     # Included
+    cv.box(col1, y_inc, BOX_W, h_inc, included)
+    band_bottom = y_inc + h_inc
     if updated:
-        cv.box(col1, y_inc, BOX_W, h_inc, [f"{L['new_included_studies']} ({N} = {_n(c, 'included')})",
-                                           f"{L['new_included_reports']} ({N} = {_n(c, 'reports_included')})"])
         y_total = y_inc + h_inc + 36
-        total_studies = _n(c, "included") + _n(c, "previous_studies")
-        total_reports = _n(c, "reports_included") + _n(c, "previous_reports")
-        cv.box(col1, y_total, BOX_W, h_inc, [f"{L['total_studies']} ({N} = {total_studies})",
-                                             f"{L['total_reports']} ({N} = {total_reports})"])
-        cv.arrow(col1 + BOX_W / 2, y_inc + h_inc, col1 + BOX_W / 2, y_total)
-        cv.elbow(col_prev + round(1.59 * PX) / 2, y_id + h_id, col_prev + round(1.59 * PX) / 2, y_total + h_inc / 2)
-        cv.arrow(col_prev + round(1.59 * PX) / 2, y_total + h_inc / 2, col1, y_total + h_inc / 2)
+        cv.box(col1, y_total, BOX_W, h_inc, total)
+        cv.arrow(mid1, y_inc + h_inc, mid1, y_total)
+        cv.elbow(col_prev + prev_w / 2, y_id + h_id, col_prev + prev_w / 2, y_total + h_inc / 2)
+        cv.arrow(col_prev + prev_w / 2, y_total + h_inc / 2, col1, y_total + h_inc / 2)
         band_bottom = y_total + h_inc
-    else:
-        cv.box(col1, y_inc, BOX_W, h_inc, [f"{L['included_studies']} ({N} = {_n(c, 'included')})",
-                                           f"{L['included_reports']} ({N} = {_n(c, 'reports_included')})"])
-        band_bottom = y_inc + h_inc
-    cv.arrow(col1 + BOX_W / 2, y_assessed + h1, col1 + BOX_W / 2, y_inc)
+    cv.arrow(mid1, y_assessed + h_assessed, mid1, y_inc)
     if other:
-        cv.elbow(col3 + BOX_W / 2, y_assessed + h1, col3 + BOX_W / 2, y_inc + h_inc / 2)
+        cv.elbow(col3 + BOX_W / 2, y_assessed + h_assessed, col3 + BOX_W / 2, y_inc + h_inc / 2)
         cv.arrow(col3 + BOX_W / 2, y_inc + h_inc / 2, col1 + BOX_W, y_inc + h_inc / 2)
     cv.band(MARGIN, y_inc, band_bottom, L["included"])
     return cv.svg()
