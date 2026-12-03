@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
-import { LogOut, Settings, ShieldCheck } from "lucide-react";
+import { BookOpen, FileText, LogOut, Settings, ShieldCheck } from "lucide-react";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { KrineaWordmark } from "@/components/brand/logo";
 import { LanguageSwitch } from "@/components/marketing/site-header";
@@ -51,6 +51,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuLabel className="truncate font-normal">{me.name ? <span className="block text-sm font-medium text-foreground">{me.name}</span> : null}<span className="block truncate text-xs">{me.email}</span></DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                {/* The links of the bar, which has no room for them on a narrow screen. */}
+                <DropdownMenuItem className="md:hidden" onSelect={() => router.push("/app")}><FileText />{t("reviews")}</DropdownMenuItem>
+                <DropdownMenuItem className="md:hidden" onSelect={() => router.push("/guide")}><BookOpen />{n("docs")}</DropdownMenuItem>
+                <DropdownMenuSeparator className="md:hidden" />
                 <DropdownMenuItem onSelect={() => router.push("/app/settings")}><Settings />{t("settings")}</DropdownMenuItem>
                 {me.is_admin ? <DropdownMenuItem onSelect={() => router.push("/app/admin")}><ShieldCheck />{t("admin")}</DropdownMenuItem> : null}
                 <DropdownMenuItem onSelect={async () => { await signOut(); router.push("/"); }}><LogOut />{t("signOut")}</DropdownMenuItem>
