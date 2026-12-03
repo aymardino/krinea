@@ -6,6 +6,9 @@ Zenodo with its own DOI.
 
 ## [Unreleased]
 
+- **Exports.** The decision log, the PRISMA counts and the records export
+  also come as Excel files, which a spreadsheet opens as they are, whatever
+  separator it expects of a CSV.
 - **PRISMA.** The boxes of the diagram are wider and as tall as their text
   needs: long source names and exclusion reasons no longer run out of
   their box, and the rows below move down.

@@ -187,14 +187,14 @@ Un champ *doi* est rempli par Krinea avec le lien du DOI de la notice de l'étud
 
 **Filtres.** Décision, motif d'exclusion, PDF (au texte intégral), fichier importé et étiquette. Chaque filtre accepte plusieurs valeurs : une notice est gardée si elle correspond à l'une des valeurs cochées dans un filtre, et à chaque filtre utilisé. Le nombre de notices s'affiche avant le téléchargement.
 
-**Formats.** RIS pour un gestionnaire de références, CSV, ou Excel.
+**Formats.** RIS pour un gestionnaire de références, CSV, ou Excel. Pour lire un export dans un tableur, prenez le fichier Excel : il s'ouvre tel quel. Un fichier CSV sépare ses colonnes par des virgules et est encodé en UTF-8, ce qui convient aux scripts (R, Python), mais un tableur réglé sur un autre séparateur, comme Excel en français, l'affiche dans une seule colonne.
 
 - **Les exports du tri** donnent pour chaque notice sa décision et son motif aux deux étapes, son PDF, ses étiquettes et notes, le fichier de sa notice gardée (`file`) et tous les fichiers qui l'ont trouvée (`files`).
 - **Les exports de l'extraction** contiennent les extractions vérifiées, ou toutes les études incluses avec l'état de leur extraction. Le fichier Excel a trois feuilles : les valeurs, les citations et la grille.
 
 Dans les fichiers Excel, les DOI et les adresses web sont des liens cliquables.
 
-**Autres exports.** Le journal des décisions, les comptages PRISMA, et les notices doublons compris (avec le fichier d'où vient chacune). Choisissez un ou plusieurs fichiers pour les limiter à ces recherches : les notices que ces fichiers ont importées, les décisions sur les études qui comptent pour eux, et leurs propres comptages PRISMA. Ceux-ci comptent comme identifiées les notices importées par ces fichiers, comme triées les études qui comptent pour eux, et la différence comme doublons retirés.
+**Autres exports.** Le journal des décisions, les comptages PRISMA, et les notices doublons compris (avec le fichier d'où vient chacune), chacun en CSV ou en Excel. Choisissez un ou plusieurs fichiers pour les limiter à ces recherches : les notices que ces fichiers ont importées, les décisions sur les études qui comptent pour eux, et leurs propres comptages PRISMA. Ceux-ci comptent comme identifiées les notices importées par ces fichiers, comme triées les études qui comptent pour eux, et la différence comme doublons retirés.
 
 En mode aveugle, les relecteurs n'exportent que leurs propres décisions et motifs.
 

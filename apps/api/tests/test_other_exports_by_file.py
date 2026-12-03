@@ -4,6 +4,8 @@ the unique records that count for them, and the duplicates removed the differenc
 import csv
 import io
 
+from openpyxl import load_workbook
+
 from tests.conftest import register
 
 
@@ -81,6 +83,19 @@ def test_the_other_exports_follow_the_files_chosen(client):
     assert {(int(d["record_id"]), d["stage"]) for d in _csv(client, rid, "decisions.csv", a)} == {
         (rec["Alpha one"], "ta"), (rec["Shared study"], "ta"), (rec["Shared study"], "ft")}
     assert len(_csv(client, rid, "decisions.csv", "unknown-file")) == 0
+
+    # Each also comes as an Excel workbook holding the same table, for spreadsheets that
+    # misread the commas or the accents of a CSV.
+    for name, sheet in (("records", "records"), ("decisions", "decisions"), ("prisma", "prisma_counts")):
+        r = client.get(f"/reviews/{rid}/export/{name}.xlsx", params={"import_id": [a]})
+        assert r.status_code == 200 and "spreadsheetml" in r.headers["content-type"], name
+        ws = load_workbook(io.BytesIO(r.content), read_only=True)[sheet]
+        table = [["" if v is None else str(v) for v in row] for row in ws.iter_rows(values_only=True)]
+        rows = _csv(client, rid, f"{name}.csv", a)
+        assert table[0] == list(rows[0]) and len(table) == len(rows) + 1, name
+        assert table[1][:2] == [str(v) for v in list(rows[0].values())[:2]], name
+    assert _prisma(client, rid, a)["identified"] == 2
+    assert client.get(f"/reviews/{rid}/export/prisma.ods").status_code == 400
 
 
 def test_under_the_file_order_a_search_counts_the_studies_it_kept(client):
