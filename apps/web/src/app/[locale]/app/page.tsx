@@ -23,7 +23,7 @@ export default function ReviewsPage() {
       ) : !data?.length ? (
         <EmptyState icon={<FileText />} title={t("empty")} action={<Button asChild><Link href="/app/reviews/new"><Plus />{t("new")}</Link></Button>} />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {data.map((r) => (
             <Link key={r.id} href={`/app/reviews/${r.id}`} className="group rounded-lg border border-border bg-card p-5 transition-[border-color,box-shadow] hover:border-brand-400 hover:shadow-card">
               <div className="flex items-start justify-between gap-3">

@@ -156,7 +156,7 @@ export default function DataPage() {
                 {candidates.data.map((cd) => (
                   <div key={cd.id} className="rounded-lg border border-border p-4">
                     <p className="mb-3 text-xs text-muted-foreground">{Math.round(cd.score)}% · {cd.reason}</p>
-                    <div className="grid gap-4 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                       {[cd.a, cd.b].map((r) => {
                         const suggested = cd.suggested_keep === r.id;
                         return (

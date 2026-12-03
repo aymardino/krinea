@@ -44,8 +44,10 @@ function KeywordLists({ title, lists, counts, editable, pending, picked, onSave,
   return (
     <div className="mt-3 first:mt-2">
       {title && <p className="text-xs font-medium text-foreground">{title}</p>}
-      {/* Side by side when the card is wide enough (under the record), else one above the other. */}
-      <div className="grid gap-x-6 @xl:grid-cols-2">
+      {/* Side by side when the card is wide enough (under the record), else one above the other.
+          The single column is set too, so that a long keyword is cut to the card instead of
+          widening it. */}
+      <div className="grid grid-cols-1 gap-x-6 @xl:grid-cols-2">
       {(["include", "exclude"] as Kind[]).map((kind) => (
         <div key={kind} className="mt-2">
           <p className="text-[11px] font-medium text-muted-foreground">{t(kind === "include" ? "includeKw" : "excludeKw")}</p>
