@@ -6,6 +6,8 @@ Zenodo with its own DOI.
 
 ## [Unreleased]
 
+- **Extraction.** The list of studies can be ordered as the screening lists
+  are: import order, title, year, first author or journal.
 - **Exports.** The decision log, the PRISMA counts and the records export
   also come as Excel files, which a spreadsheet opens as they are, whatever
   separator it expects of a CSV.

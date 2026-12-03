@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Bot, Check, ExternalLink, FileText, Search } from "lucide-react";
+import { ArrowUpDown, Bot, Check, ExternalLink, FileText, Search } from "lucide-react";
 import { api, ApiError, type Extraction, type Field, type ImportRow, type Job, type LabelCount, type RecordPage, type StudyRecord as Rec } from "@/lib/api";
 import { canReview, useReview } from "@/components/app/review-context";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,10 @@ import { useJob } from "@/lib/use-job";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MultiSelect } from "@/components/ui/multi-select";
+
+// Orders of the list of studies (GET /records?sort=...), those of the screening lists less the
+// suggestions; "import" is the order of the imported files.
+const SORTS = ["import", "title", "title_desc", "year_desc", "year", "author", "journal"];
 
 // A value compared loosely with the options, as Krinea does (D-53): case, accents, spaces,
 // hyphens and underscores aside.
@@ -95,6 +99,7 @@ function FieldInput({ f, value, onChange, search, doi, onDoi, doiPending }: {
 
 export default function ExtractionPage() {
   const t = useTranslations("review.extraction");
+  const ts = useTranslations("review.screening");      // the names of the orders, shared with the screening lists
   const c = useTranslations("common");
   const qc = useQueryClient();
   const { review, refresh } = useReview();
@@ -109,13 +114,15 @@ export default function ExtractionPage() {
   const [fileIds, setFileIds] = useState<string[]>([]);
   const [statuses, setStatuses] = useState<string[]>([]);
   const [labelFilter, setLabelFilter] = useState<string[]>([]);
+  const [sort, setSort] = useState("import");
   const onError = (e: unknown) => toast.error(e instanceof ApiError ? e.message : c("error"));
 
   const params = new URLSearchParams({ stage: "extract", view: "all", limit: "500", search });
   fileIds.forEach((f) => params.append("import_id", f));
   labelFilter.forEach((l) => params.append("label", l));
+  if (sort !== "import") params.set("sort", sort);
   const qs = params.toString();
-  const pool = useQuery<RecordPage>({ queryKey: ["records", rid, "extract", search, fileIds, labelFilter], queryFn: () => api.get(`/reviews/${rid}/records?${qs}`) });
+  const pool = useQuery<RecordPage>({ queryKey: ["records", rid, "extract", search, fileIds, labelFilter, sort], queryFn: () => api.get(`/reviews/${rid}/records?${qs}`) });
   const labelList = useQuery<LabelCount[]>({ queryKey: ["labels", rid], queryFn: () => api.get(`/reviews/${rid}/labels`) });
   const imports = useQuery<ImportRow[]>({ queryKey: ["imports", rid], queryFn: () => api.get(`/reviews/${rid}/imports`) });
   const list = useQuery<Extraction[]>({ queryKey: ["extractions", rid], queryFn: () => api.get(`/reviews/${rid}/extraction`) });
@@ -232,6 +239,12 @@ export default function ExtractionPage() {
           )}
           <MultiSelect className="w-full sm:w-52" ariaLabel={t("statusFilter")} allLabel={t("allStatuses")} value={statuses} onChange={setStatuses}
                        options={[...(["none", "draft", "verified", "failed"] as const).map((s) => ({ value: s, label: t(`status.${s}`) })), { value: "nopdf", label: t("noPdfFilter") }]} />
+          <Select value={sort} onValueChange={setSort}>
+            <SelectTrigger aria-label={ts("sortLabel")} title={ts("sortLabel")} className="w-full justify-start gap-2 sm:w-56">
+              <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /><SelectValue className="flex-1 text-left" />
+            </SelectTrigger>
+            <SelectContent>{SORTS.map((s) => <SelectItem key={s} value={s}>{ts(`sort.${s}`)}</SelectItem>)}</SelectContent>
+          </Select>
           {filtered && <span className="text-sm text-muted-foreground">{t("shown", { n: items.length, total: all.length })}</span>}
         </div>
       ) : null}
