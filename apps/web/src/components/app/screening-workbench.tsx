@@ -107,14 +107,16 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const onlyTodo = views.length === 1 && views[0] === "todo";
   // Whether a record decided or flagged here leaves the list: every view picked drops it.
   const leavesList = (dropping: string[]) => views.length > 0 && views.every((v) => dropping.includes(v));
-  const imports = useQuery<ImportRow[]>({ queryKey: ["imports", rid], queryFn: () => api.get(`/reviews/${rid}/imports`) });
-  const labelList = useQuery<LabelCount[]>({ queryKey: ["labels", rid], queryFn: () => api.get(`/reviews/${rid}/labels`) });
-  // The counts of the keywords wait for the first page of records: counting is the heavier of
-  // the two requests on a large review, and the list is what the reviewer came for.
+  // What fills the filters, the keywords and the AI panel waits for the first page of records.
+  // Each of these requests reads the whole review on the server, as the list does: sent
+  // together, they held up the list, which is what the reviewer came for.
+  const listReady = !page.isPending;
+  const imports = useQuery<ImportRow[]>({ queryKey: ["imports", rid], queryFn: () => api.get(`/reviews/${rid}/imports`), enabled: listReady });
+  const labelList = useQuery<LabelCount[]>({ queryKey: ["labels", rid], queryFn: () => api.get(`/reviews/${rid}/labels`), enabled: listReady });
   const kw = useQuery<KeywordCounts>({
     queryKey: ["keywords", rid, oneFile],
     queryFn: () => api.get(`/reviews/${rid}/keywords${oneFile ? `?import_id=${oneFile}` : ""}`),
-    enabled: !page.isPending,
+    enabled: listReady,
   });
   const items = useMemo(() => page.data?.items ?? [], [page.data]);
   const total = page.data?.total ?? 0;
@@ -210,7 +212,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const aiPreview = useQuery<{ available: number; next: number; no_pdf?: number }>({
     queryKey: ["records", rid, "ai-preview", JSON.stringify(aiList)],
     queryFn: () => api.post(`/reviews/${rid}/ai/screen/preview`, { ...aiList, limit: AI_ALL }),
-    enabled: editable && !aiRunning,
+    enabled: editable && !aiRunning && listReady,
   });
   const aiAvailable = aiPreview.data?.available ?? 0;
   const aiNext = Math.min(aiAvailable, aiLimit);
