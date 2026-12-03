@@ -222,7 +222,7 @@ export default function ExtractionPage() {
       <PageHeader title={t("title")} description={t("text")} actions={editable && (
         <div className="flex flex-wrap items-center gap-2">
           <BulkPdfDialog reviewId={rid} size="default" onDone={() => { qc.invalidateQueries({ queryKey: ["records", rid] }); refresh(); }} />
-          <Button onClick={() => run.mutate(filtered ? todo : undefined)} disabled={running || !todo.length}><Bot />{t("run")} <span className="opacity-70">({t("runHint", { n: todo.length })})</span></Button>
+          <Button className="max-sm:h-auto max-sm:flex-wrap max-sm:gap-y-0 max-sm:py-1.5" onClick={() => run.mutate(filtered ? todo : undefined)} disabled={running || !todo.length}><Bot />{t("run")} <span className="opacity-70">({t("runHint", { n: todo.length })})</span></Button>
         </div>
       )} />
       {progress}
