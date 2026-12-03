@@ -14,6 +14,9 @@ Zenodo with its own DOI.
   the French interface still showed in English (table headings, activity log,
   PRISMA counts, a few settings) are translated; what you write yourself, such
   as the fields of the extraction form, stays as you wrote it.
+- **Settings.** The settings of a review have a menu of their sections that
+  stays in view, and the AI settings come before the extraction form
+  instead of after it.
 - **Screening.** The filters are more compact and the order of the list sits
   at the end of their bar. The decision buttons stay at the bottom of the
   window while you read a long abstract or a PDF. The highlight keywords sit

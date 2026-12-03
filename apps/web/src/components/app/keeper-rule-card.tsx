@@ -82,7 +82,7 @@ export function KeeperRuleCard({ review, editable, onSaved }: { review: Review; 
   });
 
   return (
-    <Card id="sources" className="scroll-mt-20">
+    <Card id="sources" className="scroll-mt-28">
       <CardHeader><CardTitle>{t("keepTitle")}</CardTitle><CardDescription>{t("keepHint")}</CardDescription></CardHeader>
       <CardContent className="space-y-4">
         <fieldset className="grid gap-2 md:grid-cols-3">
