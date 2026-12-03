@@ -7,15 +7,20 @@ Zenodo with its own DOI.
 ## [Unreleased]
 
 - **Interface.** The pages of the application have a quieter look: white
-  panels on a light grey canvas, a header that holds to the width of the
-  pages, the name and the type of the review on one line above its tabs, the
-  key figures of a page in one band, and labels in plain case instead of
-  capitals. On the screening pages the filters are more compact, the order of
-  the list sits at the end of their bar, and the decision buttons stay at the
-  bottom of the window while you read a long abstract. The words the French
-  interface still showed in English (table headings, activity log, PRISMA
-  counts, a few settings) are translated; what you write yourself, such as the
-  fields of the extraction form, stays as you wrote it.
+  panels on a light grey canvas under a header in the blue of the brand, the
+  name and the type of the review on one line above its tabs, the key figures
+  of a page in one band, and labels in plain case instead of capitals. Counts
+  are written with the separators of the language (1,485 or 1 485). The words
+  the French interface still showed in English (table headings, activity log,
+  PRISMA counts, a few settings) are translated; what you write yourself, such
+  as the fields of the extraction form, stays as you wrote it.
+- **Screening.** The filters are more compact and the order of the list sits
+  at the end of their bar. The decision buttons stay at the bottom of the
+  window while you read a long abstract or a PDF. The highlight keywords sit
+  under the reference, their two lists side by side, instead of at the end of
+  the panels on the right.
+- **Fixed.** The screening pages could scroll far below their content when
+  the list held suggestions from the AI or from your decisions.
 - **Screening.** The views, filters and order of the list sit in a bar above
   the columns, so the list keeps its column for the references: it shows
   about five of them at least, on a small screen or zoomed in too, and stays

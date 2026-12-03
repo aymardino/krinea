@@ -306,8 +306,8 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
           )}
         </div>
         <Select value={sort} onValueChange={(v: string) => { setSort(v); setCurrent(null); }}>
-          <SelectTrigger aria-label={t("sortLabel")} title={t("sortLabel")} className="justify-start gap-2 sm:min-w-44 sm:max-w-60 sm:flex-1 lg:ml-auto">
-            <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /><SelectValue className="flex-1 text-left" />
+          <SelectTrigger aria-label={t("sortLabel")} title={t("sortLabel")} className="justify-start gap-2 sm:min-w-44 sm:max-w-60 sm:flex-1 lg:ml-auto [&>span]:flex-1 [&>span]:text-left">
+            <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /><SelectValue />
           </SelectTrigger>
           <SelectContent>{SORTS[stage].map((s) => <SelectItem key={s} value={s}>{t(`sort.${s}`)}</SelectItem>)}</SelectContent>
         </Select>
@@ -349,7 +349,10 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
             <p className="mt-1 text-xs text-muted-foreground">{t("progress", { done: stageStats.my_done, total: stageStats.pool })}{stageStats.my_seconds ? ` · ${formatDuration(stageStats.my_seconds)}` : ""}{stageStats.not_retrieved ? ` · ${t("progressNotRetrieved", { n: stageStats.not_retrieved })}` : ""}</p>
           </div>
         </div>
-        <ol className={cn("scrollbar-thin flex-1 overflow-y-auto p-1.5 transition-opacity", page.isPlaceholderData && "opacity-60")}>
+        {/* relative: the texts for screen readers on the marks (absolutely positioned) scroll
+            with the list. Without it they keep their place in the full list, outside its
+            scrolling box, and the page scrolls far below its content. */}
+        <ol className={cn("scrollbar-thin relative flex-1 overflow-y-auto p-1.5 transition-opacity", page.isPlaceholderData && "opacity-60")}>
           {offset > 0 && (
             <li><button type="button" onClick={() => pageTo(Math.max(0, offset - PAGE), true)} className="w-full rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium text-primary hover:bg-muted">{t("pagePrev", { n: Math.min(PAGE, offset) })}</button></li>
           )}
@@ -391,7 +394,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
       </aside>
 
       {/* Reading pane */}
-      <section className="min-w-0">
+      <section className="min-w-0 space-y-5">
         {!rec ? (
           <EmptyState icon={onlyTodo ? <Check /> : <Search />} title={onlyTodo ? t("allDone") : t("empty")} />
         ) : (
@@ -494,14 +497,14 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
             )}
           </article>
         )}
+        {/* The highlight keywords, under the record they mark and across the width of the
+            column: at the end of the rail they sat far below it. */}
+        <KeywordsCard review={review} counts={kw.data} editable={admin} picked={kwFilter} onPick={togglePick} onChanged={refresh}
+                      search={oneFile && fileLabel ? { importId: oneFile, label: fileLabel } : undefined} />
       </section>
 
-      {/* Rail */}
+      {/* Rail: what acts on the list first, the reminders last. */}
       <aside className="space-y-4">
-        <div className="rounded-lg border border-border bg-card p-4">
-          <p className="text-[13px] font-semibold">{t("shortcuts")}</p>
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("shortcutList")}</p>
-        </div>
         {/* The criteria of the search the list is filtered on, else of the searches the record
             on screen belongs to (one under the file order, D-42). */}
         <SearchCriteriaCard review={review} importIds={fileIds.length ? fileIds : (rec?.found_in ?? [])}
@@ -541,12 +544,14 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
                     : lastAiRun && <AiRunSummary job={lastAiRun} provider={review.settings.ai_provider || DEFAULT_PROVIDER} />} />
         )}
         {editable && stage === "ta" && <LearnedCard reviewId={rid} onReady={() => { setSort("learned"); setCurrent(null); }} />}
-        <KeywordsCard review={review} counts={kw.data} editable={admin} picked={kwFilter} onPick={togglePick} onChanged={refresh}
-                      search={oneFile && fileLabel ? { importId: oneFile, label: fileLabel } : undefined} />
         <div className="rounded-lg border border-border bg-card p-4 text-xs">
           <p className="text-[13px] font-semibold">{c("decision.conflict")}</p>
           <p className="mt-2 text-2xl font-semibold tabular-nums text-conflict">{stageStats.conflict}</p>
           <Tooltip><TooltipTrigger asChild><p className="mt-1 text-muted-foreground">{t("reviewersPerRecord", { n: required })}</p></TooltipTrigger><TooltipContent>{review.settings.blind ? t("blindOn") : t("blindOff")}</TooltipContent></Tooltip>
+        </div>
+        <div className="rounded-lg border border-border bg-card p-4">
+          <p className="text-[13px] font-semibold">{t("shortcuts")}</p>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("shortcutList")}</p>
         </div>
       </aside>
     </div>

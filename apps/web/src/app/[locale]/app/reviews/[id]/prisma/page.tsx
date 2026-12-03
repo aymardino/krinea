@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { api, type Prisma } from "@/lib/api";
+import { formatNumber } from "@/lib/utils";
 import { useReview } from "@/components/app/review-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -34,12 +35,12 @@ export default function PrismaPage() {
       </>} />
       {c && (
         <StatStrip>
-          <Stat bare label={t("counts.identified")} value={c.identified} />
-          <Stat bare label={t("counts.duplicates")} value={c.duplicates_removed} />
-          <Stat bare label={t("counts.screened")} value={c.screened} />
-          <Stat bare label={t("counts.sought")} value={c.sought} />
-          <Stat bare label={t("counts.assessed")} value={c.assessed} />
-          <Stat bare label={t("counts.included")} value={c.included} tone="include" />
+          <Stat bare label={t("counts.identified")} value={formatNumber(c.identified, locale)} />
+          <Stat bare label={t("counts.duplicates")} value={formatNumber(c.duplicates_removed, locale)} />
+          <Stat bare label={t("counts.screened")} value={formatNumber(c.screened, locale)} />
+          <Stat bare label={t("counts.sought")} value={formatNumber(c.sought, locale)} />
+          <Stat bare label={t("counts.assessed")} value={formatNumber(c.assessed, locale)} />
+          <Stat bare label={t("counts.included")} value={formatNumber(c.included, locale)} tone="include" />
         </StatStrip>
       )}
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">

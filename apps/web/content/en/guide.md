@@ -48,7 +48,7 @@ The record kept gets its empty fields filled from the others, and every source t
 
 ## 3. Title and abstract screening (Screening tab)
 
-The page has three columns: the list on the left, the reference in the middle, panels on the right. The views, the filters and the order of the list are in a bar above the columns, which leaves the left column to the references.
+The page has three columns: the list on the left, the reference in the middle, panels on the right. The views, the filters and the order of the list are in a bar above the columns, which leaves the left column to the references. The decision buttons stay at the bottom of the window while you read a long abstract or a PDF.
 
 **The list.**
 
@@ -65,7 +65,7 @@ The page has three columns: the list on the left, the reference in the middle, p
 - **Clear my decision** takes it back.
 - Keyboard: **I** include, **M** maybe, **E** exclude, **←** **→** (or **J** **K**) move, **P** opens the PDF.
 
-**Keywords.** Green and red highlights help you read. The review has its own, and each search can add its own when a file is selected. Click a keyword to show only the references that mention it; with several keywords, choose *All of them* or *At least one*. Keywords are a visual aid only: the AI never reads them.
+**Keywords.** Green and red highlights help you read; their list is under the reference. The review has its own, and each search can add its own when a file is selected. Click a keyword to show only the references that mention it; with several keywords, choose *All of them* or *At least one*. Keywords are a visual aid only: the AI never reads them.
 
 **Criteria of the search.** When a search has its own sub-question and inclusion or exclusion criteria, the right column shows them for the reference on screen (or for the file the list is filtered on). Admins enter them there. They add to the review's criteria, for you and for the AI.
 
