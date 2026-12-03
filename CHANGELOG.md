@@ -14,6 +14,10 @@ Zenodo with its own DOI.
   the French interface still showed in English (table headings, activity log,
   PRISMA counts, a few settings) are translated; what you write yourself, such
   as the fields of the extraction form, stays as you wrote it.
+- **Interface.** The application takes the whole width of the window, as the
+  public site does, instead of a centred column: the logo stays at the left
+  edge from one to the other, and the pages use a wide screen, or the room
+  gained by zooming out.
 - **Settings.** The settings of a review have a menu of their sections that
   stays in view, and the AI settings come before the extraction form
   instead of after it.

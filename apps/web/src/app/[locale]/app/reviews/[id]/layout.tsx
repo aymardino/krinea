@@ -18,7 +18,7 @@ export default function ReviewLayout({ children, params }: { children: React.Rea
   const locale = useLocale();
   const pathname = usePathname();
   const { data: review, isLoading, error } = useReviewQuery(id);
-  if (isLoading) return <div className="mx-auto max-w-7xl 2xl:max-w-[1600px] p-6"><Skeleton className="h-9 w-80" /><Skeleton className="mt-6 h-64" /></div>;
+  if (isLoading) return <div className="p-6 lg:px-8"><Skeleton className="h-9 w-80" /><Skeleton className="mt-6 h-64" /></div>;
   if (error || !review) return <div className="p-10 text-center text-exclude">{error ? String(error) : c("error")}</div>;
   const s = review.counts;
   const base = `/app/reviews/${id}`;
@@ -36,7 +36,7 @@ export default function ReviewLayout({ children, params }: { children: React.Rea
   return (
     <ReviewProvider review={review}>
       <div className="border-b border-border bg-card">
-        <div className="mx-auto max-w-7xl 2xl:max-w-[1600px] px-4 pt-4 sm:px-6">
+        <div className="px-4 pt-4 sm:px-6 lg:px-8">
           {/* Where you are: the list of reviews, this review, its type. */}
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
             <Link href="/app" className="text-sm text-muted-foreground transition-colors hover:text-foreground">{c("reviews")}</Link>
@@ -61,7 +61,7 @@ export default function ReviewLayout({ children, params }: { children: React.Rea
           </nav>
         </div>
       </div>
-      <div className="mx-auto max-w-7xl 2xl:max-w-[1600px] px-4 py-6 sm:px-6">{children}</div>
+      <div className="px-4 py-6 sm:px-6 lg:px-8">{children}</div>
     </ReviewProvider>
   );
 }

@@ -54,11 +54,11 @@ export default function AdminPage() {
   const n = (v: number) => new Intl.NumberFormat(locale).format(v);
 
   if (me && !me.is_admin) {
-    return <div className="mx-auto max-w-7xl p-6 2xl:max-w-[1600px]"><EmptyState title={t("adminsOnly")} /></div>;
+    return <div className="p-6 lg:px-8"><EmptyState title={t("adminsOnly")} /></div>;
   }
   const d = overview.data;
   return (
-    <div className="mx-auto max-w-7xl space-y-8 p-6 2xl:max-w-[1600px]">
+    <div className="space-y-8 p-6 lg:px-8">
       <PageHeader title={t("title")} description={t("description")} />
       {!d ? (
         <div className="space-y-4"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>

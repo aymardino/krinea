@@ -27,16 +27,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (isLoading || !me) {
     return (
-      <div className="app-ui mx-auto max-w-7xl 2xl:max-w-[1600px] p-6"><Skeleton className="h-8 w-48" /><Skeleton className="mt-6 h-40 w-full" /></div>
+      <div className="app-ui p-6 lg:px-8"><Skeleton className="h-8 w-48" /><Skeleton className="mt-6 h-40 w-full" /></div>
     );
   }
   return (
     // .app-ui switches the page to the application's tokens (globals.css): canvas and corners.
     <div className="app-ui flex min-h-screen flex-col">
-      {/* The bar of the product, in the brand's blue. It holds to the width of the pages, so the
-          wordmark sits above their left edge. */}
+      {/* The bar of the product, in the brand's blue. Like the header of the public site, it
+          spans the window with the same side padding: the wordmark stays where it was when one
+          leads to the other, and sits above the left edge of the pages, which span it too. */}
       <header className="sticky top-0 z-40 border-b border-brand-700 bg-brand-600 text-white">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 2xl:max-w-[1600px]">
+        <div className="flex h-14 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-5">
             <Link href="/" title="krinea.org"><KrineaWordmark size={22} onDark /></Link>
             <nav className="hidden items-center gap-1 text-sm md:flex">
