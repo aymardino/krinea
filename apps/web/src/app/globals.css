@@ -3,9 +3,10 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Krinea design tokens. White page, one blue family (brand), one warm ink family (ink).
-   The semantic screening colours (include, maybe, exclude, conflict, pending) belong to the
-   application and are not marketing accents. */
+/* Krinea design tokens. One blue family (brand), one warm ink family (ink). The marketing
+   pages are white; the application sits on a quiet canvas (further down). The semantic
+   screening colours (include, maybe, exclude, conflict, pending) belong to the application
+   and are not marketing accents. */
 :root {
   --brand-50: #f2f6fc;  --brand-100: #e3ecf9; --brand-200: #c4d8f3; --brand-300: #93b8e8;
   --brand-400: #5f93da; --brand-500: #3672c6; --brand-600: #2459a9; --brand-700: #1e478a;
@@ -55,6 +56,12 @@
   --conflict: #8b5cf6; --conflict-bg: #2a1d4d;
   --pending: #cbd5e1; --pending-bg: #1e293b;
 }
+
+/* The application (every page under the app shell, which carries .app-ui): white surfaces on
+   a warm grey canvas, and tighter corners than the marketing pages. Set from the root, so
+   that the menus and dialogs, which render outside the shell, follow. */
+:root:has(.app-ui) { --background: #f6f5f2; --radius: 8px; }
+.dark:has(.app-ui) { --background: #0b1220; }
 
 @theme inline {
   --color-background: var(--background);

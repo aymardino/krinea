@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { EmptyState, Stat } from "@/components/ui/misc";
+import { EmptyState, Stat, StatStrip } from "@/components/ui/misc";
 import { JobProgress } from "@/components/app/job-progress";
 import { useJob } from "@/lib/use-job";
 
@@ -87,11 +87,11 @@ export default function DataPage() {
   const s = review.counts;
   return (
     <div className="space-y-8">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Stat label={t("imports")} value={imports.data?.length ?? 0} />
-        <Stat label={t("records")} value={s.records} hint={`${s.unique} unique`} tone="brand" />
-        <Stat label={t("duplicates")} value={s.duplicates} />
-      </div>
+      <StatStrip>
+        <Stat bare label={t("imports")} value={imports.data?.length ?? 0} />
+        <Stat bare label={t("records")} value={s.records} hint={t("unique", { n: s.unique })} tone="brand" />
+        <Stat bare label={t("duplicates")} value={s.duplicates} />
+      </StatStrip>
 
       {editable && (
         <Card>
@@ -105,12 +105,12 @@ export default function DataPage() {
       )}
 
       <section>
-        <h2 className="mb-3 text-lg font-semibold">{t("imports")}</h2>
+        <h2 className="mb-3 text-base font-semibold">{t("imports")}</h2>
         {!imports.data?.length ? (
           <EmptyState icon={<Upload />} title={t("upload")} description={t("uploadHint")} />
         ) : (
           <Table>
-            <THead><TR><TH>File</TH><TH>{t("columns.source")}</TH><TH>Format</TH><TH className="text-right">Records</TH><TH className="text-right">{t("duplicates")}</TH><TH>Date</TH><TH /></TR></THead>
+            <THead><TR><TH>{t("columns.file")}</TH><TH>{t("columns.source")}</TH><TH>{t("columns.format")}</TH><TH className="text-right">{t("columns.records")}</TH><TH className="text-right">{t("duplicates")}</TH><TH>{t("columns.date")}</TH><TH /></TR></THead>
             <TBody>
               {imports.data.map((i) => (
                 <TR key={i.id}>
@@ -126,7 +126,7 @@ export default function DataPage() {
       </section>
 
       <Card>
-        <CardHeader><CardTitle className="flex items-center gap-2"><GitMerge className="size-4 text-brand-600" />{t("duplicates")}</CardTitle><CardDescription>{t("dedupText")}</CardDescription></CardHeader>
+        <CardHeader><CardTitle className="flex items-center gap-2"><GitMerge className="size-4 text-muted-foreground" />{t("duplicates")}</CardTitle><CardDescription>{t("dedupText")}</CardDescription></CardHeader>
         <CardContent className="space-y-6">
           {editable && (
             <div className="flex flex-wrap items-end gap-4">
@@ -154,7 +154,7 @@ export default function DataPage() {
             {!candidates.data?.length ? <p className="text-sm text-muted-foreground">{t("noCandidates")}</p> : (
               <div className="space-y-3">
                 {candidates.data.map((cd) => (
-                  <div key={cd.id} className="rounded-xl border border-border p-4">
+                  <div key={cd.id} className="rounded-lg border border-border p-4">
                     <p className="mb-3 text-xs text-muted-foreground">{Math.round(cd.score)}% · {cd.reason}</p>
                     <div className="grid gap-4 md:grid-cols-2">
                       {[cd.a, cd.b].map((r) => {
@@ -190,7 +190,7 @@ export default function DataPage() {
                 {editable && <Button size="sm" variant="outline" onClick={() => confirm(t("restoreAllConfirm", { n: Math.max(s.duplicates, duplicates.data!.length) })) && restoreAll.mutate()} disabled={restoreAll.isPending || busy}><RotateCcw />{t("restoreAll")}</Button>}
               </div>
               <Table>
-                <THead><TR><TH>#</TH><TH>{t("columns.title")}</TH><TH>{t("columns.year")}</TH><TH>{t("columns.source")}</TH><TH>Match</TH><TH /></TR></THead>
+                <THead><TR><TH>#</TH><TH>{t("columns.title")}</TH><TH>{t("columns.year")}</TH><TH>{t("columns.source")}</TH><TH>{t("columns.match")}</TH><TH /></TR></THead>
                 <TBody>
                   {duplicates.data.map((d) => (
                     <TR key={d.id}>
@@ -210,7 +210,7 @@ export default function DataPage() {
 
       {!!records.data?.items.length && (
         <section>
-          <h2 className="mb-3 text-lg font-semibold">{t("records")} <span className="text-sm font-normal text-muted-foreground">({records.data.total})</span></h2>
+          <h2 className="mb-3 text-base font-semibold">{t("records")} <span className="text-sm font-normal text-muted-foreground">({records.data.total})</span></h2>
           <Table>
             <THead><TR><TH>#</TH><TH>{t("columns.title")}</TH><TH>{t("columns.year")}</TH><TH>{t("columns.source")}</TH><TH>{t("columns.status")}</TH><TH>{t("columns.pdf")}</TH></TR></THead>
             <TBody>
@@ -219,7 +219,7 @@ export default function DataPage() {
                   <TD className="text-muted-foreground">{r.id}</TD>
                   <TD><span className="line-clamp-2">{r.title}</span><span className="block text-xs text-muted-foreground">{r.authors}</span></TD>
                   <TD>{r.year}</TD><TD className="text-xs">{r.source_db}</TD>
-                  <TD>{r.is_duplicate ? <Badge variant="secondary">duplicate</Badge> : <StatusBadge status={r.ta_status} label={c(`decision.${r.ta_status}` as "decision.pending")} />}</TD>
+                  <TD>{r.is_duplicate ? <Badge variant="secondary">{t("duplicateTag")}</Badge> : <StatusBadge status={r.ta_status} label={c(`decision.${r.ta_status}` as "decision.pending")} />}</TD>
                   <TD>{r.has_pdf ? "✓" : r.pdf_status === "not_retrieved" ? "✗" : ""}</TD>
                 </TR>
               ))}

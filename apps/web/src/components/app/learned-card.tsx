@@ -47,8 +47,8 @@ export function LearnedCard({ reviewId, onReady }: { reviewId: string; onReady: 
   const two = (x: number) => x.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
-      <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><Lightbulb className="size-3.5" />{t("learnedTitle")}</p>
+    <div className="rounded-lg border border-border bg-card p-4">
+      <p className="flex items-center gap-2 text-[13px] font-semibold"><Lightbulb className="size-3.5 text-muted-foreground" />{t("learnedTitle")}</p>
       <p className="mt-2 text-[11px] leading-snug text-muted-foreground">{t("learnedIntro")}</p>
       {!s.ready && (
         <div className="mt-3 space-y-1.5">

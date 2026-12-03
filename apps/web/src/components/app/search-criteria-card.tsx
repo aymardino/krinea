@@ -74,8 +74,8 @@ export function SearchCriteriaCard({ review, importIds, imports, editable, onCha
   const any = ids.some((id) => FIELDS.some((f) => review.criteria.search_criteria?.[id]?.[f]?.trim()));
   if (!ids.length || (!any && !editable)) return null;
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("searchCriteriaTitle")}</p>
+    <div className="rounded-lg border border-border bg-card p-4">
+      <p className="text-[13px] font-semibold">{t("searchCriteriaTitle")}</p>
       {ids.map((id) => (
         <SearchCriteriaBlock key={id} review={review} importId={id} name={imports.find((i) => i.id === id)?.filename ?? id} editable={editable} onChanged={onChanged} />
       ))}
