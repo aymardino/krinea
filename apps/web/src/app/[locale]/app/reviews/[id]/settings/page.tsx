@@ -125,12 +125,15 @@ export default function SettingsPage() {
       <PageHeader title={t("title")} className="mb-0" />
       {/* The sections of this long page, one click away: the menu stays in view under the app
           header while the page scrolls. */}
-      <nav aria-label={t("title")} className="sticky top-14 z-20 -mx-4 border-b border-border bg-background/95 px-4 backdrop-blur sm:-mx-6 sm:px-6">
-        <ul className="-ml-2.5 flex gap-1 overflow-x-auto py-2 text-sm">
-          {sections.map(([id, label]) => (
-            <li key={id}><a href={`#${id}`} className="block whitespace-nowrap rounded-md px-2.5 py-1.5 font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">{label}</a></li>
-          ))}
-        </ul>
+      <nav aria-label={t("title")} className="sticky top-14 z-20 -mx-4 bg-background/95 px-4 backdrop-blur sm:-mx-6 sm:px-6">
+        {/* The line is as wide as the cards; the background runs to the edges of the page. */}
+        <div className="border-b border-border">
+          <ul className="-ml-2.5 flex gap-1 overflow-x-auto py-2 text-sm [scrollbar-width:none]">
+            {sections.map(([id, label]) => (
+              <li key={id}><a href={`#${id}`} className="block whitespace-nowrap rounded-md px-2.5 py-1.5 font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">{label}</a></li>
+            ))}
+          </ul>
+        </div>
       </nav>
 
       <Card id="general" className={ANCHOR}>
@@ -238,7 +241,7 @@ export default function SettingsPage() {
                      onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importForm.mutate(f); }} />
               <Button variant="outline" onClick={() => formFile.current?.click()} disabled={importForm.isPending}><Upload />{t("importForm")}</Button>
               <Button variant="ghost" asChild><a href={api.url(`/reviews/${rid}/extraction-schema.xlsx`)}><Download />{t("exportForm")}</a></Button>
-              <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">{t("templates")}:
+              <span className="ml-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{t("templates")}:
                 <Button size="xs" variant="ghost" onClick={() => templates.data && setFields(templates.data.default)}>{t("templateDefault")}</Button>
                 {templates.data?.energy && <Button size="xs" variant="ghost" onClick={() => setFields(templates.data!.energy!)}>{t("templateEnergy")}</Button>}
               </span>

@@ -24,6 +24,8 @@ Zenodo with its own DOI.
   the panels on the right.
 - **Fixed.** The screening pages could scroll far below their content when
   the list held suggestions from the AI or from your decisions.
+- **Fixed.** On a phone, the overview of a review, the extraction page and
+  the settings of a review were wider than the screen.
 - **Screening.** The views, filters and order of the list sit in a bar above
   the columns, so the list keeps its column for the references: it shows
   about five of them at least, on a small screen or zoomed in too, and stays

@@ -69,7 +69,7 @@ export default function OverviewPage() {
         })}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_3fr] lg:items-start">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><Clock className="size-4 text-muted-foreground" />{t("throughput")}</CardTitle></CardHeader>
           <CardContent>{perDay.length ? <TimeBars points={perDay} title={t("throughput")} /> : <p className="text-sm text-muted-foreground">{t("noActivity")}</p>}</CardContent>
