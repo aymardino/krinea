@@ -24,6 +24,8 @@ Zenodo with its own DOI.
   the panels on the right.
 - **Fixed.** The screening pages could scroll far below their content when
   the list held suggestions from the AI or from your decisions.
+- **Fixed.** On a phone, the account menu had no link to the list of reviews
+  or to the documentation: it now holds both.
 - **Fixed.** On a phone, the overview of a review, the extraction page and
   the settings of a review were wider than the screen, and so were the
   screening pages when a highlight keyword was longer than the screen.
