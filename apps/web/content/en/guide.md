@@ -48,7 +48,7 @@ The record kept gets its empty fields filled from the others, and every source t
 
 ## 3. Title and abstract screening (Screening tab)
 
-The page has three columns: the list on the left, the reference in the middle, panels on the right.
+The page has three columns: the list on the left, the reference in the middle, panels on the right. The views, the filters and the order of the list are in a bar above the columns, which leaves the left column to the references.
 
 **The list.**
 

@@ -6,6 +6,10 @@ Zenodo with its own DOI.
 
 ## [Unreleased]
 
+- **Screening.** The views, filters and order of the list sit in a bar above
+  the columns, so the list keeps its column for the references: it shows
+  about five of them at least, on a small screen or zoomed in too, and stays
+  in view while the page scrolls.
 - **Extraction.** The list of studies can be ordered as the screening lists
   are: import order, title, year, first author or journal.
 - **Exports.** The decision log, the PRISMA counts and the records export

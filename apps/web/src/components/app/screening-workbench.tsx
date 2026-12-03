@@ -34,6 +34,8 @@ const VIEWS: { [k in Stage]: string[] } = {
 // Title/abstract screening also follows your suggestions learned from your decisions (D-54).
 const BASE_SORTS = ["import", "title", "title_desc", "year_desc", "year", "author", "journal", "ai", "ai_exclude"];
 const SORTS: { [k in Stage]: string[] } = { ta: [...BASE_SORTS, "learned", "learned_exclude"], ft: BASE_SORTS };
+// A control of the bar above the columns: they share its width, on one row from the lg width up.
+const BAR_ITEM = "sm:min-w-44 sm:max-w-xs sm:flex-1";
 // The "No reason" choice of the exclusion reason (a select item cannot have an empty value).
 const NO_REASON = "__none__";
 // The queue is read this many records at a time (GET /records?offset=...).
@@ -276,38 +278,44 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
 
   return (
     <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)_240px] 2xl:grid-cols-[320px_minmax(0,1fr)_280px]">
-      {/* Queue */}
-      <aside className="flex max-h-[calc(100vh-14rem)] flex-col rounded-xl border border-border bg-card">
+      {/* The views, the filters and the order of the list, in a bar above the columns: the list
+          keeps the height of its column for the records. */}
+      <div className="flex flex-wrap gap-2 lg:col-span-3">
+        <MultiSelect className={BAR_ITEM} ariaLabel={t("viewFilter")} allLabel={t("views.all")} value={views}
+                     options={VIEWS[stage].filter((v) => v !== "all").map((v) => ({ value: v, label: t(`views.${v}`) }))}
+                     onChange={(v) => { setViews(v); setCurrent(null); }} />
+        {(imports.data?.length ?? 0) > 1 && (
+          <MultiSelect className={BAR_ITEM} ariaLabel={t("fileFilter")} allLabel={t("allFiles")} value={fileIds}
+                       options={imports.data!.map((i) => ({ value: i.id, label: `${i.filename}${i.source_db ? ` · ${i.source_db}` : ""}` }))}
+                       onChange={(v) => { setFileIds(v); setCurrent(null); }} />
+        )}
+        {!!labelList.data?.length && (
+          <MultiSelect className={BAR_ITEM} ariaLabel={t("labelFilter")} allLabel={t("allLabels")} value={labelFilter}
+                       options={labelList.data.map((l) => ({ value: l.label, label: `${l.label} (${l.n})` }))}
+                       onChange={(v) => { setLabelFilter(v); setCurrent(null); }} />
+        )}
+        <Select value={sort} onValueChange={(v: string) => { setSort(v); setCurrent(null); }}>
+          <SelectTrigger aria-label={t("sortLabel")} title={t("sortLabel")} className={cn("justify-start gap-2", BAR_ITEM)}>
+            <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /><SelectValue className="flex-1 text-left" />
+          </SelectTrigger>
+          <SelectContent>{SORTS[stage].map((s) => <SelectItem key={s} value={s}>{t(`sort.${s}`)}</SelectItem>)}</SelectContent>
+        </Select>
+        <div className="relative w-full sm:min-w-56 sm:max-w-xs sm:flex-[1.5]">
+          <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+          <Input className="px-8" placeholder={t("search")} value={search} onChange={(e) => { setSearch(e.target.value); setCurrent(null); }} />
+          {search && (
+            <button type="button" aria-label={t("clearSearch")} title={t("clearSearch")} onClick={() => { setSearch(""); setCurrent(null); }}
+                    className="absolute right-1.5 top-1.5 inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+      {/* Queue: as tall as the window allows and never less than about five records, the page
+          scrolling instead when the window is short (zoomed in, small screen). It stays in view
+          under the app header while the page scrolls, when the window is tall enough to hold it. */}
+      <aside className="flex max-h-[max(calc(100vh_-_17rem),28rem)] flex-col rounded-xl border border-border bg-card lg:self-start lg:[@media(min-height:34rem)]:sticky lg:[@media(min-height:34rem)]:top-[4.5rem]">
         <div className="space-y-2 border-b border-border p-3">
-          <MultiSelect ariaLabel={t("viewFilter")} allLabel={t("views.all")} value={views}
-                       options={VIEWS[stage].filter((v) => v !== "all").map((v) => ({ value: v, label: t(`views.${v}`) }))}
-                       onChange={(v) => { setViews(v); setCurrent(null); }} />
-          {(imports.data?.length ?? 0) > 1 && (
-            <MultiSelect ariaLabel={t("fileFilter")} allLabel={t("allFiles")} value={fileIds}
-                         options={imports.data!.map((i) => ({ value: i.id, label: `${i.filename}${i.source_db ? ` · ${i.source_db}` : ""}` }))}
-                         onChange={(v) => { setFileIds(v); setCurrent(null); }} />
-          )}
-          {!!labelList.data?.length && (
-            <MultiSelect ariaLabel={t("labelFilter")} allLabel={t("allLabels")} value={labelFilter}
-                         options={labelList.data.map((l) => ({ value: l.label, label: `${l.label} (${l.n})` }))}
-                         onChange={(v) => { setLabelFilter(v); setCurrent(null); }} />
-          )}
-          <Select value={sort} onValueChange={(v: string) => { setSort(v); setCurrent(null); }}>
-            <SelectTrigger aria-label={t("sortLabel")} title={t("sortLabel")} className="justify-start gap-2">
-              <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /><SelectValue className="flex-1 text-left" />
-            </SelectTrigger>
-            <SelectContent>{SORTS[stage].map((s) => <SelectItem key={s} value={s}>{t(`sort.${s}`)}</SelectItem>)}</SelectContent>
-          </Select>
-          <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-            <Input className="px-8" placeholder={t("search")} value={search} onChange={(e) => { setSearch(e.target.value); setCurrent(null); }} />
-            {search && (
-              <button type="button" aria-label={t("clearSearch")} title={t("clearSearch")} onClick={() => { setSearch(""); setCurrent(null); }}
-                      className="absolute right-1.5 top-1.5 inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
-                <X className="size-3.5" />
-              </button>
-            )}
-          </div>
           {!!kwFilter.length && (
             <div className="rounded-lg border border-border bg-muted/40 p-2 text-xs">
               <p className="text-[11px] text-muted-foreground">{t("kwFilterTitle")}</p>
