@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from collections import defaultdict
+import threading
+import time
+from collections import OrderedDict, defaultdict
 from collections.abc import Iterable, Iterator
 
 from sqlalchemy import func, or_, select
@@ -144,6 +146,42 @@ def _kw_regex(kw: str) -> re.Pattern:
     return re.compile((rf"\b{body}\b" if not kw.endswith("*") else rf"\b{body}"), re.I)
 
 
+# Counting the keywords of a review means testing each one on every record: 60 keywords on
+# 10,000 records are 600,000 searches, and `_kw_regex` reads a whole abstract for each. Most
+# of them are spared: a record that does not hold the plain text of a keyword cannot mention
+# it, and looking for plain text in a lower-cased copy of the record is far quicker. What is
+# left is decided by a pattern that says the same as `_kw_regex`, written so that the engine
+# jumps to the plain text instead of trying every position.
+#
+# Lower-casing is safe for that on nearly every text: it keeps the length of a text and what
+# counts as a word character, and an ASCII letter matches the same characters either way.
+# The exceptions are the three characters below (İ and ı match "i" when case is ignored, ſ
+# matches "s", and str.lower() does not turn them into those letters): a text that holds one
+# is tested with `_kw_regex` alone. tests/test_keyword_counts.py checks all of this against
+# every character.
+_NO_SHORTCUT = ("\u0130", "\u0131", "\u017f")
+
+
+def _kw_plain(kw: str) -> str:
+    """The longest run of ASCII characters of a keyword, wildcards aside, lower-cased ("" if
+    it has none): text a record must hold to mention the keyword."""
+    runs = [run for part in kw.split("*") for run in re.findall(r"[\x00-\x7f]+", part)]
+    return max(runs, key=len, default="").lower()
+
+
+def _kw_lower_regex(kw: str) -> re.Pattern | None:
+    """For a keyword written in ASCII, the pattern that finds it in a lower-cased text
+    exactly where `_kw_regex` finds it in the text itself; None for any other keyword, which
+    keeps `_kw_regex`. The pattern starts with the plain text of the keyword and then looks
+    back for the word boundary (`foo(?<=\\bfoo)` says what `\\bfoo` says)."""
+    if not kw.isascii():
+        return None
+    first, *rest = (re.escape(p) for p in kw.lower().split("*"))
+    head = rf"{first}(?<=\b{first})" if first else r"\b"
+    body = head + "".join(rf"\w*{p}" for p in rest)
+    return re.compile(body if kw.endswith("*") else rf"{body}\b")
+
+
 def found_in_import(review_id: str, import_id: str):
     """Records found by a search (an imported file): its own records, and the records its
     duplicates were merged into."""
@@ -233,12 +271,19 @@ def keyword_filter(kws: list[str], mode: str = "all"):
 
 
 def _counts(texts: Iterable[str], kws: list[str]) -> list[dict]:
-    """How many of `texts` mention each keyword, in one pass over them."""
-    rxs = [_kw_regex(kw) for kw in kws]
+    """How many of `texts` mention each keyword, in one pass over them: what `_kw_regex`
+    would count, reached by the shortcut described above it."""
+    tests = [(_kw_plain(kw), _kw_lower_regex(kw), _kw_regex(kw)) for kw in kws]
     n = [0] * len(kws)
     for t in texts:
-        for i, rx in enumerate(rxs):
-            if rx.search(t):
+        if any(ch in t for ch in _NO_SHORTCUT):
+            for i, (_, _, rx) in enumerate(tests):
+                if rx.search(t):
+                    n[i] += 1
+            continue
+        low = t.lower()
+        for i, (plain, rx_low, rx) in enumerate(tests):
+            if plain in low and (rx_low.search(low) if rx_low else rx.search(t)):
                 n[i] += 1
     return [{"keyword": kw, "n": k} for kw, k in zip(kws, n)]
 
@@ -246,7 +291,63 @@ def _counts(texts: Iterable[str], kws: list[str]) -> list[dict]:
 def _texts(db: Session, q) -> Iterator[str]:
     """The title, abstract and keywords of each record of `q`, read in batches."""
     for t, a, k in db.execute(q.execution_options(yield_per=2000)):
-        yield f"{t}\n{a}\n{k}"
+        yield f"{t or ''}\n{a or ''}\n{k or ''}"
+
+
+# The counts are kept between requests, in this process: the screening pages ask for them at
+# every visit, and they only change with the records or with the keywords. Each entry holds
+# the counts of one set of records (the unique records of a review, or those of one of its
+# searches) with a stamp of that set; a keyword added later is the only one counted.
+_KEPT: OrderedDict[tuple[str, str], tuple[tuple, float, dict[str, int]]] = OrderedDict()
+_KEPT_LOCK = threading.Lock()
+_KEPT_MAX = 200             # sets of records, the least recently asked for dropped first
+_KEPT_SECONDS = 3600        # a safety net: a stamp cannot see an edit that keeps every length
+_KEPT_DROPS = 0             # times counts were dropped: a count begun before a drop is not kept
+
+
+def _stamp(db: Session, where: list) -> tuple:
+    """What tells one state of a set of records from another, read in one light query: how
+    many they are, which ones (the sum of their ids) and how long their texts are. Imports,
+    deletions, merges of duplicates (which also fill the gaps of the record kept) and their
+    restorations all change it, whichever process makes them."""
+    R = models.Record
+    length = sum(func.coalesce(func.length(col), 0) for col in (R.title, R.abstract, R.keywords))
+    return tuple(db.execute(select(func.count(R.id), func.coalesce(func.sum(R.id), 0),
+                                   func.coalesce(func.sum(length), 0)).where(*where)).one())
+
+
+def _kept_counts(db: Session, key: tuple[str, str], where: list, kws: list[str]) -> list[dict]:
+    """`_counts` of `kws` over the records of `where`, from the counts kept under `key` when
+    those records are as they were; only the keywords not counted yet are counted."""
+    stamp = _stamp(db, where)
+    with _KEPT_LOCK:
+        kept = _KEPT.get(key)
+        fresh = bool(kept) and kept[0] == stamp and time.monotonic() - kept[1] < _KEPT_SECONDS
+        known = dict(kept[2]) if fresh else {}
+        since = kept[1] if fresh else time.monotonic()
+        drops = _KEPT_DROPS
+    missing = list(dict.fromkeys(kw for kw in kws if kw not in known))
+    if missing:
+        R = models.Record
+        texts = _texts(db, select(R.title, R.abstract, R.keywords).where(*where))
+        known.update((c["keyword"], c["n"]) for c in _counts(texts, missing))
+    with _KEPT_LOCK:
+        if drops == _KEPT_DROPS:
+            _KEPT[key] = (stamp, since, {kw: known[kw] for kw in kws})
+            _KEPT.move_to_end(key)
+            while len(_KEPT) > _KEPT_MAX:
+                _KEPT.popitem(last=False)
+    return [{"keyword": kw, "n": known[kw]} for kw in kws]
+
+
+def forget_keyword_counts(review_id: str) -> None:
+    """Drops the counts kept for a review: for a change of its records that their stamp may
+    not see (a title or an abstract edited to the same length)."""
+    global _KEPT_DROPS
+    with _KEPT_LOCK:
+        _KEPT_DROPS += 1
+        for key in [k for k in _KEPT if k[0] == review_id]:
+            del _KEPT[key]
 
 
 def keyword_counts(db: Session, review: models.Review, import_id: str = "") -> dict:
@@ -258,13 +359,15 @@ def keyword_counts(db: Session, review: models.Review, import_id: str = "") -> d
     own = search_keywords(review).get(import_id, {}) if import_id else {}
     s_inc, s_exc = core.parse_keywords(own.get("include") or []), core.parse_keywords(own.get("exclude") or [])
     out: dict = {"include": [], "exclude": []}
-    base = select(models.Record.title, models.Record.abstract, models.Record.keywords).where(
-        models.Record.review_id == review.id, models.Record.is_duplicate.is_(False))
+    unique = [models.Record.review_id == review.id, models.Record.is_duplicate.is_(False)]
     if inc or exc:
-        counts = _counts(_texts(db, base), inc + exc)
+        counts = _kept_counts(db, (review.id, ""), unique, inc + exc)
         out = {"include": counts[:len(inc)], "exclude": counts[len(inc):]}
     if import_id:
-        counts = _counts(_texts(db, base.where(in_file(review, import_id))), s_inc + s_exc) if (s_inc or s_exc) else []
+        # The records of a search depend on how the review keeps its duplicates (D-42).
+        key = (review.id, f"{import_id}:{int(by_kept_file(review))}")
+        counts = (_kept_counts(db, key, unique + [in_file(review, import_id)], s_inc + s_exc)
+                  if (s_inc or s_exc) else [])
         out["search"] = {"include": counts[:len(s_inc)], "exclude": counts[len(s_inc):]}
     return out
 

@@ -109,9 +109,12 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const leavesList = (dropping: string[]) => views.length > 0 && views.every((v) => dropping.includes(v));
   const imports = useQuery<ImportRow[]>({ queryKey: ["imports", rid], queryFn: () => api.get(`/reviews/${rid}/imports`) });
   const labelList = useQuery<LabelCount[]>({ queryKey: ["labels", rid], queryFn: () => api.get(`/reviews/${rid}/labels`) });
+  // The counts of the keywords wait for the first page of records: counting is the heavier of
+  // the two requests on a large review, and the list is what the reviewer came for.
   const kw = useQuery<KeywordCounts>({
     queryKey: ["keywords", rid, oneFile],
     queryFn: () => api.get(`/reviews/${rid}/keywords${oneFile ? `?import_id=${oneFile}` : ""}`),
+    enabled: !page.isPending,
   });
   const items = useMemo(() => page.data?.items ?? [], [page.data]);
   const total = page.data?.total ?? 0;

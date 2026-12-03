@@ -417,6 +417,8 @@ def update_record(record_id: int, body: schemas.RecordUpdate, access=Depends(Rev
             # A DOI is kept bare, as the imports write it, whatever form it was typed in.
             setattr(rec, f, biblio.clean_doi(v) if f == "doi" else v.strip() if f != "abstract" else v)
     db.commit()
+    if body.title is not None or body.abstract is not None:
+        scr.forget_keyword_counts(review.id)      # a text edited to the same length looks unchanged
     c = scr.compute(db, review)
     return record_out(rec, c, user.id, _blind(review, m.role), _names(db, review.id), None)
 
