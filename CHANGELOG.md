@@ -26,8 +26,9 @@ Zenodo with its own DOI.
   highlight keywords are no longer worked out again at each visit, which
   held up the list on a review with many records or many keywords. The
   server keeps them until the records or the keywords change, counts them
-  several times faster when it has to, and the page asks for them after the
-  list. Recording a decision, or adding a PDF to a record, no longer reads
+  several times faster when it has to, and the page asks for them, for the
+  choices of the filters and for the AI panel once the list is there
+  instead of all at once. Recording a decision, or adding a PDF to a record, no longer reads
   the decisions of the whole review to answer about that one record, which
   weighed on the server at each decision of a review of 20,000 records.
 - **Fixed.** The screening pages could scroll far below their content when
