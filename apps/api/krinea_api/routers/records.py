@@ -397,7 +397,7 @@ def get_record(record_id: int, stage: str = "ta", access=Depends(ReviewAccess("v
                user: models.User = Depends(current_user), db: DBSession = Depends(get_db)):
     review, m = access
     rec = _one(db, review, record_id)
-    c = scr.compute(db, review)
+    c = scr.compute(db, review, only=rec)
     st = "ft" if stage == "ft" else "ta"
     return record_out(rec, c, user.id, _blind(review, m.role), _names(db, review.id),
                       _ai_map(db, review.id, st, [rec.id]).get(rec.id), st, _merged_from(db, review, [rec.id]).get(rec.id),
@@ -419,7 +419,7 @@ def update_record(record_id: int, body: schemas.RecordUpdate, access=Depends(Rev
     db.commit()
     if body.title is not None or body.abstract is not None:
         scr.forget_keyword_counts(review.id)      # a text edited to the same length looks unchanged
-    c = scr.compute(db, review)
+    c = scr.compute(db, review, only=rec)
     return record_out(rec, c, user.id, _blind(review, m.role), _names(db, review.id), None)
 
 
@@ -475,7 +475,7 @@ def decide(record_id: int, body: schemas.DecisionIn, access=Depends(ReviewAccess
         reviewer = "consensus"
     _set_decision(db, review, user, rec, body.stage, body.decision, body.reason, body.note, body.seconds, reviewer)
     db.commit()
-    c = scr.compute(db, review)
+    c = scr.compute(db, review, only=rec)
     return record_out(rec, c, user.id, _blind(review, m.role), _names(db, review.id),
                       _ai_map(db, review.id, body.stage, [rec.id]).get(rec.id), body.stage,
                       learned=learned_service.scores(db, review.id, user.id, [rec.id]).get(rec.id))
@@ -490,7 +490,7 @@ def undecide(record_id: int, stage: str = "ta", consensus: bool = False, access=
     db.execute(delete(models.Decision).where(models.Decision.record_id == rec.id, models.Decision.stage == stage,
                                              models.Decision.reviewer == reviewer))
     db.commit()
-    c = scr.compute(db, review)
+    c = scr.compute(db, review, only=rec)
     return record_out(rec, c, user.id, _blind(review, m.role), _names(db, review.id), None, stage)
 
 
@@ -525,7 +525,7 @@ def upload_pdf(record_id: int, file: UploadFile = File(...), access=Depends(Revi
     rec.pdf_key = storage.save_pdf(review.id, rec.id, data, file.filename or "paper.pdf")
     rec.pdf_status = "available"
     db.commit()
-    return record_out(rec, scr.compute(db, review), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
+    return record_out(rec, scr.compute(db, review, only=rec), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
 
 
 @router.post("/pdfs/match")
@@ -594,7 +594,7 @@ def delete_pdf(record_id: int, access=Depends(ReviewAccess("reviewer")), user: m
     storage.delete_pdf(rec.pdf_key)
     rec.pdf_key, rec.pdf_status = "", ""
     db.commit()
-    return record_out(rec, scr.compute(db, review), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
+    return record_out(rec, scr.compute(db, review, only=rec), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
 
 
 @router.post("/records/{record_id}/pdf/not-retrieved", response_model=schemas.RecordOut)
@@ -604,7 +604,7 @@ def toggle_not_retrieved(record_id: int, access=Depends(ReviewAccess("reviewer")
     rec = _one(db, review, record_id)
     rec.pdf_status = "" if rec.pdf_status == "not_retrieved" else "not_retrieved"
     db.commit()
-    return record_out(rec, scr.compute(db, review), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
+    return record_out(rec, scr.compute(db, review, only=rec), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
 
 
 def fetch_open_access(doi: str, email: str) -> bytes:
@@ -645,7 +645,7 @@ def fetch_pdf(record_id: int, access=Depends(ReviewAccess("reviewer")), user: mo
     rec.pdf_key = storage.save_pdf(review.id, rec.id, data, f"{rec.doi.replace('/', '_')}.pdf")
     rec.pdf_status = "available"
     db.commit()
-    return record_out(rec, scr.compute(db, review), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
+    return record_out(rec, scr.compute(db, review, only=rec), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
 
 
 # ── Suggestions learned from your decisions (D-54) ───────────────────────────────

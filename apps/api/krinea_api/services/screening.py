@@ -36,14 +36,17 @@ def required_reviewers(review: models.Review) -> int:
         return 1
 
 
-def decisions_by_record(db: Session, review_id: str) -> dict[str, dict[int, dict[str, models.Decision]]]:
-    """{stage: {record_id: {reviewer: decision}}} for the whole review. Each decision is a row
-    with the columns read from it (stage, reviewer, decision, reason, note, seconds, date), much
-    lighter than a mapped object: the whole review is read at nearly every request (D-56)."""
+def decisions_by_record(db: Session, review_id: str, record_id: int | None = None,
+                        ) -> dict[str, dict[int, dict[str, models.Decision]]]:
+    """{stage: {record_id: {reviewer: decision}}} for the whole review, or for one of its
+    records. Each decision is a row with the columns read from it (stage, reviewer, decision,
+    reason, note, seconds, date), much lighter than a mapped object: the whole review is read
+    at nearly every request (D-56)."""
     out: dict[str, dict[int, dict[str, models.Decision]]] = {s: defaultdict(dict) for s in STAGES}
     D = models.Decision
-    for d in db.execute(select(D.record_id, D.stage, D.reviewer, D.user_id, D.decision, D.reason, D.note,
-                               D.seconds, D.decided_at).where(D.review_id == review_id)):
+    q = select(D.record_id, D.stage, D.reviewer, D.user_id, D.decision, D.reason, D.note,
+               D.seconds, D.decided_at).where(D.review_id == review_id)
+    for d in db.execute(q if record_id is None else q.where(D.record_id == record_id)):
         out[d.stage][d.record_id][d.reviewer] = d
     return out
 
@@ -58,12 +61,20 @@ def unique_ids(db: Session, review_id: str) -> list[int]:
                            .order_by(models.Record.id)))
 
 
-def compute(db: Session, review: models.Review) -> dict:
+def compute(db: Session, review: models.Review, only: models.Record | None = None) -> dict:
     """Everything the screening views need, computed once:
-    pools, statuses per stage, decisions, per-record reasons."""
+    pools, statuses per stage, decisions, per-record reasons.
+
+    With `only`, the same for that record alone, read from its own decisions: what an answer
+    about one record needs (a decision made, a PDF added), without reading the whole review
+    each time. The status of a record depends on its own decisions and on nothing else."""
     required = required_reviewers(review)
-    decs = decisions_by_record(db, review.id)
-    ids = unique_ids(db, review.id)
+    if only is not None:
+        decs = decisions_by_record(db, review.id, only.id)
+        ids = [] if only.is_duplicate else [only.id]
+    else:
+        decs = decisions_by_record(db, review.id)
+        ids = unique_ids(db, review.id)
     ta_status = {rid: status_of(decs["ta"].get(rid, {}), required) for rid in ids}
     ft_pool = [rid for rid in ids if ta_status[rid] == "include"]
     ft_status = {rid: status_of(decs["ft"].get(rid, {}), required) for rid in ft_pool}
@@ -300,6 +311,7 @@ def _texts(db: Session, q) -> Iterator[str]:
 # searches) with a stamp of that set; a keyword added later is the only one counted.
 _KEPT: OrderedDict[tuple[str, str], tuple[tuple, float, dict[str, int]]] = OrderedDict()
 _KEPT_LOCK = threading.Lock()
+_KEPT_BUSY: defaultdict[tuple[str, str], threading.Lock] = defaultdict(threading.Lock)
 _KEPT_MAX = 200             # sets of records, the least recently asked for dropped first
 _KEPT_SECONDS = 3600        # a safety net: a stamp cannot see an edit that keeps every length
 _KEPT_DROPS = 0             # times counts were dropped: a count begun before a drop is not kept
@@ -318,7 +330,16 @@ def _stamp(db: Session, where: list) -> tuple:
 
 def _kept_counts(db: Session, key: tuple[str, str], where: list, kws: list[str]) -> list[dict]:
     """`_counts` of `kws` over the records of `where`, from the counts kept under `key` when
-    those records are as they were; only the keywords not counted yet are counted."""
+    those records are as they were; only the keywords not counted yet are counted. One count at
+    a time for a set of records: a request that comes during a count waits for it and finds
+    it kept, instead of counting the same thing beside it."""
+    with _KEPT_LOCK:
+        busy = _KEPT_BUSY[key]
+    with busy:
+        return _kept_counts_now(db, key, where, kws)
+
+
+def _kept_counts_now(db: Session, key: tuple[str, str], where: list, kws: list[str]) -> list[dict]:
     stamp = _stamp(db, where)
     with _KEPT_LOCK:
         kept = _KEPT.get(key)
