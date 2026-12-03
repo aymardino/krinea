@@ -27,7 +27,9 @@ Zenodo with its own DOI.
   held up the list on a review with many records or many keywords. The
   server keeps them until the records or the keywords change, counts them
   several times faster when it has to, and the page asks for them after the
-  list.
+  list. Recording a decision, or adding a PDF to a record, no longer reads
+  the decisions of the whole review to answer about that one record, which
+  weighed on the server at each decision of a review of 20,000 records.
 - **Fixed.** The screening pages could scroll far below their content when
   the list held suggestions from the AI or from your decisions.
 - **Fixed.** On a phone, the account menu had no link to the list of reviews
