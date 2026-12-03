@@ -41,7 +41,7 @@ export default function OverviewPage() {
         <Stat bare label={t("included")} value={num(s.stages.ft.include)} tone="include" />
       </StatStrip>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {stages.map((stage) => {
           const st = s.stages[stage];
           return (

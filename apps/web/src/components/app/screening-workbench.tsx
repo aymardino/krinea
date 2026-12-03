@@ -278,7 +278,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const fileInput = useRef<HTMLInputElement>(null);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)_240px] 2xl:grid-cols-[320px_minmax(0,1fr)_280px]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_minmax(0,1fr)_240px] 2xl:grid-cols-[320px_minmax(0,1fr)_280px]">
       {/* The views, the filters and the search of the list, then its order at the far end, in a
           bar above the columns: the list keeps the height of its column for the records. */}
       <div className="flex flex-wrap items-center gap-2 lg:col-span-3">
