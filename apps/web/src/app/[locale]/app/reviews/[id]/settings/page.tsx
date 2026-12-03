@@ -125,7 +125,7 @@ export default function SettingsPage() {
       <PageHeader title={t("title")} className="mb-0" />
       {/* The sections of this long page, one click away: the menu stays in view under the app
           header while the page scrolls. */}
-      <nav aria-label={t("title")} className="sticky top-14 z-20 -mx-4 bg-background/95 px-4 backdrop-blur sm:-mx-6 sm:px-6">
+      <nav aria-label={t("title")} className="sticky top-14 z-20 -mx-4 bg-background/95 px-4 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         {/* The line is as wide as the cards; the background runs to the edges of the page. */}
         <div className="border-b border-border">
           <ul className="-ml-2.5 flex gap-1 overflow-x-auto py-2 text-sm [scrollbar-width:none]">
