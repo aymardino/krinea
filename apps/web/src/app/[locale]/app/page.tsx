@@ -25,9 +25,9 @@ export default function ReviewsPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {data.map((r) => (
-            <Link key={r.id} href={`/app/reviews/${r.id}`} className="group rounded-xl border border-border bg-card p-5 shadow-card transition-colors hover:border-brand-400">
+            <Link key={r.id} href={`/app/reviews/${r.id}`} className="group rounded-lg border border-border bg-card p-5 transition-[border-color,box-shadow] hover:border-brand-400 hover:shadow-card">
               <div className="flex items-start justify-between gap-3">
-                <h2 className="font-display text-lg font-semibold leading-snug group-hover:text-brand-800 dark:group-hover:text-brand-200">{r.title}</h2>
+                <h2 className="font-display text-base font-semibold leading-snug group-hover:text-brand-800 dark:group-hover:text-brand-200">{r.title}</h2>
                 <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground" />
               </div>
               <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">

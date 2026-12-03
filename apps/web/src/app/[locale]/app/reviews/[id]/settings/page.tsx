@@ -52,6 +52,7 @@ function FieldSearches({ value, imports, disabled, onChange }: { value: string[]
 export default function SettingsPage() {
   const t = useTranslations("review.settings");
   const c = useTranslations("common");
+  const tf = useTranslations("reviews.fields");      // the fields of a review, named as when it is created
   const qc = useQueryClient();
   const router = useRouter();
   const { review, refresh } = useReview();
@@ -118,9 +119,9 @@ export default function SettingsPage() {
       <Card>
         <CardHeader><CardTitle>{t("general")}</CardTitle></CardHeader>
         <CardContent className="grid gap-4">
-          <div className="space-y-1.5"><Label>Title</Label><Input value={general.title} onChange={(e) => setGeneral({ ...general, title: e.target.value })} disabled={!editable} /></div>
-          <div className="space-y-1.5"><Label>Research question</Label><Textarea value={general.question} onChange={(e) => setGeneral({ ...general, question: e.target.value })} disabled={!editable} /></div>
-          <div className="space-y-1.5"><Label>Description</Label><Textarea value={general.description} onChange={(e) => setGeneral({ ...general, description: e.target.value })} disabled={!editable} /></div>
+          <div className="space-y-1.5"><Label>{tf("title")}</Label><Input value={general.title} onChange={(e) => setGeneral({ ...general, title: e.target.value })} disabled={!editable} /></div>
+          <div className="space-y-1.5"><Label>{tf("question")}</Label><Textarea value={general.question} onChange={(e) => setGeneral({ ...general, question: e.target.value })} disabled={!editable} /></div>
+          <div className="space-y-1.5"><Label>{tf("description")}</Label><Textarea value={general.description} onChange={(e) => setGeneral({ ...general, description: e.target.value })} disabled={!editable} /></div>
           {editable && <div><Button onClick={() => patch.mutate(general)} disabled={patch.isPending}>{c("save")}</Button></div>}
         </CardContent>
       </Card>

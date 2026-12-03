@@ -64,7 +64,7 @@ function KeywordLists({ title, lists, counts, editable, pending, picked, onSave,
           {editable && (
             <form className="mt-1.5 flex gap-1" onSubmit={(e) => { e.preventDefault(); add(kind); }}>
               <input
-                className={cn("h-7 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-xs outline-none focus-visible:ring-2", kind === "include" ? "focus-visible:ring-include/40" : "focus-visible:ring-exclude/40")}
+                className={cn("h-7 min-w-0 flex-1 rounded-md border border-input bg-card px-2 text-xs outline-none focus-visible:ring-2", kind === "include" ? "focus-visible:ring-include/40" : "focus-visible:ring-exclude/40")}
                 placeholder={t(kind === "include" ? "addInclude" : "addExclude")}
                 value={draft[kind]}
                 onChange={(e) => setDraft((d) => ({ ...d, [kind]: e.target.value }))}
@@ -116,8 +116,8 @@ export function KeywordsCard({ review, counts, editable, picked = [], onPick, on
   const empty = !general.include.length && !general.exclude.length && !own.include.length && !own.exclude.length;
   if (!editable && empty && !hasSearchKeywords) return null;
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("keywordsTitle")}</p>
+    <div className="rounded-lg border border-border bg-card p-4">
+      <p className="text-[13px] font-semibold">{t("keywordsTitle")}</p>
       <KeywordLists title={search ? t("kwReview") : undefined} lists={general} counts={counts} editable={editable} picked={picked}
                     pending={saveGeneral.isPending} onSave={(next) => saveGeneral.mutate(next)} onPick={onPick} />
       {search && (

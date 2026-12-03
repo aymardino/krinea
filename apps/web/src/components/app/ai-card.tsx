@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { KeyRound, Sparkles } from "lucide-react";
+import { Bot, KeyRound } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { api, ApiError, type Job, type Review, type Usage } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -79,8 +79,8 @@ export function AiCard({ review, onRun, running, label, hint, options, status }:
   });
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
-      <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><Sparkles className="size-3.5" />AI</p>
+    <div className="rounded-lg border border-border bg-card p-4">
+      <p className="flex items-center gap-2 text-[13px] font-semibold"><Bot className="size-3.5 text-muted-foreground" />{t("aiTitle")}</p>
       <p className="mt-2 flex items-baseline justify-between gap-2 text-xs text-muted-foreground"><span className="truncate">{t("aiProvider")} <span className="font-medium text-foreground">{name}</span></span><Link href={`/app/reviews/${review.id}/settings`} className="shrink-0 underline-offset-2 hover:underline">{t("aiChange")}</Link></p>
       {keys.isSuccess && (mine ? (
         <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground"><KeyRound className="size-3.5 text-include" /><code className="rounded bg-muted px-1.5 py-0.5">{mine.masked}</code><button type="button" className="hover:underline" onClick={() => removeKey.mutate()} disabled={removeKey.isPending}>{t("aiRemoveKey")}</button></p>

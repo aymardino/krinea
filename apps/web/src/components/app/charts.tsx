@@ -52,15 +52,15 @@ export function RowBars({ rows, max, className, color = "var(--brand-500)" }: { 
 }
 
 /** Vertical bars over time (one series), with a hover tooltip. */
-export function TimeBars({ points, className, height = 120 }: { points: { label: string; value: number }[]; className?: string; height?: number }) {
+export function TimeBars({ points, className, height = 120, title }: { points: { label: string; value: number }[]; className?: string; height?: number; title?: string }) {
   const id = useId();
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(1, ...points.map((p) => p.value));
   const w = 100 / Math.max(1, points.length);
   return (
     <div className={cn("relative", className)}>
-      <svg viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" className="h-[120px] w-full" role="img" aria-labelledby={id}>
-        <title id={id}>Decisions per day</title>
+      <svg viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" className="h-[120px] w-full" role="img" aria-labelledby={title ? id : undefined}>
+        {title && <title id={id}>{title}</title>}
         <line x1="0" x2="100" y1={height - 0.5} y2={height - 0.5} stroke="var(--border)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
         {points.map((p, i) => {
           const h = (p.value / max) * (height - 8);

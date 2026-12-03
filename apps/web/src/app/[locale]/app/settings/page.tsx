@@ -48,7 +48,7 @@ export default function UserSettingsPage() {
       <Card>
         <CardHeader><CardTitle>{t("profile")}</CardTitle><CardDescription>{me?.email} · <Badge variant="brand">{t("plan")}: {me?.plan}</Badge></CardDescription></CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5"><Label>{c("settings") === "" ? "" : "Name"}</Label><Input value={name ?? me?.name ?? ""} onChange={(e) => setName(e.target.value)} /></div>
+          <div className="space-y-1.5"><Label>{t("name")}</Label><Input value={name ?? me?.name ?? ""} onChange={(e) => setName(e.target.value)} /></div>
           <div className="space-y-1.5"><Label>{t("newPassword")}</Label><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} autoComplete="new-password" /></div>
           <div className="sm:col-span-2"><Button onClick={() => profile.mutate()} disabled={profile.isPending}>{c("save")}</Button></div>
         </CardContent>

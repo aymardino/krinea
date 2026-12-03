@@ -398,6 +398,24 @@
       "throughput": "Decisions per day",
       "noActivity": "Nothing yet. Start by importing search results.",
       "conflicts": "{n} conflicts to resolve",
+      "unique": "{n} unique",
+      "pool": "{n} records",
+      "kind": {
+        "import": "imported a file",
+        "import_deleted": "deleted an import",
+        "dedup": "ran the duplicate detection",
+        "dedup_restored": "restored duplicates",
+        "ai_screen": "asked the AI for suggestions",
+        "extraction_run": "ran the AI extraction",
+        "extraction_verified": "verified an extraction",
+        "bulk_decision": "decided several records at once",
+        "search_keywords": "edited the keywords of a search",
+        "search_criteria": "edited the criteria of a search",
+        "review_created": "created the review",
+        "review_updated": "edited the settings",
+        "invited": "invited a member",
+        "joined": "joined the review"
+      },
       "stage": {
         "ta": "Title & abstract",
         "ft": "Full text"
@@ -426,12 +444,19 @@
       "restore": "Restore",
       "keptAs": "kept as #{id}",
       "records": "All records",
+      "unique": "{n} unique",
+      "duplicateTag": "duplicate",
       "columns": {
         "title": "Title",
         "year": "Year",
         "source": "Source",
         "status": "Status",
-        "pdf": "PDF"
+        "pdf": "PDF",
+        "file": "File",
+        "format": "Format",
+        "records": "Records",
+        "date": "Date",
+        "match": "Match"
       },
       "keepThis": "Keep this one",
       "suggested": "Suggested",
@@ -514,6 +539,11 @@
       "aiNeedKey": "Add your AI key in the AI panel, or upgrade for included credits.",
       "shortcuts": "Shortcuts",
       "shortcutList": "I include · M maybe · E exclude · ← → navigate · P open PDF",
+      "untitled": "(untitled)",
+      "reviewersPerRecord": "{n, plural, one {# reviewer} other {# reviewers}} per record",
+      "blindOn": "Blind mode on",
+      "blindOff": "Blind mode off",
+      "aiTitle": "AI",
       "progress": "{done} / {total} screened by you",
       "progressNotRetrieved": "{n} not retrievable",
       "fullText": "Full text",
@@ -689,7 +719,17 @@
       },
       "downloadSvg": "Download SVG",
       "bySource": "By source",
-      "reasons": "Full-text exclusion reasons"
+      "reasons": "Full-text exclusion reasons",
+      "source": "Source",
+      "alt": "PRISMA 2020 flow diagram",
+      "counts": {
+        "identified": "Records identified",
+        "duplicates": "Duplicates removed",
+        "screened": "Records screened",
+        "sought": "Reports sought",
+        "assessed": "Reports assessed",
+        "included": "Studies included"
+      }
     },
     "exports": {
       "title": "Exports",
@@ -823,7 +863,8 @@
     "ownKey": "With your own keys",
     "tokens": "{n} tokens",
     "plan": "Plan",
-    "newPassword": "New password"
+    "newPassword": "New password",
+    "name": "Name"
   },
   "pages": {
     "about": {

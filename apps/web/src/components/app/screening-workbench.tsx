@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowUpDown, Bot, ChevronLeft, ChevronRight, ExternalLink, FileText, Lightbulb, Search, Sparkles, Tag, Upload, X, XCircle } from "lucide-react";
+import { ArrowUpDown, Bot, Check, ChevronLeft, ChevronRight, ExternalLink, FileText, Lightbulb, Search, Tag, Upload, X, XCircle } from "lucide-react";
 import { api, ApiError, type ImportRow, type Job, type KeywordCounts, type LabelCount, type StudyRecord, type RecordPage } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { cn, formatDuration } from "@/lib/utils";
@@ -34,8 +34,9 @@ const VIEWS: { [k in Stage]: string[] } = {
 // Title/abstract screening also follows your suggestions learned from your decisions (D-54).
 const BASE_SORTS = ["import", "title", "title_desc", "year_desc", "year", "author", "journal", "ai", "ai_exclude"];
 const SORTS: { [k in Stage]: string[] } = { ta: [...BASE_SORTS, "learned", "learned_exclude"], ft: BASE_SORTS };
-// A control of the bar above the columns: they share its width, on one row from the lg width up.
-const BAR_ITEM = "sm:min-w-44 sm:max-w-xs sm:flex-1";
+// A control of the bar above the columns: they share its width up to a size of their own, on
+// one row from the lg width up.
+const BAR_ITEM = "sm:min-w-36 sm:max-w-52 sm:flex-1";
 // The "No reason" choice of the exclusion reason (a select item cannot have an empty value).
 const NO_REASON = "__none__";
 // The queue is read this many records at a time (GET /records?offset=...).
@@ -278,9 +279,9 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
 
   return (
     <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)_240px] 2xl:grid-cols-[320px_minmax(0,1fr)_280px]">
-      {/* The views, the filters and the order of the list, in a bar above the columns: the list
-          keeps the height of its column for the records. */}
-      <div className="flex flex-wrap gap-2 lg:col-span-3">
+      {/* The views, the filters and the search of the list, then its order at the far end, in a
+          bar above the columns: the list keeps the height of its column for the records. */}
+      <div className="flex flex-wrap items-center gap-2 lg:col-span-3">
         <MultiSelect className={BAR_ITEM} ariaLabel={t("viewFilter")} allLabel={t("views.all")} value={views}
                      options={VIEWS[stage].filter((v) => v !== "all").map((v) => ({ value: v, label: t(`views.${v}`) }))}
                      onChange={(v) => { setViews(v); setCurrent(null); }} />
@@ -294,13 +295,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
                        options={labelList.data.map((l) => ({ value: l.label, label: `${l.label} (${l.n})` }))}
                        onChange={(v) => { setLabelFilter(v); setCurrent(null); }} />
         )}
-        <Select value={sort} onValueChange={(v: string) => { setSort(v); setCurrent(null); }}>
-          <SelectTrigger aria-label={t("sortLabel")} title={t("sortLabel")} className={cn("justify-start gap-2", BAR_ITEM)}>
-            <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /><SelectValue className="flex-1 text-left" />
-          </SelectTrigger>
-          <SelectContent>{SORTS[stage].map((s) => <SelectItem key={s} value={s}>{t(`sort.${s}`)}</SelectItem>)}</SelectContent>
-        </Select>
-        <div className="relative w-full sm:min-w-56 sm:max-w-xs sm:flex-[1.5]">
+        <div className="relative w-full sm:min-w-52 sm:max-w-80 sm:flex-[1.6]">
           <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
           <Input className="px-8" placeholder={t("search")} value={search} onChange={(e) => { setSearch(e.target.value); setCurrent(null); }} />
           {search && (
@@ -310,11 +305,17 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
             </button>
           )}
         </div>
+        <Select value={sort} onValueChange={(v: string) => { setSort(v); setCurrent(null); }}>
+          <SelectTrigger aria-label={t("sortLabel")} title={t("sortLabel")} className="justify-start gap-2 sm:min-w-44 sm:max-w-60 sm:flex-1 lg:ml-auto">
+            <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /><SelectValue className="flex-1 text-left" />
+          </SelectTrigger>
+          <SelectContent>{SORTS[stage].map((s) => <SelectItem key={s} value={s}>{t(`sort.${s}`)}</SelectItem>)}</SelectContent>
+        </Select>
       </div>
       {/* Queue: as tall as the window allows and never less than about five records, the page
           scrolling instead when the window is short (zoomed in, small screen). It stays in view
           under the app header while the page scrolls, when the window is tall enough to hold it. */}
-      <aside className="flex max-h-[max(calc(100vh_-_17rem),28rem)] flex-col rounded-xl border border-border bg-card lg:self-start lg:[@media(min-height:34rem)]:sticky lg:[@media(min-height:34rem)]:top-[4.5rem]">
+      <aside className="flex max-h-[max(calc(100vh_-_17rem),28rem)] flex-col rounded-lg border border-border bg-card lg:self-start lg:[@media(min-height:34rem)]:sticky lg:[@media(min-height:34rem)]:top-[4.5rem]">
         <div className="space-y-2 border-b border-border p-3">
           {!!kwFilter.length && (
             <div className="rounded-lg border border-border bg-muted/40 p-2 text-xs">
@@ -330,7 +331,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
               </ul>
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                 {kwFilter.length > 1 ? (
-                  <div role="group" aria-label={t("kwModeLabel")} className="inline-flex rounded-md border border-border bg-background p-0.5">
+                  <div role="group" aria-label={t("kwModeLabel")} className="inline-flex rounded-md border border-border bg-card p-0.5">
                     {(["all", "any"] as const).map((m) => (
                       <button key={m} type="button" aria-pressed={kwMode === m} onClick={() => { setKwMode(m); setCurrent(null); }}
                               className={cn("rounded px-2 py-0.5", kwMode === m ? "bg-brand-600 text-white" : "text-muted-foreground hover:text-foreground")}>
@@ -355,7 +356,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
           {items.map((r, i) => (
             <li key={r.id}>
               <button onClick={() => setCurrent(r.id)} className={cn("w-full rounded-lg px-2.5 py-2 text-left transition-colors", r.id === rec?.id ? "bg-brand-50 dark:bg-brand-950" : "hover:bg-muted")}>
-                <p className="line-clamp-2 text-xs font-medium leading-snug">{r.title || "(untitled)"}</p>
+                <p className="line-clamp-2 text-xs font-medium leading-snug">{r.title || t("untitled")}</p>
                 <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <span>{offset + i + 1}</span>{r.year && <span>· {r.year}</span>}
                   {r.ai && (
@@ -392,9 +393,9 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
       {/* Reading pane */}
       <section className="min-w-0">
         {!rec ? (
-          <EmptyState icon={<Sparkles />} title={onlyTodo ? t("allDone") : t("empty")} />
+          <EmptyState icon={onlyTodo ? <Check /> : <Search />} title={onlyTodo ? t("allDone") : t("empty")} />
         ) : (
-          <article className="rounded-xl border border-border bg-card shadow-card">
+          <article className="rounded-lg border border-border bg-card">
             <div className="p-6">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 {rec.year && <Badge variant="brand">{rec.year}</Badge>}
@@ -405,10 +406,10 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
               </div>
               <h2 className="font-display mt-3 text-2xl font-semibold leading-snug"><Highlight text={rec.title} include={inc} exclude={exc} /></h2>
               <p className="mt-1 text-sm text-muted-foreground">{rec.authors}</p>
-              <div className="mt-5 text-[15px] leading-relaxed">
+              <div className="mt-5 max-w-[92ch] text-[15px] leading-relaxed">
                 {rec.abstract ? <Highlight text={rec.abstract} include={inc} exclude={exc} /> : <span className="italic text-muted-foreground">{t("noAbstract")}</span>}
               </div>
-              {rec.keywords && <p className="mt-4 text-xs text-muted-foreground"><span className="font-medium">{t("keywords")}:</span> {rec.keywords}</p>}
+              {rec.keywords && <p className="mt-4 max-w-[92ch] text-xs text-muted-foreground"><span className="font-medium">{t("keywords")}:</span> {rec.keywords}</p>}
               {rec.ai && (
                 <div className="mt-5 flex items-start gap-3 rounded-lg border border-conflict/20 bg-conflict-bg/60 p-3 text-sm">
                   <Bot className="mt-0.5 size-4 shrink-0 text-conflict" />
@@ -461,8 +462,10 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
               </div>
             )}
 
+            {/* The decision stays in reach: its bar holds to the bottom of the window while the
+                record runs below it, on a window tall enough to leave room for reading. */}
             {editable && (
-              <div className="space-y-3 border-t border-border p-4">
+              <div className="z-10 space-y-3 rounded-b-lg border-t border-border bg-card p-4 md:[@media(min-height:36rem)]:sticky md:[@media(min-height:36rem)]:bottom-0">
                 <div className="grid gap-3 md:grid-cols-3">
                   {/* "No reason" empties the field, so an exclusion can go without one (even when
                       the AI had proposed one). */}
@@ -495,8 +498,8 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
 
       {/* Rail */}
       <aside className="space-y-4">
-        <div className="rounded-xl border border-border bg-card p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("shortcuts")}</p>
+        <div className="rounded-lg border border-border bg-card p-4">
+          <p className="text-[13px] font-semibold">{t("shortcuts")}</p>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("shortcutList")}</p>
         </div>
         {/* The criteria of the search the list is filtered on, else of the searches the record
@@ -505,8 +508,8 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
                             imports={imports.data ?? []} editable={admin} onChanged={refresh} />
         {/* The PDFs of many studies at once, each sent to the study it belongs to (D-55). */}
         {editable && stage === "ft" && (
-          <div className="rounded-xl border border-border bg-card p-4">
-            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><FileText className="size-3.5" />{tb("cardTitle")}</p>
+          <div className="rounded-lg border border-border bg-card p-4">
+            <p className="flex items-center gap-2 text-[13px] font-semibold"><FileText className="size-3.5 text-muted-foreground" />{tb("cardTitle")}</p>
             <p className="mt-2 text-[11px] leading-snug text-muted-foreground">{tb("cardText")}</p>
             <BulkPdfDialog reviewId={rid} className="mt-3 w-full" onDone={() => { pdfChanged(); refresh(); }} />
           </div>
@@ -540,10 +543,10 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
         {editable && stage === "ta" && <LearnedCard reviewId={rid} onReady={() => { setSort("learned"); setCurrent(null); }} />}
         <KeywordsCard review={review} counts={kw.data} editable={admin} picked={kwFilter} onPick={togglePick} onChanged={refresh}
                       search={oneFile && fileLabel ? { importId: oneFile, label: fileLabel } : undefined} />
-        <div className="rounded-xl border border-border bg-card p-4 text-xs">
-          <p className="font-semibold uppercase tracking-wide text-muted-foreground">{c("decision.conflict")}</p>
+        <div className="rounded-lg border border-border bg-card p-4 text-xs">
+          <p className="text-[13px] font-semibold">{c("decision.conflict")}</p>
           <p className="mt-2 text-2xl font-semibold tabular-nums text-conflict">{stageStats.conflict}</p>
-          <Tooltip><TooltipTrigger asChild><p className="mt-1 text-muted-foreground">{required} reviewer(s) / record</p></TooltipTrigger><TooltipContent>{review.settings.blind ? "Blind mode on" : "Blind mode off"}</TooltipContent></Tooltip>
+          <Tooltip><TooltipTrigger asChild><p className="mt-1 text-muted-foreground">{t("reviewersPerRecord", { n: required })}</p></TooltipTrigger><TooltipContent>{review.settings.blind ? t("blindOn") : t("blindOff")}</TooltipContent></Tooltip>
         </div>
       </aside>
     </div>

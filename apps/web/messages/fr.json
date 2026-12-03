@@ -398,6 +398,24 @@
       "throughput": "Décisions par jour",
       "noActivity": "Rien pour l'instant. Commencez par importer des résultats de recherche.",
       "conflicts": "{n} conflits à résoudre",
+      "unique": "{n} uniques",
+      "pool": "{n} notices",
+      "kind": {
+        "import": "a importé un fichier",
+        "import_deleted": "a supprimé un import",
+        "dedup": "a lancé la détection des doublons",
+        "dedup_restored": "a restauré des doublons",
+        "ai_screen": "a demandé des suggestions à l'IA",
+        "extraction_run": "a lancé l'extraction par l'IA",
+        "extraction_verified": "a vérifié une extraction",
+        "bulk_decision": "a décidé plusieurs notices d'un coup",
+        "search_keywords": "a modifié les mots-clés d'une recherche",
+        "search_criteria": "a modifié les critères d'une recherche",
+        "review_created": "a créé la revue",
+        "review_updated": "a modifié les paramètres",
+        "invited": "a invité un membre",
+        "joined": "a rejoint la revue"
+      },
       "stage": {
         "ta": "Titre & résumé",
         "ft": "Texte intégral"
@@ -426,12 +444,19 @@
       "restore": "Restaurer",
       "keptAs": "conservée sous #{id}",
       "records": "Toutes les notices",
+      "unique": "{n} uniques",
+      "duplicateTag": "doublon",
       "columns": {
         "title": "Titre",
         "year": "Année",
         "source": "Source",
         "status": "Statut",
-        "pdf": "PDF"
+        "pdf": "PDF",
+        "file": "Fichier",
+        "format": "Format",
+        "records": "Notices",
+        "date": "Date",
+        "match": "Correspondance"
       },
       "keepThis": "Garder celle-ci",
       "suggested": "Suggérée",
@@ -514,6 +539,11 @@
       "aiNeedKey": "Ajoutez votre clé IA dans le panneau IA, ou passez à une offre avec crédits inclus.",
       "shortcuts": "Raccourcis",
       "shortcutList": "I inclure · M peut-être · E exclure · ← → naviguer · P ouvrir le PDF",
+      "untitled": "(sans titre)",
+      "reviewersPerRecord": "{n, plural, one {# relecteur} other {# relecteurs}} par notice",
+      "blindOn": "Mode aveugle activé",
+      "blindOff": "Mode aveugle désactivé",
+      "aiTitle": "IA",
       "progress": "{done} / {total} triées par vous",
       "progressNotRetrieved": "{n, plural, one {# introuvable} other {# introuvables}}",
       "fullText": "Texte intégral",
@@ -689,7 +719,17 @@
       },
       "downloadSvg": "Télécharger le SVG",
       "bySource": "Par source",
-      "reasons": "Motifs d'exclusion au texte intégral"
+      "reasons": "Motifs d'exclusion au texte intégral",
+      "source": "Source",
+      "alt": "Diagramme de flux PRISMA 2020",
+      "counts": {
+        "identified": "Notices identifiées",
+        "duplicates": "Doublons retirés",
+        "screened": "Notices triées",
+        "sought": "Textes recherchés",
+        "assessed": "Textes évalués",
+        "included": "Études incluses"
+      }
     },
     "exports": {
       "title": "Exports",
@@ -823,7 +863,8 @@
     "ownKey": "Avec vos propres clés",
     "tokens": "{n} jetons",
     "plan": "Offre",
-    "newPassword": "Nouveau mot de passe"
+    "newPassword": "Nouveau mot de passe",
+    "name": "Nom"
   },
   "pages": {
     "about": {

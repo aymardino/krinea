@@ -43,7 +43,7 @@ export function Kbd({ children, className }: { children: React.ReactNode; classN
 
 export function EmptyState({ icon, title, description, action, className }: { icon?: React.ReactNode; title: string; description?: string; action?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("flex flex-col items-center justify-center rounded-xl border border-dashed border-border px-6 py-14 text-center", className)}>
+    <div className={cn("flex flex-col items-center justify-center rounded-lg border border-dashed border-ink-300 bg-card/60 px-6 py-14 text-center", className)}>
       {icon && <div className="mb-3 text-brand-600 [&_svg]:size-8">{icon}</div>}
       <p className="text-base font-semibold">{title}</p>
       {description && <p className="mt-1 max-w-md text-sm text-muted-foreground">{description}</p>}
@@ -52,21 +52,28 @@ export function EmptyState({ icon, title, description, action, className }: { ic
   );
 }
 
-export function Stat({ label, value, hint, tone, className }: { label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: "include" | "maybe" | "exclude" | "conflict" | "brand"; className?: string }) {
+/** A figure with its label. On its own it is a small card; `bare`, it is a cell of a StatStrip. */
+export function Stat({ label, value, hint, tone, bare, className }: { label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: "include" | "maybe" | "exclude" | "conflict" | "brand"; bare?: boolean; className?: string }) {
   return (
-    <div className={cn("rounded-xl border border-border bg-card p-4 shadow-card", className)}>
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className={cn("mt-1 font-display text-3xl font-semibold tabular-nums", tone === "include" && "text-include", tone === "maybe" && "text-maybe", tone === "exclude" && "text-exclude", tone === "conflict" && "text-conflict", tone === "brand" && "text-brand-700 dark:text-brand-300")}>{value}</p>
-      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+    <div className={cn("bg-card px-4 py-3.5", bare ? "min-w-40 flex-1" : "rounded-lg border border-border", className)}>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <p className={cn("mt-1.5 font-display text-2xl font-semibold leading-none tabular-nums", tone === "include" && "text-include", tone === "maybe" && "text-maybe", tone === "exclude" && "text-exclude", tone === "conflict" && "text-conflict", tone === "brand" && "text-brand-700 dark:text-brand-300")}>{value}</p>
+      {hint && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
 
+/** The key figures of a page in one band: its `bare` Stat cells share the width, a hairline
+ *  between them, and wrap onto full rows on a narrow screen. */
+export function StatStrip({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn("flex flex-wrap gap-px overflow-hidden rounded-lg border border-border bg-border", className)} {...props} />;
+}
+
 export function PageHeader({ title, description, actions, className }: { title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("mb-6 flex flex-wrap items-end justify-between gap-4", className)}>
+    <div className={cn("mb-5 flex flex-wrap items-end justify-between gap-4", className)}>
       <div>
-        <h1 className="font-display text-2xl font-semibold tracking-tight md:text-3xl">{title}</h1>
+        <h1 className="font-display text-xl font-semibold tracking-tight">{title}</h1>
         {description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

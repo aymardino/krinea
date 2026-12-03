@@ -20,7 +20,7 @@ export function MultiSelect({ options, value, onChange, allLabel, ariaLabel, cla
   return (
     <DropdownMenu>
       <DropdownMenuTrigger aria-label={ariaLabel} title={text}
-                           className={cn("flex h-9 w-full items-center justify-between gap-2 whitespace-nowrap rounded-md border border-input bg-card px-3 py-2 text-left text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-ring", className)}>
+                           className={cn("flex h-9 w-full items-center justify-between gap-2 whitespace-nowrap rounded-md border border-input bg-card px-3 py-2 text-left text-sm focus:outline-none focus:ring-2 focus:ring-ring", className)}>
         <span className="min-w-0 truncate">{text}</span>
         {value.length > 1 && <span className="ml-auto shrink-0 rounded-full bg-brand-50 px-1.5 text-[11px] font-medium tabular-nums text-brand-800 dark:bg-brand-950 dark:text-brand-200">{value.length}</span>}
         <ChevronDown className="size-4 shrink-0 opacity-50" aria-hidden />

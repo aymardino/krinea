@@ -33,7 +33,7 @@ function OrderList({ ids, label, detail, editable, onChange }: {
             <input
               key={`${id}-${i}`}
               type="number" min={1} max={ids.length} defaultValue={i + 1} aria-label={`${t("rank")} ${label(id)}`}
-              className="h-7 w-12 rounded-md border border-input bg-background px-1.5 text-center text-xs tabular-nums"
+              className="h-7 w-12 rounded-md border border-input bg-card px-1.5 text-center text-xs tabular-nums"
               onBlur={(e) => moveTo(i, Number(e.target.value) - 1)}
               onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
             />

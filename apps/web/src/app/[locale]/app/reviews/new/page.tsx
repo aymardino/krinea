@@ -37,7 +37,7 @@ export default function NewReviewPage() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
       <PageHeader title={t("createTitle")} description={t("createText")} />
-      <form onSubmit={submit} className="space-y-5 rounded-xl border border-border bg-card p-6 shadow-card">
+      <form onSubmit={submit} className="space-y-5 rounded-lg border border-border bg-card p-6">
         <div className="space-y-1.5"><Label htmlFor="title">{t("fields.title")}</Label><Input id="title" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
         <div className="space-y-1.5"><Label htmlFor="question">{t("fields.question")}</Label><Textarea id="question" value={form.question} onChange={(e) => setForm({ ...form, question: e.target.value })} /></div>
         <div className="space-y-1.5">

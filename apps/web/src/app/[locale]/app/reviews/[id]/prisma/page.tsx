@@ -9,7 +9,7 @@ import { useReview } from "@/components/app/review-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PageHeader, Stat } from "@/components/ui/misc";
+import { PageHeader, Stat, StatStrip } from "@/components/ui/misc";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 
 const VARIANTS = ["new_v1", "new_v2", "updated_v1", "updated_v2"] as const;
@@ -33,23 +33,23 @@ export default function PrismaPage() {
         <Button asChild><a href={`${svgUrl}&download=1`}><Download />{t("downloadSvg")}</a></Button>
       </>} />
       {c && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-          <Stat label="Identified" value={c.identified} />
-          <Stat label="Duplicates" value={c.duplicates_removed} />
-          <Stat label="Screened" value={c.screened} />
-          <Stat label="Sought" value={c.sought} />
-          <Stat label="Assessed" value={c.assessed} />
-          <Stat label="Included" value={c.included} tone="include" />
-        </div>
+        <StatStrip>
+          <Stat bare label={t("counts.identified")} value={c.identified} />
+          <Stat bare label={t("counts.duplicates")} value={c.duplicates_removed} />
+          <Stat bare label={t("counts.screened")} value={c.screened} />
+          <Stat bare label={t("counts.sought")} value={c.sought} />
+          <Stat bare label={t("counts.assessed")} value={c.assessed} />
+          <Stat bare label={t("counts.included")} value={c.included} tone="include" />
+        </StatStrip>
       )}
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <Card><CardContent className="overflow-auto p-4"><img src={svgUrl} alt="PRISMA 2020 flow diagram" className="mx-auto max-w-full" /></CardContent></Card>
+        <Card><CardContent className="overflow-auto p-4"><img src={svgUrl} alt={t("alt")} className="mx-auto max-w-full" /></CardContent></Card>
         <div className="space-y-6">
           {c && (
             <Card>
               <CardHeader><CardTitle>{t("bySource")}</CardTitle></CardHeader>
               <CardContent>
-                <Table><THead><TR><TH>Source</TH><TH className="text-right">n</TH></TR></THead><TBody>{Object.entries(c.by_source).map(([k, v]) => <TR key={k}><TD>{k}</TD><TD className="text-right tabular-nums">{v}</TD></TR>)}</TBody></Table>
+                <Table><THead><TR><TH>{t("source")}</TH><TH className="text-right">n</TH></TR></THead><TBody>{Object.entries(c.by_source).map(([k, v]) => <TR key={k}><TD>{k}</TD><TD className="text-right tabular-nums">{v}</TD></TR>)}</TBody></Table>
                 {Object.keys(c.ft_excluded_reasons).length > 0 && (
                   <><p className="mb-2 mt-4 text-sm font-semibold">{t("reasons")}</p>
                   <Table><TBody>{Object.entries(c.ft_excluded_reasons).map(([k, v]) => <TR key={k}><TD>{k}</TD><TD className="text-right tabular-nums">{v}</TD></TR>)}</TBody></Table></>

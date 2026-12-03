@@ -2,20 +2,24 @@
 
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
-import { LogOut, Settings, LayoutGrid, ShieldCheck } from "lucide-react";
+import { LogOut, Settings, ShieldCheck } from "lucide-react";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { KrineaWordmark } from "@/components/brand/logo";
 import { LanguageSwitch } from "@/components/marketing/site-header";
 import { Avatar, Skeleton } from "@/components/ui/misc";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useMe, useSignOut } from "@/lib/auth";
+import { cn } from "@/lib/utils";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { data: me, isLoading } = useMe();
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("common");
+  const n = useTranslations("nav");
   const signOut = useSignOut();
+  const inReviews = pathname === "/app" || pathname.startsWith("/app/reviews");
+  const navLink = "font-medium text-muted-foreground transition-colors hover:text-foreground";
 
   useEffect(() => {
     if (!isLoading && me === null) router.replace({ pathname: "/sign-in", query: { next: pathname } });
@@ -23,17 +27,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (isLoading || !me) {
     return (
-      <div className="mx-auto max-w-7xl 2xl:max-w-[1600px] p-6"><Skeleton className="h-8 w-48" /><Skeleton className="mt-6 h-40 w-full" /></div>
+      <div className="app-ui mx-auto max-w-7xl 2xl:max-w-[1600px] p-6"><Skeleton className="h-8 w-48" /><Skeleton className="mt-6 h-40 w-full" /></div>
     );
   }
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-40 border-b border-border bg-card/90 backdrop-blur">
-        <div className="flex h-14 items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-6">
-            <Link href="/" title="krinea.org"><KrineaWordmark size={24} /></Link>
-            <nav className="hidden items-center gap-1 text-sm md:flex">
-              <Link href="/app" className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"><LayoutGrid className="size-4" />{t("reviews")}</Link>
+    // .app-ui switches the page to the application's tokens (globals.css): canvas and corners.
+    <div className="app-ui flex min-h-screen flex-col">
+      {/* The header holds to the width of the pages, so the wordmark sits above their left edge. */}
+      <header className="sticky top-0 z-40 border-b border-border bg-card">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 2xl:max-w-[1600px]">
+          <div className="flex items-center gap-7">
+            <Link href="/" title="krinea.org"><KrineaWordmark size={22} /></Link>
+            <nav className="hidden items-center gap-5 text-sm md:flex">
+              <Link href="/app" aria-current={inReviews ? "page" : undefined} className={cn(navLink, inReviews && "text-foreground")}>{t("reviews")}</Link>
+              <Link href="/guide" className={navLink}>{n("docs")}</Link>
             </nav>
           </div>
           <div className="flex items-center gap-3">
