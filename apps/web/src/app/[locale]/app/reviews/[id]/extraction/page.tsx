@@ -240,8 +240,8 @@ export default function ExtractionPage() {
           <MultiSelect className="w-full sm:w-52" ariaLabel={t("statusFilter")} allLabel={t("allStatuses")} value={statuses} onChange={setStatuses}
                        options={[...(["none", "draft", "verified", "failed"] as const).map((s) => ({ value: s, label: t(`status.${s}`) })), { value: "nopdf", label: t("noPdfFilter") }]} />
           <Select value={sort} onValueChange={setSort}>
-            <SelectTrigger aria-label={ts("sortLabel")} title={ts("sortLabel")} className="w-full justify-start gap-2 sm:w-56">
-              <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /><SelectValue className="flex-1 text-left" />
+            <SelectTrigger aria-label={ts("sortLabel")} title={ts("sortLabel")} className="w-full justify-start gap-2 sm:w-56 [&>span]:flex-1 [&>span]:text-left">
+              <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /><SelectValue />
             </SelectTrigger>
             <SelectContent>{SORTS.map((s) => <SelectItem key={s} value={s}>{ts(`sort.${s}`)}</SelectItem>)}</SelectContent>
           </Select>

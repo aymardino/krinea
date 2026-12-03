@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Activity as ActivityIcon, Users, Clock } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { api, type Activity } from "@/lib/api";
-import { formatDate, formatDuration } from "@/lib/utils";
+import { formatDate, formatDuration, formatNumber } from "@/lib/utils";
 import { useReview } from "@/components/app/review-context";
 import { RowBars, StackedBar, TimeBars } from "@/components/app/charts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,19 +25,20 @@ export default function OverviewPage() {
   const activity = useQuery<Activity>({ queryKey: ["activity", review.id], queryFn: () => api.get(`/reviews/${review.id}/activity`) });
   const base = `/app/reviews/${review.id}`;
   const stages = ["ta", "ft"] as const;
+  const num = (v: number) => formatNumber(v, locale);
 
   const perDay = (activity.data?.throughput ?? []).map((d) => ({
-    label: d.day.slice(5), value: Object.entries(d).filter(([k]) => k !== "day").reduce((a, [, v]) => a + Number(v), 0),
+    label: new Date(`${d.day.slice(0, 10)}T00:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "UTC" }), value: Object.entries(d).filter(([k]) => k !== "day").reduce((a, [, v]) => a + Number(v), 0),
   }));
 
   return (
     <div className="space-y-6">
       <StatStrip>
-        <Stat bare label={t("identified")} value={s.records} hint={t("unique", { n: s.unique })} />
-        <Stat bare label={t("duplicates")} value={s.duplicates} />
-        <Stat bare label={t("toScreen")} value={s.stages.ta.my_left} hint={t("left", { n: s.stages.ta.pending })} tone="brand" />
-        <Stat bare label={t("fullTexts")} value={s.stages.ft.my_left} hint={`${s.pdfs.available} PDF`} />
-        <Stat bare label={t("included")} value={s.stages.ft.include} tone="include" />
+        <Stat bare label={t("identified")} value={num(s.records)} hint={t("unique", { n: s.unique })} />
+        <Stat bare label={t("duplicates")} value={num(s.duplicates)} />
+        <Stat bare label={t("toScreen")} value={num(s.stages.ta.my_left)} hint={t("left", { n: s.stages.ta.pending })} tone="brand" />
+        <Stat bare label={t("fullTexts")} value={num(s.stages.ft.my_left)} hint={`${num(s.pdfs.available)} PDF`} />
+        <Stat bare label={t("included")} value={num(s.stages.ft.include)} tone="include" />
       </StatStrip>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -68,7 +69,7 @@ export default function OverviewPage() {
         })}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_3fr]">
+      <div className="grid gap-6 lg:grid-cols-[2fr_3fr] lg:items-start">
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><Clock className="size-4 text-muted-foreground" />{t("throughput")}</CardTitle></CardHeader>
           <CardContent>{perDay.length ? <TimeBars points={perDay} title={t("throughput")} /> : <p className="text-sm text-muted-foreground">{t("noActivity")}</p>}</CardContent>

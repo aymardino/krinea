@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Upload, Trash2, GitMerge, RotateCcw } from "lucide-react";
 import { api, ApiError, type Candidate, type Duplicate, type ImportRow, type Job, type RecordPage } from "@/lib/api";
 import { Link } from "@/i18n/navigation";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatNumber } from "@/lib/utils";
 import { canEdit, canReview, useReview } from "@/components/app/review-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,9 +88,9 @@ export default function DataPage() {
   return (
     <div className="space-y-8">
       <StatStrip>
-        <Stat bare label={t("imports")} value={imports.data?.length ?? 0} />
-        <Stat bare label={t("records")} value={s.records} hint={t("unique", { n: s.unique })} tone="brand" />
-        <Stat bare label={t("duplicates")} value={s.duplicates} />
+        <Stat bare label={t("imports")} value={formatNumber(imports.data?.length ?? 0, locale)} />
+        <Stat bare label={t("records")} value={formatNumber(s.records, locale)} hint={t("unique", { n: s.unique })} tone="brand" />
+        <Stat bare label={t("duplicates")} value={formatNumber(s.duplicates, locale)} />
       </StatStrip>
 
       {editable && (
@@ -210,7 +210,7 @@ export default function DataPage() {
 
       {!!records.data?.items.length && (
         <section>
-          <h2 className="mb-3 text-base font-semibold">{t("records")} <span className="text-sm font-normal text-muted-foreground">({records.data.total})</span></h2>
+          <h2 className="mb-3 text-base font-semibold">{t("records")} <span className="text-sm font-normal text-muted-foreground">({formatNumber(records.data.total, locale)})</span></h2>
           <Table>
             <THead><TR><TH>#</TH><TH>{t("columns.title")}</TH><TH>{t("columns.year")}</TH><TH>{t("columns.source")}</TH><TH>{t("columns.status")}</TH><TH>{t("columns.pdf")}</TH></TR></THead>
             <TBody>

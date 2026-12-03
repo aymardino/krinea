@@ -44,6 +44,8 @@ function KeywordLists({ title, lists, counts, editable, pending, picked, onSave,
   return (
     <div className="mt-3 first:mt-2">
       {title && <p className="text-xs font-medium text-foreground">{title}</p>}
+      {/* Side by side when the card is wide enough (under the record), else one above the other. */}
+      <div className="grid gap-x-6 @xl:grid-cols-2">
       {(["include", "exclude"] as Kind[]).map((kind) => (
         <div key={kind} className="mt-2">
           <p className="text-[11px] font-medium text-muted-foreground">{t(kind === "include" ? "includeKw" : "excludeKw")}</p>
@@ -82,11 +84,13 @@ function KeywordLists({ title, lists, counts, editable, pending, picked, onSave,
           )}
         </div>
       ))}
+      </div>
     </div>
   );
 }
 
-/** Highlight keywords, editable right where they are used (the screening rail). The review's
+/** Highlight keywords, editable right where they are used (under the record on the screening
+ *  pages; the card lays its two lists side by side when it has the width). The review's
  *  own keywords apply to every record; when one search (imported file) is selected, its own
  *  keywords are shown too, and they are highlighted on the records that search found.
  *  Green ones mark text to include, red ones text to exclude; `*` is a wildcard. */
@@ -116,7 +120,7 @@ export function KeywordsCard({ review, counts, editable, picked = [], onPick, on
   const empty = !general.include.length && !general.exclude.length && !own.include.length && !own.exclude.length;
   if (!editable && empty && !hasSearchKeywords) return null;
   return (
-    <div className="rounded-lg border border-border bg-card p-4">
+    <div className="@container rounded-lg border border-border bg-card p-4">
       <p className="text-[13px] font-semibold">{t("keywordsTitle")}</p>
       <KeywordLists title={search ? t("kwReview") : undefined} lists={general} counts={counts} editable={editable} picked={picked}
                     pending={saveGeneral.isPending} onSave={(next) => saveGeneral.mutate(next)} onPick={onPick} />

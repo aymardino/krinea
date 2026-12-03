@@ -19,6 +19,11 @@ export function formatDuration(seconds: number): string {
   return `${m}m ${(s % 60).toString().padStart(2, "0")}s`;
 }
 
+/** A count as the language writes it: 1,485 in English, 1 485 in French. */
+export function formatNumber(n: number, locale = "en"): string {
+  return new Intl.NumberFormat(locale).format(n);
+}
+
 export function pct(part: number, total: number): number {
   return total ? Math.round((part / total) * 100) : 0;
 }

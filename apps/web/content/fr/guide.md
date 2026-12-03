@@ -48,7 +48,7 @@ La notice gardée voit ses champs vides complétés par les autres, et chaque so
 
 ## 3. Tri sur titre et résumé (onglet Tri)
 
-La page a trois colonnes : la liste à gauche, la référence au centre, les panneaux à droite. Les vues, les filtres et l'ordre de la liste sont dans une barre au-dessus des colonnes, ce qui laisse la colonne de gauche aux références.
+La page a trois colonnes : la liste à gauche, la référence au centre, les panneaux à droite. Les vues, les filtres et l'ordre de la liste sont dans une barre au-dessus des colonnes, ce qui laisse la colonne de gauche aux références. Les boutons de décision restent en bas de la fenêtre pendant que vous lisez un long résumé ou un PDF.
 
 **La liste.**
 
@@ -65,7 +65,7 @@ La page a trois colonnes : la liste à gauche, la référence au centre, les pa
 - **Effacer ma décision** la retire.
 - Clavier : **I** inclure, **M** peut-être, **E** exclure, **←** **→** (ou **J** **K**) pour naviguer, **P** pour ouvrir le PDF.
 
-**Les mots-clés.** Les surlignages en vert et en rouge aident à lire. La revue a les siens, et chaque requête peut ajouter les siens quand un fichier est sélectionné. Cliquez sur un mot-clé pour ne montrer que les références qui le contiennent ; avec plusieurs mots-clés, choisissez *Tous* ou *Au moins un*. Les mots-clés ne sont qu'une aide visuelle : l'IA ne les lit jamais.
+**Les mots-clés.** Les surlignages en vert et en rouge aident à lire ; leur liste est sous la référence. La revue a les siens, et chaque requête peut ajouter les siens quand un fichier est sélectionné. Cliquez sur un mot-clé pour ne montrer que les références qui le contiennent ; avec plusieurs mots-clés, choisissez *Tous* ou *Au moins un*. Les mots-clés ne sont qu'une aide visuelle : l'IA ne les lit jamais.
 
 **Critères de la requête.** Quand une requête a sa propre sous-question et ses propres critères d'inclusion ou d'exclusion, la colonne de droite les affiche pour la référence à l'écran (ou pour le fichier sur lequel la liste est filtrée). Les admins les saisissent à cet endroit. Ils s'ajoutent aux critères de la revue, pour vous et pour l'IA.
 

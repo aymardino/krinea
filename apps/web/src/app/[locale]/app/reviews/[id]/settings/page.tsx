@@ -10,6 +10,7 @@ import { api, ApiError, type Criteria, type Field, type ImportRow, type Invitati
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { canEdit, useReview } from "@/components/app/review-context";
 import { KeeperRuleCard } from "@/components/app/keeper-rule-card";
+import { PROVIDER_NAMES } from "@/components/app/ai-card";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -173,7 +174,7 @@ export default function SettingsPage() {
           )}
           {!!invitations.data?.length && (
             <div><p className="mb-2 text-sm font-medium">{t("pending")}</p>
-              <ul className="space-y-1 text-sm">{invitations.data.map((i) => <li key={i.id} className="flex items-center gap-2"><span>{i.email}</span><Badge variant="secondary">{i.role}</Badge><Button size="xs" variant="ghost" onClick={() => revoke.mutate(i.id)}><X /></Button></li>)}</ul>
+              <ul className="space-y-1 text-sm">{invitations.data.map((i) => <li key={i.id} className="flex items-center gap-2"><span>{i.email}</span><Badge variant="secondary">{c(`role.${i.role}` as "role.admin")}</Badge><Button size="xs" variant="ghost" onClick={() => revoke.mutate(i.id)}><X /></Button></li>)}</ul>
             </div>
           )}
         </CardContent>
@@ -224,9 +225,9 @@ export default function SettingsPage() {
       <Card>
         <CardHeader><CardTitle>{t("ai")}</CardTitle></CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-3">
-          <div className="space-y-1.5"><Label>{t("aiProvider")}</Label><Select value={settings.ai_provider} onValueChange={(v) => setSettings({ ...settings, ai_provider: v })} disabled={!editable}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{PROVIDERS.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent></Select></div>
-          <div className="space-y-1.5"><Label>{t("aiModelScreening")}</Label><Input value={settings.ai_model_screening} onChange={(e) => setSettings({ ...settings, ai_model_screening: e.target.value })} disabled={!editable} placeholder="default" /></div>
-          <div className="space-y-1.5"><Label>{t("aiModelExtraction")}</Label><Input value={settings.ai_model_extraction} onChange={(e) => setSettings({ ...settings, ai_model_extraction: e.target.value })} disabled={!editable} placeholder="default" /></div>
+          <div className="space-y-1.5"><Label>{t("aiProvider")}</Label><Select value={settings.ai_provider} onValueChange={(v) => setSettings({ ...settings, ai_provider: v })} disabled={!editable}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{PROVIDERS.map((p) => <SelectItem key={p} value={p}>{PROVIDER_NAMES[p] ?? p}</SelectItem>)}</SelectContent></Select></div>
+          <div className="space-y-1.5"><Label>{t("aiModelScreening")}</Label><Input value={settings.ai_model_screening} onChange={(e) => setSettings({ ...settings, ai_model_screening: e.target.value })} disabled={!editable} placeholder={t("aiModelDefault")} /></div>
+          <div className="space-y-1.5"><Label>{t("aiModelExtraction")}</Label><Input value={settings.ai_model_extraction} onChange={(e) => setSettings({ ...settings, ai_model_extraction: e.target.value })} disabled={!editable} placeholder={t("aiModelDefault")} /></div>
           {editable && <div className="md:col-span-3"><Button onClick={() => patch.mutate({ settings })} disabled={patch.isPending}>{c("save")}</Button></div>}
         </CardContent>
       </Card>

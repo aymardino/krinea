@@ -1,11 +1,11 @@
 "use client";
 
 import { use } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { ReviewProvider, useReviewQuery } from "@/components/app/review-context";
 import { Skeleton } from "@/components/ui/misc";
-import { cn } from "@/lib/utils";
+import { cn, formatNumber } from "@/lib/utils";
 
 // The review types that have a name in the messages (reviews.types).
 const TYPES = ["systematic", "scoping", "rapid", "umbrella", "other"] as const;
@@ -15,10 +15,11 @@ export default function ReviewLayout({ children, params }: { children: React.Rea
   const t = useTranslations("review.tabs");
   const c = useTranslations("common");
   const r = useTranslations("reviews");
+  const locale = useLocale();
   const pathname = usePathname();
   const { data: review, isLoading, error } = useReviewQuery(id);
   if (isLoading) return <div className="mx-auto max-w-7xl 2xl:max-w-[1600px] p-6"><Skeleton className="h-9 w-80" /><Skeleton className="mt-6 h-64" /></div>;
-  if (error || !review) return <div className="p-10 text-center text-exclude">{String(error ?? "Not found")}</div>;
+  if (error || !review) return <div className="p-10 text-center text-exclude">{error ? String(error) : c("error")}</div>;
   const s = review.counts;
   const base = `/app/reviews/${id}`;
   const tabs = [
@@ -52,7 +53,7 @@ export default function ReviewLayout({ children, params }: { children: React.Rea
                       className={cn("inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 font-medium transition-colors", active ? "border-brand-600 text-foreground" : "border-transparent text-muted-foreground hover:border-ink-300 hover:text-foreground")}>
                   {tab.label}
                   {typeof tab.n === "number" && tab.n > 0 && (
-                    <span className={cn("rounded-md px-1.5 py-px text-[11px] font-medium tabular-nums", active ? "bg-brand-100 text-brand-900 dark:bg-brand-900 dark:text-brand-100" : "bg-muted text-muted-foreground")}>{tab.n}</span>
+                    <span className={cn("rounded-md px-1.5 py-px text-[11px] font-medium tabular-nums", active ? "bg-brand-100 text-brand-900 dark:bg-brand-900 dark:text-brand-100" : "bg-muted text-muted-foreground")}>{formatNumber(tab.n, locale)}</span>
                   )}
                 </Link>
               );
