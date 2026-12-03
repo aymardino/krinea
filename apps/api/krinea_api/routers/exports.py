@@ -6,7 +6,6 @@ memory (D-56)."""
 from __future__ import annotations
 
 import csv
-import io
 import os
 import re
 import tempfile
@@ -96,6 +95,19 @@ def _csv_file(columns: list[str], rows: Iterable[list]) -> str:
         w.writerow(columns)
         w.writerows(rows)
     return path
+
+
+def _table(fmt: str, name: str, columns: list[str], rows: Iterable[list]) -> FileResponse:
+    """A table as CSV, or as an Excel workbook of one sheet: a spreadsheet opens the workbook
+    as it is, whatever separator and encoding it expects of a CSV."""
+    if fmt == "xlsx":
+        return _send(_xlsx_file({name: (columns, rows)}), f"{name}.xlsx", XLSX)
+    return _send(_csv_file(columns, rows), f"{name}.csv", "text/csv")
+
+
+def _table_format(fmt: str) -> None:
+    if fmt not in ("csv", "xlsx"):
+        raise HTTPException(400, "fmt must be csv or xlsx")
 
 
 def _ris_file(records: Iterable[dict]) -> str:
@@ -323,11 +335,12 @@ def export_included(fmt: str, access=Depends(ReviewAccess("viewer")), db: DBSess
     raise HTTPException(400, "fmt must be ris or csv")
 
 
-@router.get("/export/records.csv")
-def export_records(import_id: list[str] = Query(default=[]), access=Depends(ReviewAccess("viewer")),
+@router.get("/export/records.{fmt}")
+def export_records(fmt: str, import_id: list[str] = Query(default=[]), access=Depends(ReviewAccess("viewer")),
                    db: DBSession = Depends(get_db)):
-    """Every imported record, duplicates included, with the file it came from; with files
-    given, the records those files imported (D-57)."""
+    """Every imported record, duplicates included, with the file it came from, as CSV or Excel;
+    with files given, the records those files imported (D-57)."""
+    _table_format(fmt)
     review, _ = access
     c = scr.compute(db, review)
     files = _values(import_id)
@@ -346,14 +359,15 @@ def export_records(import_id: list[str] = Query(default=[]), access=Depends(Revi
             d["file"] = names.get(r.import_id or "", "")
             d["ta_status"], d["ft_status"] = c["ta_status"].get(r.id, ""), c["ft_status"].get(r.id, "")
             yield [d.get(f, "") for f in columns]
-    return _send(_csv_file(columns, rows()), "records.csv", "text/csv")
+    return _table(fmt, "records", columns, rows())
 
 
-@router.get("/export/decisions.csv")
-def export_decisions(import_id: list[str] = Query(default=[]), access=Depends(ReviewAccess("viewer")),
+@router.get("/export/decisions.{fmt}")
+def export_decisions(fmt: str, import_id: list[str] = Query(default=[]), access=Depends(ReviewAccess("viewer")),
                      user: models.User = Depends(current_user), db: DBSession = Depends(get_db)):
-    """Every decision of the review; with files given, those on the records that count for
-    them (D-57)."""
+    """Every decision of the review, as CSV or Excel; with files given, those on the records
+    that count for them (D-57)."""
+    _table_format(fmt)
     review, m = access
     names = dict(db.execute(select(models.User.id, models.User.email).join(
         models.Membership, models.Membership.user_id == models.User.id).where(models.Membership.review_id == review.id)).all())
@@ -363,13 +377,11 @@ def export_decisions(import_id: list[str] = Query(default=[]), access=Depends(Re
     if files := _values(import_id):
         q = q.where(models.Decision.record_id.in_(select(models.Record.id).where(
             models.Record.review_id == review.id, models.Record.is_duplicate.is_(False), scr.in_files(review, files))))
-    buf = io.StringIO()
-    w = csv.writer(buf)
-    w.writerow(["record_id", "stage", "reviewer", "decision", "reason", "note", "seconds", "decided_at"])
-    for d in db.scalars(q.order_by(models.Decision.record_id, models.Decision.stage, models.Decision.reviewer)):
-        w.writerow([d.record_id, d.stage, names.get(d.reviewer, d.reviewer), d.decision, d.reason, d.note,
-                    d.seconds or "", d.decided_at.isoformat()])
-    return _file(buf.getvalue(), "decisions.csv", "text/csv")
+    rows = [[d.record_id, d.stage, names.get(d.reviewer, d.reviewer), d.decision, d.reason, d.note,
+             d.seconds or "", d.decided_at.isoformat()]
+            for d in db.scalars(q.order_by(models.Decision.record_id, models.Decision.stage, models.Decision.reviewer))]
+    columns = ["record_id", "stage", "reviewer", "decision", "reason", "note", "seconds", "decided_at"]
+    return _table(fmt, "decisions", columns, rows)
 
 
 @router.get("/export/extractions.{fmt}")
@@ -421,19 +433,14 @@ def export_extractions(fmt: str, status: str = "verified", import_id: list[str] 
     return _send(path, f"{name}.xlsx", XLSX)
 
 
-@router.get("/export/prisma.csv")
-def export_prisma(import_id: list[str] = Query(default=[]), access=Depends(ReviewAccess("viewer")),
+@router.get("/export/prisma.{fmt}")
+def export_prisma(fmt: str, import_id: list[str] = Query(default=[]), access=Depends(ReviewAccess("viewer")),
                   db: DBSession = Depends(get_db)):
-    """The PRISMA counts of the review, or of the searches of the files given (D-57)."""
+    """The PRISMA counts of the review, or of the searches of the files given (D-57), as CSV
+    or Excel."""
+    _table_format(fmt)
     review, _ = access
-    c = prisma_service.counts(db, review, _values(import_id))
-    buf = io.StringIO()
-    w = csv.writer(buf)
-    w.writerow(["item", "n"])
-    for k, v in c.items():
-        if isinstance(v, dict):
-            for kk, vv in v.items():
-                w.writerow([f"{k}:{kk}", vv])
-        else:
-            w.writerow([k, v])
-    return _file(buf.getvalue(), "prisma_counts.csv", "text/csv")
+    rows = []
+    for k, v in prisma_service.counts(db, review, _values(import_id)).items():
+        rows += [[f"{k}:{kk}", vv] for kk, vv in v.items()] if isinstance(v, dict) else [[k, v]]
+    return _table(fmt, "prisma_counts", ["item", "n"], rows)

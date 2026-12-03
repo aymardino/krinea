@@ -187,14 +187,14 @@ A *doi* field is filled in by Krinea with the link of the DOI of the study's cit
 
 **Filters.** Decision, exclusion reason, PDF (at full text), imported file and label. Each filter takes several values: a record passes when it matches any value ticked in a filter, and every filter used. The number of records is shown before you download.
 
-**Formats.** RIS for a reference manager, CSV, or Excel.
+**Formats.** RIS for a reference manager, CSV, or Excel. To read an export in a spreadsheet, take the Excel file: it opens as it is. A CSV file separates its columns with commas and is encoded in UTF-8, which suits scripts (R, Python), but a spreadsheet set to another separator, as Excel is in French, shows it in one column.
 
 - **Screening exports** give, for each record, its status and reason at both stages, its PDF, labels and notes, the file of its kept copy (`file`) and every file that found it (`files`).
 - **Extraction exports** hold the verified extractions, or every included study with the status of its extraction. The Excel file has three sheets: values, quotes and the form.
 
 In the Excel files, DOIs and web addresses are links you can click.
 
-**Other exports.** The decision log, the PRISMA counts, and the records with duplicates included (with the file each came from). Pick one or more files to limit them to those searches: the records the files imported, the decisions on the studies that count for them, and PRISMA counts of their own. These count as identified the records the files imported, as screened the studies that count for them, and the difference as duplicates removed.
+**Other exports.** The decision log, the PRISMA counts, and the records with duplicates included (with the file each came from), each as CSV or Excel. Pick one or more files to limit them to those searches: the records the files imported, the decisions on the studies that count for them, and PRISMA counts of their own. These count as identified the records the files imported, as screened the studies that count for them, and the difference as duplicates removed.
 
 In blind mode, reviewers only export their own decisions and reasons.
 

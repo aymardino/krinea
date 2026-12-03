@@ -740,10 +740,10 @@
         "xlsx": "Excel"
       },
       "other": "Other exports",
-      "otherText": "For the whole review, or for the searches of the files chosen alone. PRISMA counts every decision, so only the file filter applies here.",
-      "decisions": "Decision log (CSV)",
-      "prismaCounts": "PRISMA counts (CSV)",
-      "allRecords": "Records, duplicates included (CSV)"
+      "otherText": "For the whole review, or for the searches of the files chosen alone. PRISMA counts every decision, so only the file filter applies here. Excel files open as they are in a spreadsheet; CSV files suit scripts.",
+      "decisions": "Decision log",
+      "prismaCounts": "PRISMA counts",
+      "allRecords": "Records, duplicates included"
     },
     "settings": {
       "title": "Review settings",

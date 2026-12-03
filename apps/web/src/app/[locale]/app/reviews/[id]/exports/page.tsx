@@ -18,6 +18,7 @@ type Stage = (typeof STAGES)[number];
 const STATUSES = ["include", "maybe", "exclude", "conflict", "pending"] as const;
 const PDFS = ["available", "missing", "not_retrieved"] as const;
 const FORMATS = ["ris", "csv", "xlsx"] as const;
+const TABLE_FORMATS = ["csv", "xlsx"] as const;
 const NO_REASON = "-";      // exclusions given without a reason (NO_REASON in the API's exports.py)
 
 /** A single-choice select of the export form (stage, extraction status). */
@@ -85,11 +86,7 @@ export default function ExportsPage() {
   const otherParams = new URLSearchParams();
   otherFiles.forEach((f) => otherParams.append("import_id", f));
   const otherQs = otherFiles.length ? `?${otherParams}` : "";
-  const others: [string, string][] = [
-    [t("decisions"), `/reviews/${rid}/export/decisions.csv${otherQs}`],
-    [t("prismaCounts"), `/reviews/${rid}/export/prisma.csv${otherQs}`],
-    [t("allRecords"), `/reviews/${rid}/export/records.csv${otherQs}`],
-  ];
+  const others: [string, string][] = [[t("decisions"), "decisions"], [t("prismaCounts"), "prisma"], [t("allRecords"), "records"]];
 
   return (
     <div className="space-y-6">
@@ -125,9 +122,18 @@ export default function ExportsPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Filter label={t("file")} all={t("allFiles")} value={otherFiles} onChange={setOtherFiles} options={fileOptions} />
           </div>
-          <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-            {others.map(([text, path]) => <Button key={path} variant="outline" asChild><a href={api.url(path)}><Download />{text}</a></Button>)}
-          </div>
+          <ul className="divide-y divide-border border-t border-border">
+            {others.map(([text, name]) => (
+              <li key={name} className="flex flex-wrap items-center gap-2 py-2.5">
+                <span className="mr-auto text-sm">{text}</span>
+                {TABLE_FORMATS.map((fmt) => (
+                  <Button key={fmt} variant="outline" size="sm" asChild>
+                    <a href={api.url(`/reviews/${rid}/export/${name}.${fmt}${otherQs}`)} aria-label={`${text}, ${t(`formats.${fmt}`)}`}><Download />{t(`formats.${fmt}`)}</a>
+                  </Button>
+                ))}
+              </li>
+            ))}
+          </ul>
         </CardContent>
       </Card>
     </div>
