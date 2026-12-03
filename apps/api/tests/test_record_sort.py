@@ -91,3 +91,17 @@ def test_the_cursor_follows_the_order(client):
     page = _order(client, rid, "title", limit=2, offset=2)
     assert [x["id"] for x in page["items"]] == [kenya, zebra] and page["total"] == 4
     assert _order(client, rid, "title", limit=2, offset=4)["items"] == []
+
+
+def test_the_extraction_list_follows_the_order_too(client):
+    rid, (zebra, electricite, battery, kenya) = _review(client)
+    for rec in (zebra, electricite, kenya):                   # the studies included at full text
+        for stage in ("ta", "ft"):
+            r = client.post(f"/reviews/{rid}/records/{rec}/decision", json={"stage": stage, "decision": "include"})
+            assert r.status_code == 200, r.text
+    ids = lambda sort: [x["id"] for x in _order(client, rid, sort, stage="extract")["items"]]   # noqa: E731
+    assert ids("import") == [zebra, electricite, kenya]
+    assert ids("title") == [electricite, kenya, zebra]
+    assert ids("title_desc") == [zebra, kenya, electricite]
+    assert ids("year") == [zebra, kenya, electricite]
+    assert ids("journal") == [electricite, zebra, kenya]      # no journal: last
