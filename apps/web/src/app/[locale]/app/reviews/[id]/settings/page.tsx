@@ -19,11 +19,14 @@ import { Badge } from "@/components/ui/badge";
 import { Switch, Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, PageHeader } from "@/components/ui/misc";
+import { cn } from "@/lib/utils";
 
 // "search" and "doi" are filled in by Krinea, never by the AI: the study's search (imported file,
 // D-49) and the link of the DOI of its citation (D-52).
 const KINDS = ["text", "sentences", "number", "year", "yesno", "enum", "multi", "list", "search", "doi"];
 const PROVIDERS = ["claude", "gemini", "deepseek"];
+// A section reached from the menu of the page stops below the app header and that menu.
+const ANCHOR = "scroll-mt-28";
 
 /** The searches (imported files) an extraction field belongs to (D-48): none ticked, the field
  *  is asked of every study; else only of the studies of the searches ticked. */
@@ -112,12 +115,25 @@ export default function SettingsPage() {
     setFields(next);
   };
   const parseList = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
+  // The sections of the page, in its order (the id of each is on its card).
+  const sections: [string, string][] = [["general", t("general")], ["criteria", t("criteria")], ["team", t("team")], ["sources", t("navDuplicates")],
+    ["ai", t("ai")], ["form", t("form")]];
+  if (review.my_role === "owner") sections.push(["danger", t("danger")]);
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t("title")} />
+      <PageHeader title={t("title")} className="mb-0" />
+      {/* The sections of this long page, one click away: the menu stays in view under the app
+          header while the page scrolls. */}
+      <nav aria-label={t("title")} className="sticky top-14 z-20 -mx-4 border-b border-border bg-background/95 px-4 backdrop-blur sm:-mx-6 sm:px-6">
+        <ul className="-ml-2.5 flex gap-1 overflow-x-auto py-2 text-sm">
+          {sections.map(([id, label]) => (
+            <li key={id}><a href={`#${id}`} className="block whitespace-nowrap rounded-md px-2.5 py-1.5 font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">{label}</a></li>
+          ))}
+        </ul>
+      </nav>
 
-      <Card>
+      <Card id="general" className={ANCHOR}>
         <CardHeader><CardTitle>{t("general")}</CardTitle></CardHeader>
         <CardContent className="grid gap-4">
           <div className="space-y-1.5"><Label>{tf("title")}</Label><Input value={general.title} onChange={(e) => setGeneral({ ...general, title: e.target.value })} disabled={!editable} /></div>
@@ -127,7 +143,7 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="criteria" className={ANCHOR}>
         <CardHeader><CardTitle>{t("criteria")}</CardTitle></CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
           <div className="space-y-1.5"><Label>{t("inclusion")}</Label><Textarea className="min-h-[120px]" value={crit.inclusion} onChange={(e) => setCrit({ ...crit, inclusion: e.target.value })} disabled={!editable} /></div>
@@ -139,7 +155,7 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="team" className={ANCHOR}>
         <CardHeader><CardTitle>{t("team")}</CardTitle><CardDescription>{t("blindHint")}</CardDescription></CardHeader>
         <CardContent className="space-y-5">
           <div className="flex flex-wrap items-end gap-6">
@@ -182,7 +198,17 @@ export default function SettingsPage() {
 
       <KeeperRuleCard review={review} editable={editable} onSaved={(r) => { setSettings({ ...r.settings }); refresh(); }} />
 
-      <Card>
+      <Card id="ai" className={ANCHOR}>
+        <CardHeader><CardTitle>{t("ai")}</CardTitle></CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-3">
+          <div className="space-y-1.5"><Label>{t("aiProvider")}</Label><Select value={settings.ai_provider} onValueChange={(v) => setSettings({ ...settings, ai_provider: v })} disabled={!editable}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{PROVIDERS.map((p) => <SelectItem key={p} value={p}>{PROVIDER_NAMES[p] ?? p}</SelectItem>)}</SelectContent></Select></div>
+          <div className="space-y-1.5"><Label>{t("aiModelScreening")}</Label><Input value={settings.ai_model_screening} onChange={(e) => setSettings({ ...settings, ai_model_screening: e.target.value })} disabled={!editable} placeholder={t("aiModelDefault")} /></div>
+          <div className="space-y-1.5"><Label>{t("aiModelExtraction")}</Label><Input value={settings.ai_model_extraction} onChange={(e) => setSettings({ ...settings, ai_model_extraction: e.target.value })} disabled={!editable} placeholder={t("aiModelDefault")} /></div>
+          {editable && <div className="md:col-span-3"><Button onClick={() => patch.mutate({ settings })} disabled={patch.isPending}>{c("save")}</Button></div>}
+        </CardContent>
+      </Card>
+
+      <Card id="form" className={ANCHOR}>
         <CardHeader><CardTitle>{t("form")}</CardTitle><CardDescription>{t("formHint")}</CardDescription></CardHeader>
         <CardContent className="space-y-3">
           <div className="hidden grid-cols-[60px_1fr_1fr_110px_1fr_1.2fr_140px_60px_32px] gap-2 text-xs font-medium text-muted-foreground md:grid">
@@ -222,18 +248,8 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader><CardTitle>{t("ai")}</CardTitle></CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-3">
-          <div className="space-y-1.5"><Label>{t("aiProvider")}</Label><Select value={settings.ai_provider} onValueChange={(v) => setSettings({ ...settings, ai_provider: v })} disabled={!editable}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{PROVIDERS.map((p) => <SelectItem key={p} value={p}>{PROVIDER_NAMES[p] ?? p}</SelectItem>)}</SelectContent></Select></div>
-          <div className="space-y-1.5"><Label>{t("aiModelScreening")}</Label><Input value={settings.ai_model_screening} onChange={(e) => setSettings({ ...settings, ai_model_screening: e.target.value })} disabled={!editable} placeholder={t("aiModelDefault")} /></div>
-          <div className="space-y-1.5"><Label>{t("aiModelExtraction")}</Label><Input value={settings.ai_model_extraction} onChange={(e) => setSettings({ ...settings, ai_model_extraction: e.target.value })} disabled={!editable} placeholder={t("aiModelDefault")} /></div>
-          {editable && <div className="md:col-span-3"><Button onClick={() => patch.mutate({ settings })} disabled={patch.isPending}>{c("save")}</Button></div>}
-        </CardContent>
-      </Card>
-
       {review.my_role === "owner" && (
-        <Card className="border-exclude/40">
+        <Card id="danger" className={cn(ANCHOR, "border-exclude/40")}>
           <CardHeader><CardTitle className="text-exclude">{t("danger")}</CardTitle></CardHeader>
           <CardContent className="flex flex-wrap items-end gap-3">
             <Button variant="outline" onClick={() => patch.mutate({ is_archived: !review.is_archived })}>{t("archive")}</Button>
