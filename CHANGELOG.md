@@ -22,6 +22,12 @@ Zenodo with its own DOI.
   window while you read a long abstract or a PDF. The highlight keywords sit
   under the reference, their two lists side by side, instead of at the end of
   the panels on the right.
+- **Screening.** The list of records shows sooner: the counts of the
+  highlight keywords are no longer worked out again at each visit, which
+  held up the list on a review with many records or many keywords. The
+  server keeps them until the records or the keywords change, counts them
+  several times faster when it has to, and the page asks for them after the
+  list.
 - **Fixed.** The screening pages could scroll far below their content when
   the list held suggestions from the AI or from your decisions.
 - **Fixed.** On a phone, the account menu had no link to the list of reviews
