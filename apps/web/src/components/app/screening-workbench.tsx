@@ -172,12 +172,14 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
       if (labels !== (rec?.labels ?? "")) api.patch(`/reviews/${rid}/records/${vars.id}`, { labels }).then(() => qc.invalidateQueries({ queryKey: ["labels", rid] })).catch(() => undefined);
       const next = items[index + 1]?.id ?? items[index - 1]?.id ?? null;
       if (leavesList(["todo", "conflict"])) setCurrent(next);
-      qc.invalidateQueries({ queryKey: ["records", rid] });
+      // refresh() asks again for the review and for everything under its records, once: a
+      // second invalidation here restarted each of those requests, and the server answered
+      // the list twice for one decision.
       refresh();
     },
     onError,
   });
-  const clear = useMutation({ mutationFn: (id: number) => api.delete(`/reviews/${rid}/records/${id}/decision?stage=${stage}`), onSuccess: () => { qc.invalidateQueries({ queryKey: ["records", rid] }); refresh(); }, onError });
+  const clear = useMutation({ mutationFn: (id: number) => api.delete(`/reviews/${rid}/records/${id}/decision?stage=${stage}`), onSuccess: () => refresh(), onError });
   // AI suggestions run in the background. Each one shows as soon as it is saved (below); the
   // end of the run is announced here, and how it went stays in the AI panel.
   const aiJob = useJob(rid, ["ai_screen"], (job) => {
@@ -244,13 +246,12 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
     onSuccess: pdfChanged, onError,
   });
   const pdfFetch = useMutation({ mutationFn: (id: number) => api.post<StudyRecord>(`/reviews/${rid}/records/${id}/pdf/fetch`), onSuccess: pdfChanged, onError });
-  const pdfRemove = useMutation({ mutationFn: (id: number) => api.delete<StudyRecord>(`/reviews/${rid}/records/${id}/pdf`), onSuccess: () => { pdfChanged(); refresh(); }, onError });
+  const pdfRemove = useMutation({ mutationFn: (id: number) => api.delete<StudyRecord>(`/reviews/${rid}/records/${id}/pdf`), onSuccess: () => { setPdfVersion((v) => v + 1); refresh(); }, onError });
   // Flagged not retrievable, a report leaves "To screen" and "No PDF" (D-46): go on to the next.
   const notRetrieved = useMutation({
     mutationFn: (id: number) => api.post<StudyRecord>(`/reviews/${rid}/records/${id}/pdf/not-retrieved`),
     onSuccess: (r) => {
       if (r.pdf_status === "not_retrieved" && leavesList(["todo", "no_pdf"])) setCurrent(items[index + 1]?.id ?? items[index - 1]?.id ?? null);
-      qc.invalidateQueries({ queryKey: ["records", rid] });
       refresh();
     },
     onError,
@@ -519,7 +520,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
           <div className="rounded-lg border border-border bg-card p-4">
             <p className="flex items-center gap-2 text-[13px] font-semibold"><FileText className="size-3.5 text-muted-foreground" />{tb("cardTitle")}</p>
             <p className="mt-2 text-[11px] leading-snug text-muted-foreground">{tb("cardText")}</p>
-            <BulkPdfDialog reviewId={rid} className="mt-3 w-full" onDone={() => { pdfChanged(); refresh(); }} />
+            <BulkPdfDialog reviewId={rid} className="mt-3 w-full" onDone={() => { setPdfVersion((v) => v + 1); refresh(); }} />
           </div>
         )}
         {editable && (
