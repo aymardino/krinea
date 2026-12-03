@@ -48,7 +48,7 @@ La notice gardée voit ses champs vides complétés par les autres, et chaque so
 
 ## 3. Tri sur titre et résumé (onglet Tri)
 
-La page a trois colonnes : la liste à gauche, la référence au centre, les panneaux à droite.
+La page a trois colonnes : la liste à gauche, la référence au centre, les panneaux à droite. Les vues, les filtres et l'ordre de la liste sont dans une barre au-dessus des colonnes, ce qui laisse la colonne de gauche aux références.
 
 **La liste.**
 
