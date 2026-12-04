@@ -123,6 +123,22 @@ def screen_record(db: Session, review: models.Review, user: models.User, record:
     return sug
 
 
+def extraction_context(db: Session, review: models.Review, record: models.Record) -> str:
+    """What the AI is told of the review before the form: its research question, and the
+    sub-question of the search (imported file) the study belongs to when it has one (D-47),
+    read at each extraction. The criteria of the review and of its searches are left out:
+    they decide whether a study is kept, and an extraction reports what the text says
+    (D-59)."""
+    lines = [(review.question or "").strip()]
+    subs = [s["question"].strip() for s in scr.record_searches(db, review, record) if s["question"].strip()]
+    if len(subs) == 1:
+        lines.append(f"Sub-question of the search that found this study: {subs[0]}")
+    elif subs:
+        lines.append("Sub-questions of the searches that found this study:")
+        lines += [f"- {q}" for q in subs]
+    return "\n".join(line for line in lines if line)
+
+
 def extract_record(db: Session, review: models.Review, user: models.User, record: models.Record,
                    provider: str | None = None, model: str | None = None) -> models.Extraction:
     provider, model = provider_and_model(review, "extraction", provider, model)
@@ -144,7 +160,7 @@ def extract_record(db: Session, review: models.Review, user: models.User, record
         text = storage.pdf_text(data)
         if len(text) < 500:
             raise ValueError("Extracted text too short — the PDF may be scanned (needs OCR)")
-        prompt = extraction_schema.build_prompt(fields, text, context=review.question or "")
+        prompt = extraction_schema.build_prompt(fields, text, context=extraction_context(db, review, record))
         raw, usage = llm.call_json(prompt, provider, key, model, purpose="extraction",
                                    max_tokens=extraction_schema.answer_tokens(fields))
         record_usage(db, user, review.id, provider, model, "extraction", usage, source)
