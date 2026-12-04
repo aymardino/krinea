@@ -57,6 +57,20 @@ DO  - 10.1016/j.energy.2021.03.003
 AB  - LCOE data from 30 mini-grids in Tanzania.
 ER  -
 """
+# Two conference papers without a DOI: the citation of one holds the page of its database.
+NO_DOI = """TY  - CONF
+AU  - Diallo, A.
+TI  - Storage sizing for an island mini-grid
+PY  - 2020
+UR  - https://database.example.org/record/85000000001?origin=resultslist
+ER  -
+
+TY  - CONF
+AU  - Mensah, K.
+TI  - Tariffs of rural mini-grids in Ghana
+PY  - 2021
+ER  -
+"""
 POPULATION, OUTCOME = "Wrong population / setting", "Wrong outcome"
 
 
@@ -232,3 +246,56 @@ def test_choices_read_as_their_options_and_a_typed_doi_goes_into_the_citation(cl
     assert r.status_code == 200 and r.json()["doi"] == "10.5555/abc.1"
     assert client.patch(f"/reviews/{rid}/records/{rec}", json={"doi": "none"}).status_code == 400
     assert client.patch(f"/reviews/{rid}/records/{rec}", json={"doi": ""}).json()["doi"] == ""
+
+
+def test_a_doi_field_takes_a_handle_or_a_link_when_the_citation_has_no_doi(client):
+    """Without a DOI, a "doi" field holds the link of the citation; a reviewer can type a DOI, a
+    handle or a link, which goes into the citation, and anything else is refused (D-60)."""
+    register(client, "links-owner@example.org", "Owner")
+    rid = client.post("/reviews", json={"title": "Links"}).json()["id"]
+    _import(client, rid, "proceedings.ris", NO_DOI, "Scopus")
+    form = [{"name": "link", "label": "Link", "kind": "doi"}]
+    assert client.patch(f"/reviews/{rid}", json={"extraction_schema": form}).status_code == 200
+    recs = {r["title"].split()[0]: r["id"]
+            for r in client.get(f"/reviews/{rid}/records", params={"stage": "ta", "view": "all"}).json()["items"]}
+    storage, tariffs = recs["Storage"], recs["Tariffs"]
+    for rec in (storage, tariffs):
+        for stage in ("ta", "ft"):
+            _decide(client, rid, rec, stage, "include")
+    page = "https://database.example.org/record/85000000001?origin=resultslist"
+    refused = "This is neither a DOI (10.xxxx/...) nor a handle or a web address (https://...)"
+
+    def exported() -> dict[int, tuple[str, str]]:
+        r = client.get(f"/reviews/{rid}/export/extractions.csv", params={"status": "all"})
+        return {int(row["record_id"]): (row["doi"], row["link"]) for row in csv.DictReader(io.StringIO(r.text))}
+
+    def typed(rec: int, **body) -> tuple[str, str]:
+        r = client.patch(f"/reviews/{rid}/records/{rec}", json=body)
+        assert r.status_code == 200, r.text
+        return r.json()["doi"], r.json()["url"]
+
+    # The link of the citation, when it has one, stands for the DOI it has not.
+    assert exported() == {storage: ("", page), tariffs: ("", "")}
+    # A handle, in any of its forms, becomes its address and the link of the citation.
+    assert typed(tariffs, link="hdl:20.500.99999/123") == ("", "https://hdl.handle.net/20.500.99999/123")
+    assert typed(tariffs, link="99999/456") == ("", "https://hdl.handle.net/99999/456")
+    # Any other web address replaces the link the citation held.
+    assert typed(storage, link=" https://repository.example.org/item/42 ") == ("", "https://repository.example.org/item/42")
+    assert exported() == {storage: ("", "https://repository.example.org/item/42"), tariffs: ("", "https://hdl.handle.net/99999/456")}
+    book = load_workbook(io.BytesIO(client.get(f"/reviews/{rid}/export/extractions.xlsx", params={"status": "all"}).content))
+    head = [c.value for c in book["values"][1]]
+    cells = {row[0].value: row[head.index("link")] for row in book["values"].iter_rows(min_row=2)}
+    assert cells[tariffs].value == cells[tariffs].hyperlink.target == "https://hdl.handle.net/99999/456"
+    # A DOI goes to the DOI of the citation, kept bare, and the field holds its link; the link
+    # of the citation stays.
+    assert typed(storage, link="https://doi.org/10.5555/STORAGE.1") == ("10.5555/storage.1", "https://repository.example.org/item/42")
+    assert exported()[storage] == ("10.5555/storage.1", "https://doi.org/10.5555/storage.1")
+    # What is neither is refused, and nothing is written: the DOI the same request would empty stays.
+    for text in ("none", "not available", "12/03/2024", "x" * 2001):
+        r = client.patch(f"/reviews/{rid}/records/{storage}", json={"doi": "", "link": text})
+        assert r.status_code == 400 and r.json()["detail"] == refused, text
+    assert exported()[storage] == ("10.5555/storage.1", "https://doi.org/10.5555/storage.1")
+    # Typed over a DOI, another DOI replaces it, and a link takes its place.
+    assert typed(storage, doi="", link="10.5555/storage.2") == ("10.5555/storage.2", "https://repository.example.org/item/42")
+    assert typed(storage, doi="", link="www.example.org/papers/storage.pdf") == ("", "https://www.example.org/papers/storage.pdf")
+    assert exported()[storage] == ("", "https://www.example.org/papers/storage.pdf")

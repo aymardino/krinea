@@ -200,6 +200,9 @@ class RecordUpdate(BaseModel):
     abstract: str | None = None
     year: str | None = None
     doi: str | None = None
+    # Where the study is, as a reviewer types it: a DOI, a handle or a web address, which the
+    # server sorts into the DOI or the link of the citation (D-60).
+    link: str | None = None
 
 
 class DecisionIn(BaseModel):

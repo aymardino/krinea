@@ -1112,3 +1112,24 @@ question alone, and a study found for a narrower sub-question was flagged as mar
 review. The criteria stay out because they decide whether a study is kept: given to an
 extraction, they would push the model towards the values they expect instead of what the text
 says.
+
+## D-60 · 2026-12-04 · decided · A "doi" field takes a handle or a link when there is no DOI
+
+**Decision.** A "doi" field (D-52) holds the https://doi.org/ link of the DOI of the study's
+citation or, when the citation has no DOI, the web address it holds (`biblio.study_link`: the
+first http or https address of its link, the `UR` tag of a RIS file for example), in the
+extraction view and in the exports. The reviewer can change what the field shows, or fill it
+when the citation has neither: the box takes a DOI, a handle or a link, and the server sorts
+what was typed (`biblio.doi_or_link`, the `link` of `PATCH /records/{id}`). A DOI goes to the
+DOI of the citation, kept bare. A handle (`hdl:20.500.1/23`, `hdl.handle.net/20.500.1/23` or
+the bare handle) becomes its address at hdl.handle.net and, like any other web address,
+replaces the link of the citation. Anything else is refused and nothing is written. Typed
+over a DOI, a link takes its place: the page empties the DOI in the same request.
+
+**Why.** Conference papers, theses and reports often have no DOI but a handle or a page in a
+repository. The box refused them ("This is not a DOI") and the field stayed empty, in the
+form and in the exports, even when the citation already held a link. The link a database
+exports is often its own page about the study, which only its subscribers open: it is shown
+for what it is, with a line saying the citation has no DOI, and the reviewer can replace it
+with the handle of the study. A DOI could not be corrected once typed either; the same box
+now does it.

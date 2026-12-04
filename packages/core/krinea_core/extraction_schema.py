@@ -11,7 +11,7 @@ Field kinds:
     yesno      yes | no                        enum      exactly one of `options`
     multi      one or more of `options`        list      free comma-separated list
     search     the study's search (filled in by the application)
-    doi        the DOI link of the study's citation (filled in by the application)
+    doi        the DOI link of the study's citation, else its link (filled in by the application)
 
     fields = extraction_schema.from_json(project["schema_json"])
     prompt = extraction_schema.build_prompt(fields, text, context=question)
@@ -31,7 +31,7 @@ FIELD_KINDS = ["text", "sentences", "number", "year", "yesno", "enum", "multi", 
 # Kinds the application fills in itself, never asked of the AI, which a review adds to its form
 # if it wants that column: "search", the search (imported file) a study belongs to (D-49), and
 # "doi", the https://doi.org/ link of the DOI of the study's citation, which some PDFs do not
-# print (D-52).
+# print (D-52), or the link of a citation without a DOI (D-60).
 AUTO_KINDS = ["search", "doi"]
 KIND_LABELS = {
     "text": "Short text", "sentences": "Sentences (summary)", "number": "Number",

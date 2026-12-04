@@ -32,6 +32,13 @@ RECORD_FIELDS = ["title", "abstract", "authors", "year", "journal", "volume", "i
 
 _DOI_RE = re.compile(r"10\.\d{4,9}/[^\s\"'<>]+", re.I)
 _YEAR_RE = re.compile(r"(?<!\d)(1[89]\d{2}|20\d{2})(?!\d)")
+_WEB_RE = re.compile(r"https?://[^\s\"'<>]+", re.I)
+# A handle said to be one (`hdl:`, the address of its resolver), and a bare one, told by its
+# prefix: digits and dots, or four digits and more.
+_HANDLE_RE = re.compile(r"^(?:hdl:\s*|(?:https?://)?(?:hdl\.)?handle\.net/)(\d[\d.]*/\S+)$", re.I)
+_BARE_HANDLE_RE = re.compile(r"^((?:\d{4,}|\d+(?:\.\d+)+)/\S+)$")
+# A web address typed without its scheme: a host name ending in letters, then a path.
+_SITE_RE = re.compile(r"^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?::\d+)?/\S+$", re.I)
 
 
 # ── Field helpers ────────────────────────────────────────────────────────────────
@@ -61,6 +68,41 @@ def doi_url(value) -> str:
     """The https://doi.org/ link of a DOI given in any form, or "" when there is none."""
     doi = clean_doi(value)
     return f"https://doi.org/{doi}" if doi else ""
+
+
+def web_link(value) -> str:
+    """The first web address (http or https) of the link of a citation, which can hold several,
+    or something else (a path on a disk, the `internal-pdf://` of a reference manager); "" when
+    it holds none."""
+    m = _WEB_RE.search(str(value or ""))
+    return m.group(0).rstrip(".,;") if m else ""
+
+
+def study_link(doi, url) -> str:
+    """Where a reader finds a study: the https://doi.org/ link of its DOI or, without a DOI, the
+    web address its citation holds; "" when it has neither."""
+    return doi_url(doi) or web_link(url)
+
+
+def doi_or_link(value) -> tuple[str, str]:
+    """What a reviewer typed to say where a study is, sorted: (bare DOI, "") when it holds a
+    DOI, ("", web address) for a handle or another address, ("", "") when it is neither. A
+    handle (`hdl:20.500.1/23`, `hdl.handle.net/20.500.1/23` or the bare `20.500.1/23`) becomes
+    its address at hdl.handle.net; an address typed without its scheme gets https."""
+    v = " ".join(str(value or "").split())
+    # A handle is read before a DOI is looked for: the DOIs are the handles of prefix 10.
+    handle = _HANDLE_RE.match(v) or _BARE_HANDLE_RE.match(v)
+    if handle and not handle.group(1).startswith("10."):
+        return "", f"https://hdl.handle.net/{handle.group(1)}"
+    m = _DOI_RE.search(v)
+    # "10.1234/5" at the end of a longer number (an identifier "2010.1234/5") is no DOI.
+    if m and not (m.start() and (v[m.start() - 1].isdigit() or v[m.start() - 1] == ".")):
+        return clean_doi(m.group(0)), ""
+    if " " in v:
+        return "", ""
+    if _WEB_RE.fullmatch(v):
+        return "", v.rstrip(".,;") if "." in v.split("/")[2] else ""
+    return "", f"https://{v}".rstrip(".,;") if _SITE_RE.match(v) else ""
 
 
 def clean_year(value) -> str:

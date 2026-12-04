@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowUpDown, Bot, Check, ExternalLink, FileText, Search } from "lucide-react";
+import { ArrowUpDown, Bot, Check, ExternalLink, FileText, Pencil, Search } from "lucide-react";
 import { api, ApiError, type Extraction, type Field, type ImportRow, type Job, type LabelCount, type RecordPage, type StudyRecord as Rec } from "@/lib/api";
 import { canReview, useReview } from "@/components/app/review-context";
 import { Button } from "@/components/ui/button";
@@ -30,35 +30,56 @@ const SORTS = ["import", "title", "title_desc", "year_desc", "year", "author", "
 const looseKey = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[\s_-]+/g, " ").trim();
 const asOption = (options: string[], v: string) => options.find((o) => looseKey(o) === looseKey(v)) ?? v;
 
-function DoiInput({ onSave, pending }: { onSave?: (doi: string) => void; pending: boolean }) {
+// The first web address of the link of a citation, read as the server reads it (biblio.web_link).
+const webLink = (url: string) => (url.match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? "").replace(/[.,;]+$/, "");
+
+// What a reviewer types to say where a study is, and what closes the box once it is saved.
+type SaveLink = (typed: string, done: () => void) => void;
+
+// A "doi" field: the link of the DOI of the study's citation (D-52) or, without a DOI, the link
+// the citation holds (D-60). A reviewer can type a DOI, a handle or a link, which goes into
+// the citation in place of what the field showed.
+function DoiField({ doi, url, onSave, pending }: { doi: string; url: string; onSave?: SaveLink; pending: boolean }) {
   const t = useTranslations("review.extraction");
   const c = useTranslations("common");
-  const [doi, setDoi] = useState("");
-  if (!onSave) return <p className="rounded-md border border-dashed border-input px-3 py-2 text-sm text-muted-foreground">{t("noDoi")}</p>;
-  return (
+  const [editing, setEditing] = useState(false);
+  const [typed, setTyped] = useState("");
+  const link = doi ? `https://doi.org/${doi}` : webLink(url);
+  const close = () => { setTyped(""); setEditing(false); };
+  const save = () => { if (onSave && typed.trim() && !pending) onSave(typed, close); };
+  const box = onSave && (editing || !link) ? (
     <div className="flex gap-2">
-      <Input value={doi} onChange={(e) => setDoi(e.target.value)} placeholder={t("doiPlaceholder")} />
-      <Button variant="outline" onClick={() => onSave(doi)} disabled={!doi.trim() || pending}>{c("save")}</Button>
+      <Input value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") save(); }}
+        placeholder={t("doiPlaceholder")} aria-label={t("doiPlaceholder")} autoFocus={editing} onFocus={(e) => e.currentTarget.select()} />
+      <Button variant="outline" onClick={save} disabled={!typed.trim() || pending}>{c("save")}</Button>
+      {editing && <Button variant="ghost" onClick={close}>{c("cancel")}</Button>}
+    </div>
+  ) : null;
+  if (!link) {
+    if (!box) return <p className="rounded-md border border-dashed border-input px-3 py-2 text-sm text-muted-foreground">{t("noDoi")}</p>;
+    return <div className="space-y-1.5">{box}<p className="text-xs text-muted-foreground">{t("doiHint")}</p></div>;
+  }
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-1">
+        <a className="flex min-w-0 flex-1 items-center gap-1.5 break-all rounded-md border border-dashed border-input px-3 py-2 text-sm text-primary hover:underline" href={link} target="_blank" rel="noreferrer">
+          {link}<ExternalLink className="size-3 shrink-0" />
+        </a>
+        {onSave && !editing && <Button variant="ghost" size="icon" className="shrink-0" title={t("doiChange")} aria-label={t("doiChange")} onClick={() => { setTyped(doi || link); setEditing(true); }}><Pencil /></Button>}
+      </div>
+      {!doi && <p className="text-xs text-muted-foreground">{t("linkNotDoi")}</p>}
+      {box}
     </div>
   );
 }
 
-function FieldInput({ f, value, onChange, search, doi, onDoi, doiPending }: {
-  f: Field; value: string; onChange: (v: string) => void; search: string; doi: string; onDoi?: (doi: string) => void; doiPending: boolean;
+function FieldInput({ f, value, onChange, search, doi, url, onLink, linkPending }: {
+  f: Field; value: string; onChange: (v: string) => void; search: string; doi: string; url: string; onLink?: SaveLink; linkPending: boolean;
 }) {
   const t = useTranslations("review.extraction");
   // A "search" field fills itself with the study's search (D-49): nothing to type.
   if (f.kind === "search") return <p className="rounded-md border border-dashed border-input px-3 py-2 text-sm text-muted-foreground">{search || "—"}</p>;
-  // A "doi" field is the link of the DOI of the study's citation (D-52); without one, the
-  // reviewer can add it to the citation.
-  if (f.kind === "doi") {
-    if (!doi) return <DoiInput onSave={onDoi} pending={doiPending} />;
-    return (
-      <a className="flex items-center gap-1.5 break-all rounded-md border border-dashed border-input px-3 py-2 text-sm text-primary hover:underline" href={`https://doi.org/${doi}`} target="_blank" rel="noreferrer">
-        https://doi.org/{doi}<ExternalLink className="size-3 shrink-0" />
-      </a>
-    );
-  }
+  if (f.kind === "doi") return <DoiField doi={doi} url={url} onSave={onLink} pending={linkPending} />;
   if (f.kind === "enum" || f.kind === "yesno") {
     const opts = f.kind === "yesno" ? ["yes", "no"] : f.options;
     // An answer that is no option stays visible, to be kept or replaced.
@@ -128,10 +149,13 @@ export default function ExtractionPage() {
   const list = useQuery<Extraction[]>({ queryKey: ["extractions", rid], queryFn: () => api.get(`/reviews/${rid}/extraction`) });
   const one = useQuery<Extraction>({ queryKey: ["extraction", rid, open], queryFn: () => api.get(`/reviews/${rid}/extraction/${open}`), enabled: open !== null && !!list.data?.some((e) => e.record_id === open) });
   const byRecord = useMemo(() => new Map((list.data ?? []).map((e) => [e.record_id, e])), [list.data]);
-  // A DOI typed for a study without one goes into its citation, for every export (D-52).
-  const setDoi = useMutation({
-    mutationFn: (doi: string) => api.patch<Rec>(`/reviews/${rid}/records/${open}`, { doi }),
-    onSuccess: () => { toast.success(c("saved")); qc.invalidateQueries({ queryKey: ["records", rid] }); },
+  // A DOI, a handle or a link typed for a study goes into its citation, for every export
+  // (D-52, D-60): the server tells a DOI from a link. Typed over a DOI, a link takes its place.
+  const setLink = useMutation({
+    mutationFn: ({ typed, overDoi }: { typed: string; overDoi: boolean }) =>
+      api.patch<Rec>(`/reviews/${rid}/records/${open}`, overDoi ? { doi: "", link: typed } : { link: typed }),
+    // The list is read again before the box closes, so the field shows what was saved.
+    onSuccess: () => { toast.success(c("saved")); return qc.invalidateQueries({ queryKey: ["records", rid] }); },
     onError,
   });
   const invalidate = () => { qc.invalidateQueries({ queryKey: ["extractions", rid] }); qc.invalidateQueries({ queryKey: ["extraction", rid] }); refresh(); };
@@ -196,7 +220,8 @@ export default function ExtractionPage() {
               <div key={f.name} className="space-y-1.5">
                 <Label className="flex items-center gap-2">{f.label}{f.required && <span className="text-exclude">*</span>}<span className="text-xs font-normal text-muted-foreground">{f.kind}</span></Label>
                 <FieldInput f={f} value={values[f.name] ?? ""} onChange={(v) => setValues({ ...values, [f.name]: v })} search={searchName}
-                  doi={current.doi} onDoi={editable ? (d) => setDoi.mutate(d) : undefined} doiPending={setDoi.isPending} />
+                  doi={current.doi} url={current.url} linkPending={setLink.isPending}
+                  onLink={editable ? (typed, done) => setLink.mutate({ typed, overDoi: !!current.doi }, { onSuccess: done }) : undefined} />
                 {flags[f.name] && <p className={`text-xs ${flags[f.name][0] === "error" ? "text-exclude" : "text-maybe"}`}>{flags[f.name][1]}</p>}
                 {ex?.quotes?.[f.name] && <p className="text-xs italic text-muted-foreground">↳ {ex.quotes[f.name]}</p>}
               </div>

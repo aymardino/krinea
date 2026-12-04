@@ -42,6 +42,10 @@ Zenodo with its own DOI.
   question of the review. It reads it at each extraction: a sub-question
   written later applies to the next ones. The inclusion and exclusion
   criteria are still not given to an extraction.
+- **Extraction form.** A "doi" field no longer stays empty for a study
+  without a DOI: it shows the link its citation holds, and you can type a
+  DOI, a handle or a link, which goes into the citation and the exports.
+  The pencil next to the field changes a DOI or a link already there.
 - **Fixed.** The screening pages could scroll far below their content when
   the list held suggestions from the AI or from your decisions.
 - **Fixed.** On a phone, the account menu had no link to the list of reviews

@@ -111,6 +111,34 @@ def test_clean_doi():
     assert biblio.clean_year("vol 52") == ""
 
 
+def test_doi_or_link():
+    # What a reviewer types to say where a study is: a DOI, a handle or another web address.
+    assert biblio.doi_or_link("https://doi.org/10.1016/J.ESD.2019.07.009.") == ("10.1016/j.esd.2019.07.009", "")
+    assert biblio.doi_or_link("10.5555/abc.1") == ("10.5555/abc.1", "")
+    assert biblio.doi_or_link("https://journal.example.org/doi/full/10.5555/abc.1") == ("10.5555/abc.1", "")
+    handle = "https://hdl.handle.net/20.500.99999/123"
+    for typed in ("hdl:20.500.99999/123", "hdl: 20.500.99999/123", "http://hdl.handle.net/20.500.99999/123",
+                  "hdl.handle.net/20.500.99999/123", " 20.500.99999/123 ", handle):
+        assert biblio.doi_or_link(typed) == ("", handle), typed
+    assert biblio.doi_or_link("99999/456") == ("", "https://hdl.handle.net/99999/456")
+    # No DOI is read at the end of a longer number; a handle of prefix 10. is a DOI.
+    assert biblio.doi_or_link("https://hdl.handle.net/2010.1234/567") == ("", "https://hdl.handle.net/2010.1234/567")
+    assert biblio.doi_or_link("https://repository.example.org/handle/2010.1234/567") \
+        == ("", "https://repository.example.org/handle/2010.1234/567")
+    assert biblio.doi_or_link("https://hdl.handle.net/10.5555/ABC.1") == ("10.5555/abc.1", "")
+    assert biblio.doi_or_link(" https://repository.example.org/item/42. ") == ("", "https://repository.example.org/item/42")
+    assert biblio.doi_or_link("www.example.org/papers/42.pdf") == ("", "https://www.example.org/papers/42.pdf")
+    for typed in ("", None, "none", "not available", "12/03/2024", "et.al", "www.example.org", "https://nohost/a",
+                  "ftp://example.org/a", "internal-pdf://1/a.pdf", "two words.org/a", "hdl:abc/def", "10.5/abc"):
+        assert biblio.doi_or_link(typed) == ("", ""), typed
+    # The link of a citation: its first web address, when it holds one.
+    assert biblio.web_link("https://a.example.org/x; https://b.example.org/y") == "https://a.example.org/x"
+    assert biblio.web_link("internal-pdf://12/a.pdf") == "" and biblio.web_link(None) == ""
+    assert biblio.study_link("10.5555/ABC.1", "https://a.example.org/x") == "https://doi.org/10.5555/abc.1"
+    assert biblio.study_link("", "see https://a.example.org/x.") == "https://a.example.org/x"
+    assert biblio.study_link("", "") == ""
+
+
 def test_parse_ris():
     recs = biblio.parse_ris(RIS)
     assert len(recs) == 2
