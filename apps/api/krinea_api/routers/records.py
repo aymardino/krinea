@@ -411,11 +411,22 @@ def update_record(record_id: int, body: schemas.RecordUpdate, access=Depends(Rev
     rec = _one(db, review, record_id)
     if body.doi is not None and body.doi.strip() and not biblio.clean_doi(body.doi):
         raise HTTPException(400, "This is not a DOI (10.xxxx/...)")
+    # Where the study is, as a reviewer typed it (D-60): a DOI goes to the DOI of the citation,
+    # a handle or another web address to its link. Checked before anything is written.
+    doi = link = ""
+    if body.link is not None:
+        doi, link = biblio.doi_or_link(body.link) if len(body.link) <= 2000 else ("", "")
+        if not (doi or link):
+            raise HTTPException(400, "This is neither a DOI (10.xxxx/...) nor a handle or a web address (https://...)")
     for f in ("labels", "notes", "title", "abstract", "year", "doi"):
         v = getattr(body, f)
         if v is not None:
             # A DOI is kept bare, as the imports write it, whatever form it was typed in.
             setattr(rec, f, biblio.clean_doi(v) if f == "doi" else v.strip() if f != "abstract" else v)
+    if doi:
+        rec.doi = doi
+    elif link:
+        rec.url = link
     db.commit()
     if body.title is not None or body.abstract is not None:
         scr.forget_keyword_counts(review.id)      # a text edited to the same length looks unchanged

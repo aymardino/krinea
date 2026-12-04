@@ -22,7 +22,7 @@ import { Avatar, PageHeader } from "@/components/ui/misc";
 import { cn } from "@/lib/utils";
 
 // "search" and "doi" are filled in by Krinea, never by the AI: the study's search (imported file,
-// D-49) and the link of the DOI of its citation (D-52).
+// D-49) and the link of the DOI of its citation (D-52) or, without a DOI, its link (D-60).
 const KINDS = ["text", "sentences", "number", "year", "yesno", "enum", "multi", "list", "search", "doi"];
 const PROVIDERS = ["claude", "gemini", "deepseek"];
 // A section reached from the menu of the page stops below the app header and that menu.

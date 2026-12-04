@@ -408,8 +408,9 @@ def export_extractions(fmt: str, status: str = "verified", import_id: list[str] 
 
     def filled(r: models.Record, kind: str) -> str:
         # A "search" field holds the study's search, the file of its kept copy (D-49); a "doi"
-        # field the link of the DOI of its citation (D-52).
-        return files.get(r.import_id or "", "") if kind == "search" else biblio.doi_url(r.doi)
+        # field the link of the DOI of its citation (D-52) or, without a DOI, the link the
+        # citation holds (D-60).
+        return files.get(r.import_id or "", "") if kind == "search" else biblio.study_link(r.doi, r.url)
 
     def line(r: models.Record, e: models.Extraction | None, attr: str) -> list:
         head = [r.id, r.title, r.authors, r.year, r.journal, r.doi] + ([e.status if e else ""] if with_status else [])
