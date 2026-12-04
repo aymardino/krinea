@@ -1094,3 +1094,21 @@ number of entries, so a reason long enough to break over lines ran out of its bo
 below. Wider boxes break fewer lines and keep the figure compact; a smaller font would be hard
 to read once the figure is reduced to the width of a journal column.
 
+## D-59 · 2026-12-04 · decided · Extraction is told the sub-question of the study's search
+
+**Decision.** With the form and the text of the PDF, the AI that extracts is given the research
+question of the review, as before, and the sub-question of the search (imported file) the
+study belongs to when that search has one (D-47): the file of the copy kept under the file
+order (D-42), else every file that found the study (`ai.extraction_context`). It is read at
+each extraction, so a sub-question written or changed later applies to the next extractions;
+extractions already made stay as they are until they are run again. The inclusion and
+exclusion criteria, of the review and of its searches, are not given, nor are the highlight
+keywords.
+
+**Why.** Screening was given the sub-questions when they were added; extraction only took the
+fields of the study's search (D-48) and kept the review's question as its one line of context.
+An open field ("anything the reviewer should check") was then answered against the general
+question alone, and a study found for a narrower sub-question was flagged as marginal to the
+review. The criteria stay out because they decide whether a study is kept: given to an
+extraction, they would push the model towards the values they expect instead of what the text
+says.

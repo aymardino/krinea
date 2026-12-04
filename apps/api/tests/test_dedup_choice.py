@@ -193,6 +193,55 @@ def test_extraction_fields_of_one_search_apply_to_its_studies_only(client, monke
     assert "tariff" in flags and "storage" not in flags          # required, but for query 1 only
 
 
+def test_extraction_is_told_the_sub_question_of_the_search_of_the_study(client, monkeypatch, pdf_bytes):
+    """With the form, the AI is given the question of the review and the sub-question of the
+    search the study belongs to, as it stands when the extraction runs; never the criteria,
+    which decide whether a study is kept (D-59)."""
+    register(client, "search-context@example.org", "Owner")
+    rid = client.post("/reviews", json={"title": "Context per search"}).json()["id"]
+    client.patch(f"/reviews/{rid}", json={"question": "What does electricity cost?",
+                                          "criteria": {"inclusion": "Reports a cost", "exclusion": "Opinion pieces"},
+                                          "extraction_schema": [{"name": "country", "kind": "text"}]})
+    file_a = _import(client, rid, "query1.ris", SCOPUS, "Scopus")
+    file_b = _import(client, rid, "query2.ris", PUBMED, "PubMed")
+    by_file = {r["source_db"]: r["id"] for r in _records(client, rid) if r["year"] == "2020"}
+    client.put(f"/reviews/{rid}/imports/{file_b}/criteria",
+               json={"question": "Which sites report a tariff?", "inclusion": "Gives a tariff", "exclusion": "No tariff"})
+    for rec in by_file.values():
+        for stage in ("ta", "ft"):
+            client.post(f"/reviews/{rid}/records/{rec}/decision", json={"stage": stage, "decision": "include"})
+        assert client.post(f"/reviews/{rid}/records/{rec}/pdf", files={"file": ("p.pdf", pdf_bytes, "application/pdf")}).status_code == 200
+    client.put("/auth/keys/gemini", json={"key": "AQ.test-key-1234567890"})
+    prompts = []
+
+    def answer(prompt, provider, key, model=None, **kw):
+        prompts.append(prompt)
+        return {"country": {"value": "Nigeria", "quote": "Nigeria"}}, llm.Usage(1, 1)
+
+    monkeypatch.setattr(llm, "call_json", answer)
+
+    def prompt_for(rec: int) -> str:
+        assert client.post(f"/reviews/{rid}/extraction/run", json={"record_ids": [rec]}).json()["result"]["ok"] == 1
+        return prompts[-1].split("FIELDS:")[0]
+
+    # A study of the search with a sub-question: the question, then the sub-question.
+    head = prompt_for(by_file["PubMed"])
+    assert ("Context of the review: What does electricity cost?\n"
+            "Sub-question of the search that found this study: Which sites report a tariff?\n") in head
+    for criterion in ("Reports a cost", "Opinion pieces", "Gives a tariff", "No tariff"):
+        assert criterion not in head
+    # A study of a search without one: the question of the review alone.
+    head = prompt_for(by_file["Scopus"])
+    assert "Context of the review: What does electricity cost?\n" in head and "Sub-question" not in head
+    # A sub-question written later is read by the next extraction.
+    client.put(f"/reviews/{rid}/imports/{file_a}/criteria", json={"question": "How large is the storage?"})
+    assert "Sub-question of the search that found this study: How large is the storage?\n" in prompt_for(by_file["Scopus"])
+    # Without a question of the review, the sub-question is the context.
+    client.patch(f"/reviews/{rid}", json={"question": ""})
+    assert "Context of the review: Sub-question of the search that found this study: How large is the storage?\n" \
+        in prompt_for(by_file["Scopus"])
+
+
 def test_an_extraction_form_comes_from_a_spreadsheet(client):
     """A form read from CSV or Excel (D-51): searches by file name, nothing saved until the
     reviewer saves; the form downloaded comes back the same."""

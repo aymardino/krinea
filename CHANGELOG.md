@@ -37,6 +37,11 @@ Zenodo with its own DOI.
   record, and the page asks for the list once after a decision instead of
   twice: both weighed on the server at each decision of a review of 20,000
   records, and slowed every review on it.
+- **Extraction.** With the form, the AI is now told the sub-question of the
+  search a study belongs to, when that search has one, next to the research
+  question of the review. It reads it at each extraction: a sub-question
+  written later applies to the next ones. The inclusion and exclusion
+  criteria are still not given to an extraction.
 - **Fixed.** The screening pages could scroll far below their content when
   the list held suggestions from the AI or from your decisions.
 - **Fixed.** On a phone, the account menu had no link to the list of reviews
