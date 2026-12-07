@@ -13,6 +13,9 @@ Field kinds:
     search     the study's search (filled in by the application)
     doi        the DOI link of the study's citation, else its link (filled in by the application)
 
+A field can depend on the answer to a choice field (`when`): it then applies only to the
+studies with one of the answers named (`applicable`).
+
     fields = extraction_schema.from_json(project["schema_json"])
     prompt = extraction_schema.build_prompt(fields, text, context=question)
     values, quotes = extraction_schema.clean_result(fields, llm_json)
@@ -101,7 +104,34 @@ def normalise_field(f: dict) -> dict:
     searches = list(dict.fromkeys(str(s).strip() for s in searches if str(s).strip()))[:50]
     if searches:
         out["searches"] = searches
+    # The answer to a choice field the field depends on (D-62): `{"field": key, "values": [...]}`,
+    # or the text a spreadsheet holds, `key = answer | answer`; absent, the field always applies.
+    when = f.get("when")
+    if isinstance(when, str):
+        when = parse_when(when)
+    if isinstance(when, dict) and str(when.get("field") or "").strip():
+        answers = when.get("values") or []
+        if isinstance(answers, str):
+            answers = re.split(r"[|;,\n]", answers)
+        answers = list(dict.fromkeys(str(a).strip() for a in answers if str(a).strip()))[:50]
+        if answers:
+            out["when"] = {"field": slugify(when["field"]), "values": answers}
     return out
+
+
+def parse_when(text) -> dict | None:
+    """A condition as a spreadsheet cell writes it, `extraction_level = full | light`: the key
+    of a choice field, then the answers that keep the field."""
+    m = re.match(r"\s*([^=:]+?)\s*[=:]\s*(.+)$", str(text or ""), re.S)
+    if not m:
+        return None
+    return {"field": m.group(1), "values": [a.strip() for a in re.split(r"[|;,\n]", m.group(2)) if a.strip()]}
+
+
+def when_text(f: dict) -> str:
+    """The condition of a field as `parse_when` reads it, or "" when it has none."""
+    when = f.get("when")
+    return f"{when['field']} = {' | '.join(when['values'])}" if when else ""
 
 
 def fields_for(fields, files) -> list[dict]:
@@ -109,6 +139,30 @@ def fields_for(fields, files) -> list[dict]:
     (imported files) it belongs to."""
     files = set(files or [])
     return [f for f in fields if not f.get("searches") or files & set(f["searches"])]
+
+
+def applicable(fields, values: dict | None) -> list[dict]:
+    """The fields that apply to a study given its answers (D-62): those without a condition,
+    and those whose choice field has one of the answers named (any of them, for a multiple
+    choice), compared as choices are (D-53). A field that depends on an answer not given
+    yet, or on a field that is not among `fields`, is left out."""
+    by_name = {f["name"]: f for f in fields}
+
+    def met(f: dict) -> bool:
+        when = f.get("when")
+        if not when:
+            return True
+        source = by_name.get(when["field"])
+        if source is None:
+            return False
+        raw = str((values or {}).get(when["field"], "") or "")
+        given = re.split(r"[,;]", raw) if source["kind"] == "multi" else [raw]
+        if source["kind"] == "yesno":
+            given = [YES_NO.get(g.strip().lower(), g) for g in given]
+        wanted = {_key(a) for a in when["values"]}
+        return any(_key(g) in wanted for g in given if g.strip())
+
+    return [f for f in fields if met(f)]
 
 
 def validate_schema(fields) -> list[str]:
@@ -121,6 +175,24 @@ def validate_schema(fields) -> list[str]:
         seen.add(f["name"])
         if f["kind"] in ("enum", "multi") and len(f["options"]) < 2:
             errors.append(f"Field '{f['name']}': {f['kind']} needs at least two options.")
+    # A condition names a choice field of the form, with no condition of its own, and answers
+    # that field can have (D-62).
+    by_name = {f["name"]: f for f in fields}
+    for f in fields:
+        when = f.get("when")
+        if not when:
+            continue
+        source = by_name.get(when["field"])
+        if source is None or source["name"] == f["name"] or source["kind"] not in ("enum", "multi", "yesno"):
+            errors.append(f"Field '{f['name']}': its condition names '{when['field']}', which is not a choice "
+                          "field (enum, multi or yesno) of the form.")
+            continue
+        if source.get("when"):
+            errors.append(f"Field '{f['name']}': its condition names '{when['field']}', which has a condition itself.")
+        answers = {_key(o) for o in (["yes", "no"] if source["kind"] == "yesno" else source["options"])}
+        unknown = [a for a in when["values"] if _key(a) not in answers]
+        if unknown:
+            errors.append(f"Field '{f['name']}': {', '.join(unknown)} is not an answer of '{when['field']}'.")
     return errors
 
 
@@ -140,15 +212,16 @@ def from_json(text) -> list[dict]:
 
 def to_csv(fields, search_names: dict | None = None) -> str:
     """The form as CSV; with `search_names` (import id -> file name), a "searches" column too,
-    which `from_csv` reads back."""
+    which `from_csv` reads back, as it does the "when" column of the conditions (D-62)."""
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["name", "label", "kind", "options", "hint", "required"] + (["searches"] if search_names is not None else []))
+    w.writerow(["name", "label", "kind", "options", "hint", "required"]
+               + (["searches"] if search_names is not None else []) + ["when"])
     for f in fields:
         row = [f["name"], f["label"], f["kind"], " | ".join(f["options"]), f["hint"], "yes" if f["required"] else "no"]
         if search_names is not None:
             row.append("; ".join(search_names.get(s, s) for s in f.get("searches", [])))
-        w.writerow(row)
+        w.writerow(row + [when_text(f)])
     return buf.getvalue()
 
 
@@ -164,6 +237,7 @@ HEADERS = {
     "required": "required", "obligatoire": "required",
     "searches": "searches", "search": "searches", "requêtes": "searches", "requetes": "searches",
     "requête": "searches", "requete": "searches",
+    "when": "when", "condition": "when", "applies when": "when", "si": "when",
 }
 KIND_ALIASES = {"texte": "text", "phrases": "sentences", "nombre": "number", "année": "year", "annee": "year",
                 "oui/non": "yesno", "ouinon": "yesno", "liste": "list", "choix": "enum", "choix multiple": "multi",
@@ -173,7 +247,8 @@ KIND_ALIASES = {"texte": "text", "phrases": "sentences", "nombre": "number", "an
 def from_rows(rows, warnings: list[str] | None = None) -> list[dict]:
     """Fields from spreadsheet rows (dicts by column name, English or French names). Rows
     without a key or label are skipped; `searches` holds what the cells say (file names,
-    separated by ";" or "|"); an unknown kind is read as text and noted in `warnings`."""
+    separated by ";" or "|"); a condition reads `key = answer | answer` (D-62); an unknown
+    kind is read as text and noted in `warnings`."""
     out = []
     for r in rows:
         r = {HEADERS.get(str(k).strip().lower(), str(k).strip().lower()): ("" if v is None else str(v)).strip()
@@ -337,11 +412,12 @@ def canonical(fields, values: dict) -> dict:
 
 # ── Generic consistency checks (schema-driven) ────────────
 def check_values(fields, values: dict, quotes: dict | None = None) -> dict:
-    """{field: (severity, message)} — 'error' is invalid, 'warning' deserves a look."""
+    """{field: (severity, message)} — 'error' is invalid, 'warning' deserves a look. A field
+    that does not apply to the study, given its answers, is not checked (D-62)."""
     quotes = quotes or {}
     flags = {}
     this_year = _dt.date.today().year
-    for f in fields:
+    for f in applicable(fields, values):
         name, kind = f["name"], f["kind"]
         if kind in AUTO_KINDS:
             continue

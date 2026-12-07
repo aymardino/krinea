@@ -45,6 +45,12 @@ Zenodo with its own DOI.
   its research question, which the AI reads at screening and at extraction.
   The suggestions the AI made with the criteria of a search stay until it is
   run again on those records.
+- **Extraction form.** A field can depend on the answer to a choice field of
+  the form, set in a new "Condition" column: it is then shown, checked and
+  exported only for the studies with one of the answers ticked, for example
+  the fields of a full extraction against a light one. The AI still fills
+  every field, so a field comes back with its value when you correct the
+  answer it depends on.
 - **Extraction form.** A "doi" field no longer stays empty for a study
   without a DOI: it shows the link its citation holds, and you can type a
   DOI, a handle or a link, which goes into the citation and the exports.

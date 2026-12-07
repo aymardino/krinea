@@ -412,13 +412,17 @@ def export_extractions(fmt: str, status: str = "verified", import_id: list[str] 
         # citation holds (D-60).
         return files.get(r.import_id or "", "") if kind == "search" else biblio.study_link(r.doi, r.url)
 
+    conditional = any(f.get("when") for f in fields)
+
     def line(r: models.Record, e: models.Extraction | None, attr: str) -> list:
         head = [r.id, r.title, r.authors, r.year, r.journal, r.doi] + ([e.status if e else ""] if with_status else [])
-        cells = (getattr(e, attr) or {}) if e else {}
-        if attr == "values":
-            cells = extraction_schema.canonical(fields, cells)        # choices as the options are (D-53)
+        answers = extraction_schema.canonical(fields, (e.values or {}) if e else {})    # choices as the options are (D-53)
+        cells = answers if attr == "values" else ((getattr(e, attr) or {}) if e else {})
+        # A field that depends on an answer the study does not have stays empty, whatever was
+        # extracted for it (D-62).
+        kept = {f["name"] for f in extraction_schema.applicable(fields, answers)} if conditional else set(names)
         # The fields Krinea fills in have no quote.
-        return head + [(filled(r, auto[n]) if attr == "values" else "") if n in auto else cells.get(n, "")
+        return head + ["" if n not in kept else ((filled(r, auto[n]) if attr == "values" else "") if n in auto else cells.get(n, ""))
                        for n in names]
 
     values = [line(r, e, "values") for r, e in pairs]
@@ -426,11 +430,13 @@ def export_extractions(fmt: str, status: str = "verified", import_id: list[str] 
         return _send(_csv_file(meta + names, values), f"{name}.csv", "text/csv")
     quotes = [line(r, e, "quotes") for r, e in pairs]
     # The form, one row per field; "searches" names the files a field belongs to (D-48), the
-    # cells of the studies of other searches being empty.
+    # cells of the studies of other searches being empty; "when" is the answer a field depends
+    # on (D-62).
     form = [[f["name"], f["label"], f["kind"], " | ".join(f["options"]), f["hint"], "yes" if f["required"] else "no",
-             "; ".join(files.get(s, s) for s in f.get("searches", [])) or "all"] for f in fields]
+             "; ".join(files.get(s, s) for s in f.get("searches", [])) or "all", extraction_schema.when_text(f)]
+            for f in fields]
     path = _xlsx_file({"values": (meta + names, values), "quotes": (meta + names, quotes),
-                       "fields": (["name", "label", "kind", "options", "hint", "required", "searches"], form)})
+                       "fields": (["name", "label", "kind", "options", "hint", "required", "searches", "when"], form)})
     return _send(path, f"{name}.xlsx", XLSX)
 
 

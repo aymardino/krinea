@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { ArrowDown, ArrowUp, ChevronDown, Download, Plus, Trash2, Upload, UserPlus, X } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { api, ApiError, type Criteria, type Field, type ImportRow, type Invitation, type Member, type Review, type Settings } from "@/lib/api";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { canEdit, useReview } from "@/components/app/review-context";
 import { KeeperRuleCard } from "@/components/app/keeper-rule-card";
 import { PROVIDER_NAMES } from "@/components/app/ai-card";
@@ -47,6 +47,46 @@ function FieldSearches({ value, imports, disabled, onChange }: { value: string[]
         {imports.map((i) => (
           <DropdownMenuCheckboxItem key={i.id} checked={value.includes(i.id)} onSelect={(e) => e.preventDefault()}
                                     onCheckedChange={(on) => onChange(on ? [...value, i.id] : value.filter((x) => x !== i.id))}>{i.filename}</DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** The answer a field depends on (D-62): none ticked, the field is always asked for; else it is
+ *  shown, checked and exported only for the studies where the choice field ticked, placed
+ *  before it in the form, has one of the answers ticked. */
+function FieldWhen({ field, before, disabled, onChange }: { field: Field; before: Field[]; disabled: boolean; onChange: (w: Field["when"]) => void }) {
+  const t = useTranslations("review.settings");
+  const when = field.when;
+  const sources = before.filter((f) => f.name && ["enum", "multi", "yesno"].includes(f.kind) && !f.when);
+  // The answers first: they are what tells the fields apart in a narrow column.
+  const summary = when ? `${when.values.join(", ")} (${when.field})` : t("field.always");
+  const tick = (source: Field, answer: string, on: boolean) => {
+    const ticked = when?.field === source.name ? when.values : [];
+    const next = on ? [...ticked, answer] : ticked.filter((x) => x !== answer);
+    onChange(next.length ? { field: source.name, values: next } : undefined);
+  };
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild disabled={disabled}>
+        <Button variant="outline" className="h-9 w-full justify-between px-2 text-xs font-normal" disabled={disabled}
+                title={when ? `${when.field} = ${when.values.join(" | ")}` : undefined}>
+          {/* Below the width of the table the fields stack, without the column headers. */}
+          <span className="truncate"><span className="mr-1.5 text-muted-foreground lg:hidden">{t("field.when")}</span>{summary}</span><ChevronDown className="size-3.5 shrink-0 opacity-50" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-72 overflow-y-auto">
+        <DropdownMenuCheckboxItem checked={!when} onSelect={(e) => e.preventDefault()} onCheckedChange={() => onChange(undefined)}>{t("field.always")}</DropdownMenuCheckboxItem>
+        {sources.map((source) => (
+          <DropdownMenuGroup key={source.name}>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>{source.label || source.name}</DropdownMenuLabel>
+            {(source.kind === "yesno" ? ["yes", "no"] : source.options).map((o) => (
+              <DropdownMenuCheckboxItem key={o} checked={when?.field === source.name && when.values.includes(o)} onSelect={(e) => e.preventDefault()}
+                                        onCheckedChange={(on) => tick(source, o, !!on)}>{o}</DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuGroup>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -94,7 +134,14 @@ export default function SettingsPage() {
   const removeMember = useMutation({ mutationFn: (uid: string) => api.delete<Member[]>(`/reviews/${rid}/members/${uid}`), onSuccess: refresh, onError });
   const destroy = useMutation({ mutationFn: () => api.delete(`/reviews/${rid}`), onSuccess: () => { qc.invalidateQueries({ queryKey: ["reviews"] }); router.push("/app"); }, onError });
 
-  const updateField = (i: number, k: keyof Field, v: string | boolean | string[]) => setFields(fields.map((f, j) => (j === i ? { ...f, [k]: v } : f)));
+  // A key renamed is renamed in the conditions that name it (D-62).
+  const updateField = (i: number, k: keyof Field, v: string | boolean | string[] | Field["when"]) => {
+    const renamed = k === "name" && typeof v === "string" && v ? fields[i].name : "";
+    setFields(fields.map((f, j) => {
+      if (j === i) return { ...f, [k]: v };
+      return renamed && f.when && f.when.field === renamed ? { ...f, when: { field: String(v), values: f.when.values } } : f;
+    }));
+  };
   // A form read from a CSV or Excel file fills the editor; nothing is saved before "Save" (D-51).
   const formFile = useRef<HTMLInputElement>(null);
   const importForm = useMutation({
@@ -214,11 +261,11 @@ export default function SettingsPage() {
       <Card id="form" className={ANCHOR}>
         <CardHeader><CardTitle>{t("form")}</CardTitle><CardDescription>{t("formHint")}</CardDescription></CardHeader>
         <CardContent className="space-y-3">
-          <div className="hidden grid-cols-[60px_1fr_1fr_110px_1fr_1.2fr_140px_60px_32px] gap-2 text-xs font-medium text-muted-foreground md:grid">
-            <span /><span>{t("field.name")}</span><span>{t("field.label")}</span><span>{t("field.kind")}</span><span>{t("field.options")}</span><span>{t("field.hint")}</span><span>{t("field.searches")}</span><span>{t("field.required")}</span><span />
+          <div className="hidden grid-cols-[60px_1fr_1fr_110px_1fr_1.2fr_130px_130px_60px_32px] gap-2 text-xs font-medium text-muted-foreground lg:grid">
+            <span /><span>{t("field.name")}</span><span>{t("field.label")}</span><span>{t("field.kind")}</span><span>{t("field.options")}</span><span>{t("field.hint")}</span><span>{t("field.searches")}</span><span>{t("field.when")}</span><span>{t("field.required")}</span><span />
           </div>
           {fields.map((f, i) => (
-            <div key={i} className="grid gap-2 rounded-lg border border-border p-2 md:grid-cols-[60px_1fr_1fr_110px_1fr_1.2fr_140px_60px_32px] md:border-0 md:p-0">
+            <div key={i} className="grid gap-2 rounded-lg border border-border p-2 lg:grid-cols-[60px_1fr_1fr_110px_1fr_1.2fr_130px_130px_60px_32px] lg:border-0 lg:p-0">
               <div className="flex items-center gap-0.5">
                 <Button size="icon" variant="ghost" className="size-7" aria-label={t("moveUp")} disabled={!editable || i === 0} onClick={() => moveField(i, i - 1)}><ArrowUp /></Button>
                 <Button size="icon" variant="ghost" className="size-7" aria-label={t("moveDown")} disabled={!editable || i === fields.length - 1} onClick={() => moveField(i, i + 1)}><ArrowDown /></Button>
@@ -229,6 +276,7 @@ export default function SettingsPage() {
               <Input value={f.options.join(" | ")} onChange={(e) => updateField(i, "options", e.target.value.split("|").map((s) => s.trim()).filter(Boolean))} disabled={!editable || !["enum", "multi"].includes(f.kind)} placeholder="a | b | c" />
               <Input value={f.hint} onChange={(e) => updateField(i, "hint", e.target.value)} disabled={!editable} placeholder={t("field.hint")} />
               <FieldSearches value={f.searches ?? []} imports={imports.data ?? []} disabled={!editable || !imports.data?.length} onChange={(v) => updateField(i, "searches", v)} />
+              <FieldWhen field={f} before={fields.slice(0, i)} disabled={!editable} onChange={(w) => updateField(i, "when", w)} />
               <div className="flex items-center justify-center"><Checkbox checked={f.required} onCheckedChange={(v) => updateField(i, "required", !!v)} disabled={!editable} /></div>
               <Button size="icon" variant="ghost" disabled={!editable} onClick={() => setFields(fields.filter((_, j) => j !== i))}><Trash2 /></Button>
             </div>

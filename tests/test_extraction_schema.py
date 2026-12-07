@@ -26,6 +26,51 @@ def test_fields_of_one_search_apply_to_its_studies_only():
     assert [f["name"] for f in es.fields_for(fields, [])] == ["country"]
 
 
+def test_a_field_can_depend_on_the_answer_to_a_choice_field():
+    """A condition (D-62): the field applies to the studies with one of the answers named."""
+    level = es.normalise_field({"name": "level", "kind": "enum", "options": "Full | Light"})
+    topics = es.normalise_field({"name": "topics", "kind": "multi", "options": "cost | access | health"})
+    funded = es.normalise_field({"name": "funded", "kind": "yesno"})
+    solver = es.normalise_field({"name": "solver", "required": True, "when": {"field": "Level", "values": ["full", "full", " "]}})
+    tariff = es.normalise_field({"name": "tariff", "when": "topics = cost | access"})
+    funder = es.normalise_field({"name": "funder", "when": "funded: yes"})
+    assert solver["when"] == {"field": "level", "values": ["full"]} and tariff["when"] == {"field": "topics", "values": ["cost", "access"]}
+    assert "when" not in es.normalise_field({"name": "x", "when": {"field": "level", "values": []}})
+    assert "when" not in es.normalise_field({"name": "x", "when": "no sign"}) and "when" not in level
+    fields = [level, topics, funded, solver, tariff, funder]
+    assert es.validate_schema(fields) == []
+
+    def names(values):
+        return [f["name"] for f in es.applicable(fields, values)]
+
+    assert names({}) == names(None) == ["level", "topics", "funded"]              # nothing answered yet
+    assert names({"level": "FULL"}) == ["level", "topics", "funded", "solver"]     # compared as choices are
+    assert names({"level": "Light", "topics": "health, Access", "funded": "oui"}) == ["level", "topics", "funded", "tariff", "funder"]
+    assert names({"topics": "health", "funded": "no"}) == ["level", "topics", "funded"]
+    assert [f["name"] for f in es.applicable([solver, tariff], {"level": "full"})] == []      # its choice field is not there
+    # A field that does not apply is not checked, even required; it is when its answer is given.
+    assert "solver" not in es.check_values(fields, {"level": "Light"}, {"level": "q"})
+    assert es.check_values(fields, {"level": "Full"}, {"level": "q"})["solver"] == ("error", "Required field is empty")
+    # The form written to a spreadsheet and read back keeps its conditions.
+    assert es.to_csv(fields).splitlines()[0] == "name,label,kind,options,hint,required,when"
+    assert [f.get("when") for f in es.from_csv(es.to_csv(fields))] == [f.get("when") for f in fields]
+    french = es.from_csv("Clé;Type;Options;Condition\nlevel;choix;Full | Light;\nsolver;texte;;Level = Full\n")
+    assert french[1]["when"] == {"field": "level", "values": ["Full"]}
+    # What a condition cannot name.
+    def errors(**when):
+        return es.validate_schema([level, funded, solver, es.normalise_field({"name": "odd", "when": when})])
+
+    assert errors(field="nowhere", values=["x"]) == ["Field 'odd': its condition names 'nowhere', which is not a choice field "
+                                                    "(enum, multi or yesno) of the form."]
+    assert "not a choice field" in errors(field="odd", values=["x"])[0]            # itself
+    assert errors(field="solver", values=["x"])[0].endswith("not a choice field (enum, multi or yesno) of the form.")
+    assert errors(field="level", values=["full", "medium"]) == ["Field 'odd': medium is not an answer of 'level'."]
+    assert errors(field="funded", values=["maybe"]) == ["Field 'odd': maybe is not an answer of 'funded'."]
+    chained = es.normalise_field({"name": "chained", "kind": "yesno", "when": "level = full"})
+    assert es.validate_schema([level, chained, es.normalise_field({"name": "last", "when": "chained = yes"})]) \
+        == ["Field 'last': its condition names 'chained', which has a condition itself."]
+
+
 def test_a_search_field_is_never_asked_of_the_ai():
     query = es.normalise_field({"name": "query", "kind": "SEARCH", "required": True})
     fields = [es.normalise_field({"name": "country"}), query]
