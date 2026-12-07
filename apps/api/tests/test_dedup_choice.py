@@ -97,7 +97,7 @@ def test_source_order_and_explicit_choice(client):
 
 
 def test_with_the_file_order_a_record_belongs_to_the_file_it_was_kept_from(client):
-    """One file per search, each with its own criteria (D-42): the order of the files decides
+    """One file per search (D-42): the order of the files decides
     the record kept and the one file it counts for, in lists, keywords and exports."""
     register(client, "dedup-files@example.org", "Owner")
     rid = client.post("/reviews", json={"title": "One file per search"}).json()["id"]
@@ -124,9 +124,9 @@ def test_with_the_file_order_a_record_belongs_to_the_file_it_was_kept_from(clien
     assert (rows[y_b]["file"], rows[y_b]["files"]) == ("query3.ris", "query3.ris; query1.ris")
 
 
-def test_each_search_brings_its_own_criteria_to_the_ai(client, monkeypatch):
-    """One search per sub-question (D-47): the AI screens a record with the criteria of the
-    search it belongs to, never with those of another."""
+def test_the_ai_screens_every_record_with_the_criteria_of_the_review(client, monkeypatch):
+    """The criteria are those of the review, whichever search found a record (D-61): a search has
+    no sub-question or criteria of its own any more, and those written before are not read."""
     register(client, "search-criteria@example.org", "Owner")
     rid = client.post("/reviews", json={"title": "Sub-questions"}).json()["id"]
     file_a = _import(client, rid, "query1.ris", SCOPUS, "Scopus")
@@ -134,11 +134,13 @@ def test_each_search_brings_its_own_criteria_to_the_ai(client, monkeypatch):
     y_b = {(r["source_db"], r["year"]): r["id"] for r in _records(client, rid)}[("PubMed", "2020")]
     client.patch(f"/reviews/{rid}", json={"settings": {"keeper_rule": "file", "file_priority": [file_b, file_a]}})
     assert client.post(f"/reviews/{rid}/dedup/run", json={"auto_threshold": 95, "review_threshold": 85}).status_code == 200
-    r = client.put(f"/reviews/{rid}/imports/{file_b}/criteria",
-                   json={"question": " Do hybrid mini-grids cut costs? ", "inclusion": "Cost data", "exclusion": ""})
-    assert r.json() == {"question": "Do hybrid mini-grids cut costs?", "inclusion": "Cost data", "exclusion": ""}
-    client.put(f"/reviews/{rid}/imports/{file_a}/criteria", json={"question": "Tanzania only?"})
-    assert set(client.get(f"/reviews/{rid}").json()["criteria"]["search_criteria"]) == {file_a, file_b}
+    # What a review holds when its searches had criteria of their own, before D-61.
+    before = {file_b: {"question": "Tanzania only?", "inclusion": "Gives a tariff", "exclusion": "No tariff"}}
+    r = client.patch(f"/reviews/{rid}", json={"question": "Do hybrid mini-grids cut costs?",
+                                              "criteria": {"inclusion": "Cost data", "exclusion": "Opinion pieces",
+                                                           "search_criteria": before}})
+    assert r.json()["criteria"]["search_criteria"] == before          # kept where it was stored
+    assert client.put(f"/reviews/{rid}/imports/{file_b}/criteria", json={"question": "Tanzania only?"}).status_code in (404, 405)
 
     client.put("/auth/keys/gemini", json={"key": "AQ.test-key-1234567890"})
     prompts = []
@@ -148,15 +150,15 @@ def test_each_search_brings_its_own_criteria_to_the_ai(client, monkeypatch):
         return {"decision": "include", "reason": "", "rationale": "", "confidence": 0.9}, llm.Usage(1, 1)
 
     monkeypatch.setattr(llm, "call_json", answer)
-    # The Nigeria study, found by both searches, belongs to query 3 (ranked first).
     job = client.post(f"/reviews/{rid}/ai/screen", json={"stage": "ta", "record_ids": [y_b], "limit": 1}).json()
     assert job["result"]["ok"] == 1
-    assert 'Search "query3.ris"' in prompts[0] and "Sub-question: Do hybrid mini-grids cut costs?" in prompts[0]
-    assert "Tanzania only?" not in prompts[0]
+    head = prompts[0].split("STUDY TEXT:")[0]
+    assert "Research question: Do hybrid mini-grids cut costs?" in head and "Cost data" in head and "Opinion pieces" in head
+    for gone in ("Tanzania only?", "Gives a tariff", "No tariff", "SEARCH-SPECIFIC", "query3.ris"):
+        assert gone not in prompts[0], gone
 
-    # Emptied, a search's criteria go; deleting a file takes its criteria with it.
-    client.put(f"/reviews/{rid}/imports/{file_b}/criteria", json={})
-    assert client.delete(f"/reviews/{rid}/imports/{file_a}").status_code == 200
+    # Deleting a file still takes what was stored for it.
+    assert client.delete(f"/reviews/{rid}/imports/{file_b}").status_code == 200
     assert client.get(f"/reviews/{rid}").json()["criteria"]["search_criteria"] == {}
 
 
@@ -175,6 +177,10 @@ def test_extraction_fields_of_one_search_apply_to_its_studies_only(client, monke
               {"name": "storage", "kind": "text", "required": True, "searches": [file_a]}]
     r = client.patch(f"/reviews/{rid}", json={"extraction_schema": schema})
     assert [f.get("searches") for f in r.json()["extraction_schema"]] == [None, [file_b], [file_a]]
+    # The context of an extraction is the question of the review, not a sub-question a search
+    # had of its own before D-61.
+    client.patch(f"/reviews/{rid}", json={"question": "What does electricity cost?",
+                                          "criteria": {"search_criteria": {file_b: {"question": "Which sites report a tariff?"}}}})
     for stage in ("ta", "ft"):
         client.post(f"/reviews/{rid}/records/{y_b}/decision", json={"stage": stage, "decision": "include"})
     assert client.post(f"/reviews/{rid}/records/{y_b}/pdf", files={"file": ("p.pdf", pdf_bytes, "application/pdf")}).status_code == 200
@@ -189,57 +195,9 @@ def test_extraction_fields_of_one_search_apply_to_its_studies_only(client, monke
     monkeypatch.setattr(llm, "call_json", answer)
     assert client.post(f"/reviews/{rid}/extraction/run", json={"record_ids": [y_b]}).json()["result"]["ok"] == 1
     assert "- country:" in prompts[0] and "- tariff:" in prompts[0] and "- storage:" not in prompts[0]
+    assert "Context of the review: What does electricity cost?\n" in prompts[0] and "Which sites" not in prompts[0]
     flags = client.put(f"/reviews/{rid}/extraction/{y_b}", json={"values": {"country": "Nigeria"}}).json()["flags"]
     assert "tariff" in flags and "storage" not in flags          # required, but for query 1 only
-
-
-def test_extraction_is_told_the_sub_question_of_the_search_of_the_study(client, monkeypatch, pdf_bytes):
-    """With the form, the AI is given the question of the review and the sub-question of the
-    search the study belongs to, as it stands when the extraction runs; never the criteria,
-    which decide whether a study is kept (D-59)."""
-    register(client, "search-context@example.org", "Owner")
-    rid = client.post("/reviews", json={"title": "Context per search"}).json()["id"]
-    client.patch(f"/reviews/{rid}", json={"question": "What does electricity cost?",
-                                          "criteria": {"inclusion": "Reports a cost", "exclusion": "Opinion pieces"},
-                                          "extraction_schema": [{"name": "country", "kind": "text"}]})
-    file_a = _import(client, rid, "query1.ris", SCOPUS, "Scopus")
-    file_b = _import(client, rid, "query2.ris", PUBMED, "PubMed")
-    by_file = {r["source_db"]: r["id"] for r in _records(client, rid) if r["year"] == "2020"}
-    client.put(f"/reviews/{rid}/imports/{file_b}/criteria",
-               json={"question": "Which sites report a tariff?", "inclusion": "Gives a tariff", "exclusion": "No tariff"})
-    for rec in by_file.values():
-        for stage in ("ta", "ft"):
-            client.post(f"/reviews/{rid}/records/{rec}/decision", json={"stage": stage, "decision": "include"})
-        assert client.post(f"/reviews/{rid}/records/{rec}/pdf", files={"file": ("p.pdf", pdf_bytes, "application/pdf")}).status_code == 200
-    client.put("/auth/keys/gemini", json={"key": "AQ.test-key-1234567890"})
-    prompts = []
-
-    def answer(prompt, provider, key, model=None, **kw):
-        prompts.append(prompt)
-        return {"country": {"value": "Nigeria", "quote": "Nigeria"}}, llm.Usage(1, 1)
-
-    monkeypatch.setattr(llm, "call_json", answer)
-
-    def prompt_for(rec: int) -> str:
-        assert client.post(f"/reviews/{rid}/extraction/run", json={"record_ids": [rec]}).json()["result"]["ok"] == 1
-        return prompts[-1].split("FIELDS:")[0]
-
-    # A study of the search with a sub-question: the question, then the sub-question.
-    head = prompt_for(by_file["PubMed"])
-    assert ("Context of the review: What does electricity cost?\n"
-            "Sub-question of the search that found this study: Which sites report a tariff?\n") in head
-    for criterion in ("Reports a cost", "Opinion pieces", "Gives a tariff", "No tariff"):
-        assert criterion not in head
-    # A study of a search without one: the question of the review alone.
-    head = prompt_for(by_file["Scopus"])
-    assert "Context of the review: What does electricity cost?\n" in head and "Sub-question" not in head
-    # A sub-question written later is read by the next extraction.
-    client.put(f"/reviews/{rid}/imports/{file_a}/criteria", json={"question": "How large is the storage?"})
-    assert "Sub-question of the search that found this study: How large is the storage?\n" in prompt_for(by_file["Scopus"])
-    # Without a question of the review, the sub-question is the context.
-    client.patch(f"/reviews/{rid}", json={"question": ""})
-    assert "Context of the review: Sub-question of the search that found this study: How large is the storage?\n" \
-        in prompt_for(by_file["Scopus"])
 
 
 def test_an_extraction_form_comes_from_a_spreadsheet(client):

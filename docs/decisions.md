@@ -866,7 +866,9 @@ exclusion reason.
 screen and in the count of what was left, which then never reached zero; and the list had no
 way to show the reports flagged, or those whose PDF was still to be found.
 
-## D-47 · 2026-11-20 · decided · Each search can have its own sub-question and criteria
+## D-47 · 2026-11-20 · withdrawn · Each search can have its own sub-question and criteria
+
+**Withdrawn** by D-61 (2026-12-07).
 
 **Decision.** An imported file (one search) can carry its own sub-question and inclusion and
 exclusion criteria, stored in `criteria.search_criteria` by import id and set with
@@ -1094,7 +1096,9 @@ number of entries, so a reason long enough to break over lines ran out of its bo
 below. Wider boxes break fewer lines and keep the figure compact; a smaller font would be hard
 to read once the figure is reduced to the width of a journal column.
 
-## D-59 · 2026-12-04 · decided · Extraction is told the sub-question of the study's search
+## D-59 · 2026-12-04 · withdrawn · Extraction is told the sub-question of the study's search
+
+**Withdrawn** by D-61 (2026-12-07).
 
 **Decision.** With the form and the text of the PDF, the AI that extracts is given the research
 question of the review, as before, and the sub-question of the search (imported file) the
@@ -1133,3 +1137,29 @@ exports is often its own page about the study, which only its subscribers open: 
 for what it is, with a line saying the citation has no DOI, and the reviewer can replace it
 with the handle of the study. A DOI could not be corrected once typed either; the same box
 now does it.
+
+## D-61 · 2026-12-07 · decided · One set of criteria for the review: the searches lose their own
+
+**Decision.** A search (imported file) no longer has a sub-question and inclusion and
+exclusion criteria of its own: D-47 and D-59 are withdrawn. The "Criteria of the search" card
+of the screening pages, `PUT /imports/{import_id}/criteria`,
+`krinea_core.screening.search_block` and the `searches` argument of `build_screening_prompt`
+are removed. AI screening is given the research question and the criteria of the review, the
+same for every record, and an extraction the research question alone, as before D-59. The
+texts written under D-47 stay where they were stored (`criteria.search_criteria`), unread and
+not shown, so nothing a reviewer wrote is destroyed; deleting a file still removes its entry.
+What stays tied to a search: its highlight keywords, the extraction fields limited to some
+searches (D-48) and the "search" field (D-49).
+
+**Why.** The eligibility of a study is that of the review (PRISMA 2020, item 5): it does not
+depend on the search that found the study. With criteria per search, a record found by the
+search of one sub-question and relevant to another was judged against the wrong
+sub-question, by the reviewer reading the card and by the AI, and excluded although the
+review should keep it. Under the file order (D-42) the error was built in: a record found by
+several searches counts for one file only, and was screened with the criteria of that one.
+A review with sub-questions writes them with its research question, which the AI reads at
+screening and at extraction.
+
+**Consequences.** The suggestions the AI made with the criteria of a search stay as they are
+until the AI is run again on those records. To undo: revert the commit; the stored texts are
+read again.

@@ -12,7 +12,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Stat, StatStrip, Avatar } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
 
-// The entries of the activity log that have a sentence in the messages (review.overview.kind).
+// The entries of the activity log that have a sentence in the messages (review.overview.kind);
+// "search_criteria" is only found in the logs written before D-61.
 const KINDS = ["import", "import_deleted", "dedup", "dedup_restored", "ai_screen", "extraction_run", "extraction_verified",
   "bulk_decision", "search_keywords", "search_criteria", "review_created", "review_updated", "invited", "joined"] as const;
 
