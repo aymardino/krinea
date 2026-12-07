@@ -204,8 +204,7 @@ def found_in_import(review_id: str, import_id: str):
 
 def by_kept_file(review: models.Review) -> bool:
     """Whether each record belongs to one file only, that of the copy kept among duplicates:
-    when the review keeps duplicates by file order (one file per search, each with its own
-    criteria; D-42)."""
+    when the review keeps duplicates by file order (one file per search; D-42)."""
     return (review.settings or {}).get("keeper_rule") == "file"
 
 
@@ -244,21 +243,6 @@ def files_by_record(db: Session, review: models.Review) -> dict[int, list[str]]:
         if imp and target is not None and imp not in out[target]:
             out[target].append(imp)
     return out
-
-
-def record_searches(db: Session, review: models.Review, record: models.Record) -> list[dict]:
-    """The searches (imported files) a record belongs to that have their own sub-question or
-    criteria, as `{name, question, inclusion, exclusion}` for the AI (D-47): the file of the copy
-    kept under the file order (D-42), else every file that found the record."""
-    own = (review.criteria or {}).get("search_criteria") or {}
-    if not own:
-        return []
-    files = [f for f in record_files(db, review, record) if isinstance(own.get(f), dict)]
-    if not files:
-        return []
-    names = dict(db.execute(select(models.Import.id, models.Import.filename).where(models.Import.id.in_(files))).all())
-    return [{"name": names.get(f, ""), **{k: str(own[f].get(k) or "") for k in ("question", "inclusion", "exclusion")}}
-            for f in files]
 
 
 def search_keywords(review: models.Review) -> dict[str, dict[str, list[str]]]:

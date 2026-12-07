@@ -16,7 +16,6 @@ import { isLive, useJob } from "@/lib/use-job";
 import { KeywordsCard } from "@/components/app/keywords-card";
 import { LearnedCard } from "@/components/app/learned-card";
 import { BulkPdfDialog } from "@/components/app/bulk-pdf-dialog";
-import { SearchCriteriaCard } from "@/components/app/search-criteria-card";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -511,10 +510,6 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
 
       {/* Rail: what acts on the list first, the reminders last. */}
       <aside className="space-y-4">
-        {/* The criteria of the search the list is filtered on, else of the searches the record
-            on screen belongs to (one under the file order, D-42). */}
-        <SearchCriteriaCard review={review} importIds={fileIds.length ? fileIds : (rec?.found_in ?? [])}
-                            imports={imports.data ?? []} editable={admin} onChanged={refresh} />
         {/* The PDFs of many studies at once, each sent to the study it belongs to (D-55). */}
         {editable && stage === "ft" && (
           <div className="rounded-lg border border-border bg-card p-4">

@@ -93,8 +93,8 @@ def normalise_field(f: dict) -> dict:
     out = {"name": name, "label": label or name.replace("_", " ").capitalize(),
            "kind": kind, "options": opts, "hint": str(f.get("hint", "") or "").strip(),
            "required": bool(required)}
-    # The searches (imported files) a field belongs to, when a review runs one search per
-    # sub-question; absent, the field applies to every study.
+    # The searches (imported files) a field belongs to, when the form differs from one search
+    # to another; absent, the field applies to every study.
     searches = f.get("searches") or []
     if isinstance(searches, str):
         searches = re.split(r"[|;,\s]+", searches)

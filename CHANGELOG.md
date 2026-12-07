@@ -37,11 +37,14 @@ Zenodo with its own DOI.
   record, and the page asks for the list once after a decision instead of
   twice: both weighed on the server at each decision of a review of 20,000
   records, and slowed every review on it.
-- **Extraction.** With the form, the AI is now told the sub-question of the
-  search a study belongs to, when that search has one, next to the research
-  question of the review. It reads it at each extraction: a sub-question
-  written later applies to the next ones. The inclusion and exclusion
-  criteria are still not given to an extraction.
+- **Screening.** An imported file no longer has a sub-question and criteria of
+  its own, which krinea.org offered after 0.2.0: a study found by the search
+  of one sub-question and relevant to another was judged against the wrong
+  one, by the AI too, and excluded. The criteria are those of the review,
+  whichever search found a study. Write the sub-questions of a review with
+  its research question, which the AI reads at screening and at extraction.
+  The suggestions the AI made with the criteria of a search stay until it is
+  run again on those records.
 - **Extraction form.** A "doi" field no longer stays empty for a study
   without a DOI: it shows the link its citation holds, and you can type a
   DOI, a handle or a link, which goes into the citation and the exports.
@@ -126,9 +129,6 @@ Zenodo with its own DOI.
   a PDF, and `/health` says where PDFs are stored.
 - **Exports.** Each filter takes several values: several files, decisions,
   reasons, labels or PDF states at once.
-- **Searches.** Each imported file (one search) can have its own sub-question
-  and inclusion and exclusion criteria, shown while screening its records and
-  given to the AI with the review's own criteria.
 - **Extraction.** The fields of the form can be reordered, and a field can be
   limited to the studies of some searches: a study shows, gets extracted and
   is checked with the general fields and those of its search. A field of kind
