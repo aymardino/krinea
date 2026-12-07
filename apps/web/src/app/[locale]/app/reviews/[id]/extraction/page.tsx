@@ -30,6 +30,20 @@ const SORTS = ["import", "title", "title_desc", "year_desc", "year", "author", "
 const looseKey = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[\s_-]+/g, " ").trim();
 const asOption = (options: string[], v: string) => options.find((o) => looseKey(o) === looseKey(v)) ?? v;
 
+// Whether a field applies given the answers on screen (D-62): it has no condition, or the
+// choice field it depends on, among those of the study, has one of the answers named,
+// compared as the server compares choices.
+const applies = (f: Field, ofStudy: Field[], values: { [k: string]: string }) => {
+  const when = f.when;
+  if (!when) return true;
+  const source = ofStudy.find((x) => x.name === when.field);
+  if (!source) return false;
+  const raw = values[source.name] ?? "";
+  const given = (source.kind === "multi" ? raw.split(/[,;]/) : [raw]).map(looseKey).filter(Boolean);
+  const wanted = when.values.map(looseKey);
+  return given.some((g) => wanted.includes(g));
+};
+
 // The first web address of the link of a citation, read as the server reads it (biblio.web_link).
 const webLink = (url: string) => (url.match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? "").replace(/[.,;]+$/, "");
 
@@ -192,7 +206,11 @@ export default function ExtractionPage() {
   const current: Rec | undefined = all.find((r) => r.id === open);
   const ex = one.data;
   // The fields of every study, and those of the search the study belongs to (D-48).
-  const shownFields = fields.filter((f) => !f.searches?.length || f.searches.some((id) => (current?.found_in ?? []).includes(id)));
+  const ofStudy = fields.filter((f) => !f.searches?.length || f.searches.some((id) => (current?.found_in ?? []).includes(id)));
+  // Of those, the fields whose condition is met by the answers on screen (D-62): the others
+  // keep what was extracted for them, and come back when the answer changes.
+  const shownFields = ofStudy.filter((f) => applies(f, ofStudy, values));
+  const nHidden = ofStudy.length - shownFields.length;
   // The search the study belongs to (the file of its kept copy under the file order), for a "search" field.
   const searchName = (current?.found_in ?? []).map((id) => imports.data?.find((i) => i.id === id)?.filename).filter(Boolean).join(", ");
 
@@ -226,6 +244,7 @@ export default function ExtractionPage() {
                 {ex?.quotes?.[f.name] && <p className="text-xs italic text-muted-foreground">↳ {ex.quotes[f.name]}</p>}
               </div>
             ))}
+            {nHidden > 0 && <p className="text-xs text-muted-foreground">{t("hiddenFields", { n: nHidden })}</p>}
           </div>
           {/* On wide screens the paper stays in view, under the app header, while the form
               scrolls: 4.5rem from the top, 1rem from the bottom, less the card's tabs and padding. */}

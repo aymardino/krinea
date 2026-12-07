@@ -299,3 +299,51 @@ def test_a_doi_field_takes_a_handle_or_a_link_when_the_citation_has_no_doi(clien
     assert typed(storage, doi="", link="10.5555/storage.2") == ("10.5555/storage.2", "https://repository.example.org/item/42")
     assert typed(storage, doi="", link="www.example.org/papers/storage.pdf") == ("", "https://www.example.org/papers/storage.pdf")
     assert exported()[storage] == ("", "https://www.example.org/papers/storage.pdf")
+
+
+def test_a_field_that_depends_on_an_answer_is_checked_and_exported_for_its_studies_only(client):
+    """A condition on a field (D-62): the field is checked and exported for the studies with
+    one of the answers named; what was extracted for the others is kept, and left out."""
+    register(client, "conditions-owner@example.org", "Owner")
+    rid = client.post("/reviews", json={"title": "Conditions"}).json()["id"]
+    _import(client, rid, "proceedings.ris", NO_DOI, "Scopus")
+    form = [{"name": "level", "kind": "enum", "options": ["full", "light"], "required": True},
+            {"name": "solver", "kind": "text", "required": True, "when": {"field": "level", "values": ["full"]}},
+            {"name": "country", "kind": "text"}]
+    r = client.patch(f"/reviews/{rid}", json={"extraction_schema": form})
+    assert r.status_code == 200 and r.json()["extraction_schema"][1]["when"] == {"field": "level", "values": ["full"]}
+    bad = client.patch(f"/reviews/{rid}", json={"extraction_schema": form[:2] + [{"name": "odd", "when": {"field": "level", "values": ["medium"]}}]})
+    assert bad.status_code == 422 and "medium is not an answer of 'level'" in bad.json()["detail"]
+    recs = {r["title"].split()[0]: r["id"]
+            for r in client.get(f"/reviews/{rid}/records", params={"stage": "ta", "view": "all"}).json()["items"]}
+    storage, tariffs = recs["Storage"], recs["Tariffs"]
+    for rec in (storage, tariffs):
+        for stage in ("ta", "ft"):
+            _decide(client, rid, rec, stage, "include")
+
+    def verify(rec: int, **values) -> dict:
+        r = client.put(f"/reviews/{rid}/extraction/{rec}", json={"values": values, "quotes": {k: "q" for k in values}})
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    # A light study: the field of the full ones is not checked, and what the AI wrote for it
+    # stays stored but leaves the export.
+    light = verify(tariffs, level="Light", solver="left by the AI", country="Ghana")
+    assert light["flags"] == {} and light["values"]["solver"] == "left by the AI"
+    # A full study without it: the field is required again.
+    assert verify(storage, level="full", country="Kenya")["flags"]["solver"] == ["error", "Required field is empty"]
+    assert verify(storage, level="full", solver="CPLEX", country="Kenya")["flags"] == {}
+    rows = {int(r["record_id"]): r for r in csv.DictReader(io.StringIO(client.get(f"/reviews/{rid}/export/extractions.csv").text))}
+    assert (rows[storage]["level"], rows[storage]["solver"]) == ("full", "CPLEX")
+    assert (rows[tariffs]["level"], rows[tariffs]["solver"], rows[tariffs]["country"]) == ("light", "", "Ghana")
+    book = load_workbook(io.BytesIO(client.get(f"/reviews/{rid}/export/extractions.xlsx").content))
+    for sheet in ("values", "quotes"):
+        head = [c.value for c in book[sheet][1]]
+        cells = {row[0].value: row[head.index("solver")].value for row in book[sheet].iter_rows(min_row=2)}
+        assert not cells[tariffs] and cells[storage], sheet
+    form_sheet = [[c.value for c in row] for row in book["fields"].iter_rows()]
+    assert form_sheet[0][-1] == "when" and [row[-1] for row in form_sheet[1:]] == [None, "level = full", None]
+    # The form downloaded as a model holds the condition, and reads back the same.
+    again = client.post(f"/reviews/{rid}/extraction-schema/import",
+                        files={"file": ("form.csv", client.get(f"/reviews/{rid}/extraction-schema.csv").content, "text/csv")})
+    assert [f.get("when") for f in again.json()["fields"]] == [None, {"field": "level", "values": ["full"]}, None]

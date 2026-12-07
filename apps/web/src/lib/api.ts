@@ -61,7 +61,8 @@ export type StageStats = { pool: number; pending: number; include: number; maybe
 export type Summary = { records: number; duplicates: number; unique: number; required_reviewers: number; stages: { ta: StageStats; ft: StageStats }; extraction: { pool: number; draft?: number; verified?: number; failed?: number }; pdfs: { available: number; not_retrieved: number } };
 export type Criteria = { question: string; inclusion: string; exclusion: string; exclusion_reasons: string[]; highlight_include: string[]; highlight_exclude: string[]; required_reviewers: number; search_keywords?: { [importId: string]: { include: string[]; exclude: string[] } } };
 export type Settings = { required_reviewers: number; blind: boolean; ai_provider: string; ai_model_screening: string; ai_model_extraction: string; keeper_rule?: "complete" | "file" | "database"; file_priority?: string[]; source_priority?: string[]; dedup_auto_threshold?: number; dedup_review_threshold?: number };
-export type Field = { name: string; label: string; kind: string; options: string[]; hint: string; required: boolean; searches?: string[] };
+// `when`: the answers of a choice field that keep the field (D-62); absent, it always applies.
+export type Field = { name: string; label: string; kind: string; options: string[]; hint: string; required: boolean; searches?: string[]; when?: { field: string; values: string[] } };
 export type Review = { id: string; title: string; description: string; question: string; review_type: string; criteria: Criteria; settings: Settings; extraction_schema: Field[]; is_archived: boolean; created_at: string; updated_at: string; my_role: string; members: Member[]; counts: Summary };
 export type Decision = { reviewer: string; name: string; decision: string; reason: string; note: string; decided_at: string };
 export type AISuggestion = { decision: string; reason: string; rationale: string; confidence: number; model: string };

@@ -1163,3 +1163,29 @@ screening and at extraction.
 **Consequences.** The suggestions the AI made with the criteria of a search stay as they are
 until the AI is run again on those records. To undo: revert the commit; the stored texts are
 read again.
+
+## D-62 · 2026-12-07 · decided · A field can depend on the answer to a choice field
+
+**Decision.** A field of the extraction form can carry a condition, `when`: the key of a
+choice field of the form (enum, multi or yesno) and one or more of its answers. The field
+then applies only to the studies with one of these answers (`extraction_schema.applicable`,
+compared as choices are, D-53; any of the answers ticked, for a multiple choice): the
+extraction view shows it, the checks flag it and the exports fill its column for those
+studies only, and the view says how many fields are left out. The AI is still asked every
+field of the study, and what it answers for a field that does not apply is kept: when the
+reviewer corrects the answer the field depends on, the field comes back with its value,
+with no new extraction. A condition names a field without a condition of its own, and
+answers that field can have; the form is refused otherwise. The form editor has a
+"Condition" column, which lists the choice fields placed before the field; the form read
+from or written to a spreadsheet has a "when" column, `key = answer | answer`. A condition
+adds to the searches of a field (D-48): both must hold.
+
+**Why.** Some reviews extract more from some studies than from others, by a level of
+extraction or a study design decided at the top of the form. Without a condition every
+study showed every field, the fields that did not concern it stayed to be skipped by hand,
+and what the AI wrote in them went into the exports. The AI keeps being asked everything
+because it can get the deciding answer wrong: the reviewer who corrects it should not have
+to pay for a second extraction.
+
+**Consequences.** The Streamlit edition skips the checks of the fields that do not apply,
+but still shows and exports them. To undo: remove the conditions of the form.

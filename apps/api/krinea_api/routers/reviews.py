@@ -119,9 +119,10 @@ def _search_names(db: DBSession, review_id: str) -> dict[str, str]:
 async def import_extraction_schema(file: UploadFile = File(...), access=Depends(ReviewAccess("admin")),
                                    db: DBSession = Depends(get_db)):
     """Read an extraction form from a CSV or Excel file (D-51): one row per field, columns Key,
-    Label, Kind, Options, Instruction for the AI, Required, Searches (English or French names; the
-    "fields" sheet of an extraction export works too). Nothing is saved: the page shows the form
-    read, and the reviewer saves it. Searches are file names of the review."""
+    Label, Kind, Options, Instruction for the AI, Required, Searches, Condition (English or French
+    names; the "fields" sheet of an extraction export works too). Nothing is saved: the page shows
+    the form read, and the reviewer saves it. Searches are file names of the review; a condition
+    reads `key = answer | answer` (D-62)."""
     review, _ = access
     data = await file.read()
     if len(data) > 5 * 1024 * 1024:
