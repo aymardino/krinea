@@ -64,7 +64,8 @@ first-party and only one public address is needed, the default
 
 The worker also does the housekeeping: at most once an hour it deletes
 sign-in-link tokens older than a day and sessions past their expiry. A setup
-without a worker (`INLINE_JOBS=1`) does not run that purge.
+where jobs run inside the requests (`INLINE_JOBS=1`) does not run that purge;
+the worker inside the API (`EMBEDDED_WORKER=1`, below) does.
 
 Values you set in the dashboard survive Blueprint syncs only for variables
 the blueprint marks `sync: false` and for variables it does not list at all.
@@ -128,9 +129,10 @@ aliases.
   both `tamis-api` and `tamis-worker`. This is required whenever the worker
   runs, because the worker reads the PDFs for AI screening and extraction
   and a Render disk belongs to one service only.
-- **Persistent disk**: only for a setup with `INLINE_JOBS=1` on `tamis-api`
-  and no worker. Attach a disk to `tamis-api` at `/data` (paid instance,
-  single instance) and leave `S3_BUCKET` empty.
+- **Persistent disk**: only for a setup without a worker service
+  (`EMBEDDED_WORKER=1` or `INLINE_JOBS=1` on `tamis-api`). Attach a disk to
+  `tamis-api` at `/data` (paid instance, single instance) and leave
+  `S3_BUCKET` empty.
 
 Deleting a review, records or an import also deletes their PDFs, from the
 bucket or from the disk.
@@ -138,6 +140,29 @@ bucket or from the disk.
 To check which one the API uses, open `/api/health` on the site: `"pdf_storage":
 "s3"` is a bucket. `"local"` on Render without a disk means every deploy or
 restart loses the PDFs; the records then offer to add them again (D-45).
+
+### One service fewer: the worker inside the API
+
+Render bills each service. A small deployment can do without `tamis-worker`:
+the API then runs the queued jobs itself, in a thread of its process
+(decision D-63).
+
+1. Pick a moment when no job runs (no AI run, no duplicate detection).
+2. `tamis-api` → **Environment**: add `EMBEDDED_WORKER` with the value `1`
+   and save. The service redeploys.
+3. `tamis-worker` → **Settings → Suspend service**. A suspended service costs
+   nothing and comes back with **Resume**; do not delete it while
+   `render.yaml` declares it, or the next Blueprint sync creates it again.
+4. Open `/api/health` on the site: `"jobs": "embedded"`. With `"jobs":
+   "worker"` and the worker suspended, jobs would wait in the queue for ever.
+
+The PDF settings (`S3_*`) stay on `tamis-api`. What changes: the jobs share
+the memory (512 MB on Starter) and the CPU of the API, so the pages answer
+more slowly while the duplicates or the learned suggestions of a large review
+are computed, and a job that needs much memory can make Render restart the
+API; the job is then marked interrupted and can be run again. AI runs mostly
+wait for the provider and weigh little. To go back: **Resume** `tamis-worker`
+and remove `EMBEDDED_WORKER`.
 
 ### Custom domain
 
@@ -199,10 +224,14 @@ pages at build time.
   for `PROXY_KEY`) and sync again.
 
 Costs scale with instance sizes; three Starter services plus the entry
-PostgreSQL plan are in the tens of dollars per month. For a test, the
-comment at the top of `render.yaml` describes a cheaper layout (free
-instances, `INLINE_JOBS=1`, no worker, so a disk or a bucket for PDFs). Check
-render.com/pricing.
+PostgreSQL plan are in the tens of dollars per month, two with
+[the worker inside the API](#one-service-fewer-the-worker-inside-the-api).
+The database disk is billed by its size, which can grow but not shrink: the
+blueprint as it is gave the hosted service a 15 GB disk, and `diskSizeGB` on
+the database in `render.yaml` (1, or a multiple of 5) sets another size
+before the first sync. For a test, the comment at the top of `render.yaml` describes
+a cheaper layout (free instances, `INLINE_JOBS=1`, no worker, so a disk or a
+bucket for PDFs). Check render.com/pricing.
 
 ## B · Streamlit edition (single container)
 

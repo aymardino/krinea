@@ -7,7 +7,7 @@ Licence: AGPL-3.0-only.
 pip install -e packages/core -e "apps/api[dev]"
 cd apps/api
 uvicorn krinea_api.main:app --reload          # http://localhost:8000/docs
-python -m krinea_api.worker                   # only needed when INLINE_JOBS=0 (production)
+python -m krinea_api.worker                   # only needed when INLINE_JOBS=0 (production) without EMBEDDED_WORKER=1
 python -m pytest -q
 ```
 
@@ -54,6 +54,7 @@ placeholder (`change-me`, `change-me-in-production`, `dev-secret-change-me`).
 | `S3_REGION` | `auto` | Region passed to the S3 client. |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | empty | Bucket credentials, read by boto3 itself. |
 | `INLINE_JOBS` | `false` in production, else `true` | `true`: jobs (deduplication, AI batches, extraction) run inside the API request; `false`: they are queued for `python -m krinea_api.worker`. |
+| `EMBEDDED_WORKER` | `false` | `true`: the API runs the queued jobs itself, in a thread, and no worker process is needed (one service fewer to pay for). The API must then be a single process. Ignored when `INLINE_JOBS` is `true`. `/health` reports `"jobs"`: `inline`, `embedded` or `worker`. |
 | `UNPAYWALL_EMAIL` | empty | Contact address sent to Unpaywall for the open-access PDF lookup. |
 | `ANTHROPIC_API_KEY` | empty | Server key for included AI credits (Claude). Empty: users bring their own key. |
 | `GEMINI_API_KEY` | empty | Same, for Google Gemini. |

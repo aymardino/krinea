@@ -10,12 +10,16 @@
 # Custom domain: add it to `tamis-web` (Settings → Custom domains), then update both values.
 # `fromService` values are filled in when the Blueprint syncs: if a service failed to build
 # during a sync, run "Manual sync" once everything is green so tamis-web gets API_URL.
+# One paid service fewer: set EMBEDDED_WORKER=1 on tamis-api in the dashboard, then suspend
+# tamis-worker. The API runs the queued jobs itself, in a thread (D-63): enough for a small
+# service, while the jobs of a large review then share the memory and the CPU of the API.
 # Cheaper test setup: `plan: free` on tamis-web and tamis-api, INLINE_JOBS=1 on the API, no
 # worker. Free instances cannot receive private-network traffic, so then set API_URL on
 # tamis-web to the API's public https URL by hand (and expect 50 s cold starts).
 # PDFs: set S3_BUCKET / S3_ENDPOINT_URL / S3_REGION (Cloudflare R2, Backblaze B2, OVHcloud…)
 # on tamis-api and tamis-worker. A Render disk attaches to one service only, so a disk on
-# tamis-api at /data works only with INLINE_JOBS=1 and no worker; with the worker, use S3.
+# tamis-api at /data works only without a worker service (EMBEDDED_WORKER=1 or
+# INLINE_JOBS=1); with the worker service, use S3.
 # E-mail: the hosted service uses an OVHcloud mailbox (EMAIL_PROVIDER=smtp,
 # SMTP_HOST=ssl0.ovh.net, SMTP_PORT=465); without a provider the API refuses to send.
 databases:

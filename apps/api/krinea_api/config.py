@@ -88,6 +88,8 @@ class Settings:
         self.s3_endpoint = _env("S3_ENDPOINT_URL", "")
         self.s3_region = _env("S3_REGION", "auto")
         self.inline_jobs = _bool(os.environ.get("INLINE_JOBS"), self.env != "production")
+        # The worker loop in a thread of the API, for a deployment without a worker service (D-63).
+        self.embedded_worker = _bool(os.environ.get("EMBEDDED_WORKER"), False)
         self.unpaywall_email = _env("UNPAYWALL_EMAIL", "")
         self.server_ai_keys = {                                                      # D-16: included credits
             "claude": _env("ANTHROPIC_API_KEY", ""),
