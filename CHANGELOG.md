@@ -45,6 +45,10 @@ Zenodo with its own DOI.
   its research question, which the AI reads at screening and at extraction.
   The suggestions the AI made with the criteria of a search stay until it is
   run again on those records.
+- **Hosting.** A small deployment can run without the worker service: with
+  `EMBEDDED_WORKER=1` the API runs the queued jobs itself, which saves one
+  paid service on hosts that bill each one (`docs/deploy-render.md`). The
+  default is unchanged.
 - **Extraction form.** A field can depend on the answer to a choice field of
   the form, set in a new "Condition" column: it is then shown, checked and
   exported only for the studies with one of the answers ticked, for example

@@ -11,7 +11,7 @@ from krinea_api import __version__
 from krinea_api.config import get_settings
 from krinea_api.db import create_all
 from krinea_api.routers import admin, ai, auth, exports, records, reviews, stats
-from krinea_api.services import storage
+from krinea_api.services import jobs, storage
 from krinea_api.services.ai import AIUnavailable
 from krinea_api.services.email import EmailError
 
@@ -41,12 +41,15 @@ def create_app() -> FastAPI:
 
     @app.get("/health")
     def health():
-        # pdf_storage "local" on a hosted service means PDFs are lost at each deploy (D-45).
-        return {"ok": True, "version": __version__, "pdf_storage": storage.mode()}
+        # pdf_storage "local" on a hosted service means PDFs are lost at each deploy (D-45);
+        # jobs "worker" means queued jobs wait for a worker process (D-63).
+        return {"ok": True, "version": __version__, "pdf_storage": storage.mode(), "jobs": jobs.mode()}
 
     @app.on_event("startup")
     def _startup():
         create_all()          # idempotent; Alembic migrations take over once the schema stabilises
+        if jobs.mode() == "embedded" and jobs.start_embedded_worker():
+            log.info("EMBEDDED_WORKER: this process runs the queued jobs; no worker service is needed")
 
     return app
 

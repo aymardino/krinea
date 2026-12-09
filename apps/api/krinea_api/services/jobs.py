@@ -1,8 +1,10 @@
-"""Database-backed job queue (D-17). Long operations run in the worker process;
-in development and tests they run inline so nothing else is needed."""
+"""Database-backed job queue (D-17). Long operations run in the worker: a process of its own
+(`python -m krinea_api.worker`) or, with EMBEDDED_WORKER=1, a thread of the API (D-63). In
+development and tests they run inline so nothing else is needed."""
 from __future__ import annotations
 
 import logging
+import threading
 import time
 import traceback
 
@@ -234,31 +236,77 @@ def fail_interrupted(db: Session) -> int:
     return int(n or 0)
 
 
-def worker_loop(poll_seconds: float = 2.0, sweep_after: float = 120.0) -> None:
-    """`python -m krinea_api.worker` — picks queued jobs one at a time and, at most once an
-    hour, purges old sign-in tokens and expired sessions. There is a single worker (D-17): once
-    it has been up for `sweep_after` seconds, long enough for the instance it replaced to be
-    gone, the jobs that instance left running are marked failed (once, between two jobs)."""
+def claim_next(db: Session) -> str | None:
+    """The id of the oldest queued job, marked running, or None when nothing waits. The claim
+    is one UPDATE that wins only while the job is still queued: two loops alive at the same
+    time (the instance a deploy replaces, or a worker service not yet stopped next to an
+    embedded worker) never run the same job."""
+    job_id = db.scalar(select(models.Job.id).where(models.Job.status == "queued")
+                       .order_by(models.Job.created_at).limit(1))
+    if job_id is None:
+        return None
+    won = db.execute(update(models.Job).where(models.Job.id == job_id, models.Job.status == "queued")
+                     .values(status="running")).rowcount
+    db.commit()
+    return job_id if won else None
+
+
+# After a failure to read the queue (the database restarting), the loop waits this long.
+RETRY_SECONDS = 10.0
+
+
+def worker_loop(poll_seconds: float = 2.0, sweep_after: float = 120.0, stop: threading.Event | None = None) -> None:
+    """`python -m krinea_api.worker`, or a thread of the API (`start_embedded_worker`) — picks
+    queued jobs one at a time and, at most once an hour, purges old sign-in tokens and expired
+    sessions. There is a single worker (D-17): once it has been up for `sweep_after` seconds,
+    long enough for the instance it replaced to be gone, the jobs that instance left running
+    are marked failed (once, between two jobs). A queue that cannot be read is read again
+    `RETRY_SECONDS` later: the loop does not end with a database that restarts. `stop` ends
+    the loop between two jobs."""
     log.info("worker started")
     last_purge: float | None = None
     started, swept = time.monotonic(), False
-    while True:
-        last_purge = maintenance.purge_if_due(last_purge)
-        db: Session = session_factory()()
+    while not (stop is not None and stop.is_set()):
+        pause = poll_seconds
         try:
-            if not swept and time.monotonic() - started >= sweep_after:
-                swept = True
-                if n := fail_interrupted(db):
-                    log.warning("%d interrupted job(s) marked failed", n)
-            job = db.scalar(select(models.Job).where(models.Job.status == "queued")
-                            .order_by(models.Job.created_at).limit(1))
-            job_id = job.id if job else None
-            if job:
-                job.status = "running"          # claim before running (single worker; see D-17)
-                db.commit()
-        finally:
-            db.close()
-        if job_id:
-            run_job(job_id)
-        else:
-            time.sleep(poll_seconds)
+            last_purge = maintenance.purge_if_due(last_purge)
+            db: Session = session_factory()()
+            try:
+                if not swept and time.monotonic() - started >= sweep_after:
+                    n = fail_interrupted(db)
+                    swept = True
+                    if n:
+                        log.warning("%d interrupted job(s) marked failed", n)
+                job_id = claim_next(db)
+            finally:
+                db.close()
+            if job_id:
+                run_job(job_id)
+                pause = 0.0
+        except Exception:                            # noqa: BLE001  (the queue outlives a database restart)
+            log.error("worker: the queue could not be read, trying again\n%s", traceback.format_exc())
+            pause = RETRY_SECONDS
+        if pause:
+            stop.wait(pause) if stop is not None else time.sleep(pause)
+
+
+def mode() -> str:
+    """Where jobs run: "inline" (inside the request that starts them), "embedded" (the worker
+    loop in a thread of the API, D-63) or "worker" (a worker process of its own)."""
+    s = get_settings()
+    return "inline" if s.inline_jobs else "embedded" if s.embedded_worker else "worker"
+
+
+_embedded: threading.Thread | None = None
+
+
+def start_embedded_worker() -> bool:
+    """Run the worker loop in a thread of this process, once (EMBEDDED_WORKER=1, D-63): the
+    deployment then needs no worker service. The API must be a single process, as the worker
+    is a single one (D-17). False when the loop already runs."""
+    global _embedded
+    if _embedded is not None and _embedded.is_alive():
+        return False
+    _embedded = threading.Thread(target=worker_loop, name="krinea-worker", daemon=True)
+    _embedded.start()
+    return True

@@ -1189,3 +1189,26 @@ to pay for a second extraction.
 
 **Consequences.** The Streamlit edition skips the checks of the fields that do not apply,
 but still shows and exports them. To undo: remove the conditions of the form.
+
+## D-63 · 2026-12-09 · decided · The worker can run inside the API
+
+**Decision.** With `EMBEDDED_WORKER=1` the API starts the worker loop in a thread of its own
+process at start-up (`jobs.start_embedded_worker`), and the deployment needs no worker
+service: jobs are queued, followed and requeued exactly as with a worker process, and the
+hourly purge runs. The default is unchanged (a worker process, D-17), and `INLINE_JOBS` keeps
+its meaning for development and tests. `/health` says where jobs run (`"jobs"`: `inline`,
+`embedded` or `worker`). The claim of a queued job is now one conditional UPDATE, so two loops
+alive at the same time, during a deploy or while a worker service is being stopped, never run
+the same job; and a queue that cannot be read is read again ten seconds later instead of
+ending the loop, since nothing would restart a thread as the host restarts a process.
+
+**Why.** A host that bills each service makes the worker a third of the cost of the
+services of a small deployment, for a process that waits most of the time. The hosted service
+has a handful of active reviews; its bill matters more than the isolation of its jobs.
+
+**Consequences.** The jobs share the memory and the CPU of the API: on a 512 MB instance
+the learned suggestions of a 20,000-record review (D-54, about 170 MB) come on top of the
+requests, the pages answer more slowly while duplicates are detected, and a job that takes
+the process over its memory restarts the API as well as the job. The API must stay a single
+process, as the worker is a single one. To undo: start the worker service again and remove
+the variable.
