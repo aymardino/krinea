@@ -276,6 +276,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   }, [rec, editable, decide, goto, rid]);
 
   // The review's keywords, plus those of every search (imported file) that found this record.
+  // The text typed in the search box is marked too, in the list and in the record (D-64).
   const ownSets = (rec?.found_in ?? []).map((i) => review.criteria.search_keywords?.[i]).filter((x) => !!x);
   const inc = Array.from(new Set([...review.criteria.highlight_include, ...ownSets.flatMap((x) => x.include)]));
   const exc = Array.from(new Set([...review.criteria.highlight_exclude, ...ownSets.flatMap((x) => x.exclude)]));
@@ -364,7 +365,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
           {items.map((r, i) => (
             <li key={r.id}>
               <button onClick={() => setCurrent(r.id)} className={cn("w-full rounded-lg px-2.5 py-2 text-left transition-colors", r.id === rec?.id ? "bg-brand-50 dark:bg-brand-950" : "hover:bg-muted")}>
-                <p className="line-clamp-2 text-xs font-medium leading-snug">{r.title || t("untitled")}</p>
+                <p className="line-clamp-2 text-xs font-medium leading-snug">{r.title ? <Highlight text={r.title} search={search} /> : t("untitled")}</p>
                 <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <span>{offset + i + 1}</span>{r.year && <span>· {r.year}</span>}
                   {r.ai && (
@@ -412,12 +413,12 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
                 <StatusBadge status={stage === "ta" ? rec.ta_status : rec.ft_status} label={c(`decision.${stage === "ta" ? rec.ta_status : rec.ft_status}` as "decision.pending")} />
                 {rec.doi && <a className="ml-auto inline-flex items-center gap-1 text-primary hover:underline" href={`https://doi.org/${rec.doi}`} target="_blank" rel="noreferrer">doi:{rec.doi}<ExternalLink className="size-3" /></a>}
               </div>
-              <h2 className="font-display mt-3 text-2xl font-semibold leading-snug"><Highlight text={rec.title} include={inc} exclude={exc} /></h2>
-              <p className="mt-1 text-sm text-muted-foreground">{rec.authors}</p>
+              <h2 className="font-display mt-3 text-2xl font-semibold leading-snug"><Highlight text={rec.title} include={inc} exclude={exc} search={search} /></h2>
+              <p className="mt-1 text-sm text-muted-foreground"><Highlight text={rec.authors} search={search} /></p>
               <div className="mt-5 max-w-[92ch] text-[15px] leading-relaxed">
-                {rec.abstract ? <Highlight text={rec.abstract} include={inc} exclude={exc} /> : <span className="italic text-muted-foreground">{t("noAbstract")}</span>}
+                {rec.abstract ? <Highlight text={rec.abstract} include={inc} exclude={exc} search={search} /> : <span className="italic text-muted-foreground">{t("noAbstract")}</span>}
               </div>
-              {rec.keywords && <p className="mt-4 max-w-[92ch] text-xs text-muted-foreground"><span className="font-medium">{t("keywords")}:</span> {rec.keywords}</p>}
+              {rec.keywords && <p className="mt-4 max-w-[92ch] text-xs text-muted-foreground"><span className="font-medium">{t("keywords")}:</span> <Highlight text={rec.keywords} search={search} /></p>}
               {rec.ai && (
                 <div className="mt-5 flex items-start gap-3 rounded-lg border border-conflict/20 bg-conflict-bg/60 p-3 text-sm">
                   <Bot className="mt-0.5 size-4 shrink-0 text-conflict" />

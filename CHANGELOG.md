@@ -45,6 +45,9 @@ Zenodo with its own DOI.
   its research question, which the AI reads at screening and at extraction.
   The suggestions the AI made with the criteria of a search stay until it is
   run again on those records.
+- **Search.** The text typed in the search box of a list is highlighted in
+  yellow in the titles of the list and, while screening, in the title, the
+  authors, the abstract and the keywords of the record on screen.
 - **Hosting.** A small deployment can run without the worker service: with
   `EMBEDDED_WORKER=1` the API runs the queued jobs itself, which saves one
   paid service on hosts that bill each one (`docs/deploy-render.md`). The

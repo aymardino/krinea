@@ -113,6 +113,13 @@
   mark.kw-include { background: var(--include-bg); color: var(--include); border-radius: 3px; padding: 0 2px; }
   mark.kw-exclude { background: var(--exclude-bg); color: var(--exclude); border-radius: 3px; padding: 0 2px; }
   .dark mark.kw-include, .dark mark.kw-exclude { filter: none; }
+  /* The text searched for in a list (D-64); over a keyword, underlined in the colour of the keyword. */
+  mark.kw-search { background: #fde68a; color: inherit; border-radius: 2px; padding: 0; }
+  mark.kw-part { padding: 0; border-radius: 0; }
+  .dark mark.kw-search { background: #854d0e; }
+  mark.kw-include.kw-search, mark.kw-exclude.kw-search { text-decoration: underline 2px; text-underline-offset: 2px; }
+  mark.kw-include.kw-search { text-decoration-color: var(--include); }
+  mark.kw-exclude.kw-search { text-decoration-color: var(--exclude); }
 }
 
 @layer utilities {
