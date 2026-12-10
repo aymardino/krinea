@@ -1212,3 +1212,19 @@ requests, the pages answer more slowly while duplicates are detected, and a job 
 the process over its memory restarts the API as well as the job. The API must stay a single
 process, as the worker is a single one. To undo: start the worker service again and remove
 the variable.
+
+## D-64 · 2026-12-10 · decided · The text searched for is highlighted
+
+**Decision.** What is typed in the search box of a list is marked in yellow wherever the
+records show it: the titles of the list, and on the screening pages the title, the authors,
+the abstract and the keywords of the record on screen. It is found as the server finds it
+(the text typed as a whole, anywhere in the field and whatever the case), from two characters
+on. The highlight keywords keep their green and red; a passage that is both is yellow,
+underlined in the colour of its keyword.
+
+**Why.** A search narrowed the list without showing why a record was in it: the word had to
+be looked for again by eye in each abstract, or added to the highlight keywords of the review
+for the time of the search.
+
+**Consequences.** A record found by its DOI alone shows no mark, the DOI being a link. The PDF
+of a study is shown by the browser's own viewer, which has its own search.

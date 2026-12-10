@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
+import { Highlight } from "@/components/app/highlight";
 import { JobProgress } from "@/components/app/job-progress";
 import { BulkPdfDialog } from "@/components/app/bulk-pdf-dialog";
 import { useJob } from "@/lib/use-job";
@@ -302,7 +303,7 @@ export default function ExtractionPage() {
               return (
                 <TR key={r.id}>
                   <TD className="text-muted-foreground">{r.id}</TD>
-                  <TD><span className="line-clamp-2 font-medium">{r.title}</span><span className="block text-xs text-muted-foreground">{[r.authors, r.year].filter(Boolean).join(" · ")}</span></TD>
+                  <TD><span className="line-clamp-2 font-medium"><Highlight text={r.title} search={search} /></span><span className="block text-xs text-muted-foreground"><Highlight text={[r.authors, r.year].filter(Boolean).join(" · ")} search={search} /></span></TD>
                   <TD>{r.has_pdf ? "✓" : "—"}</TD>
                   <TD><Badge variant={st === "verified" ? "include" : st === "draft" ? "maybe" : st === "failed" ? "exclude" : "pending"}>{t(`status.${st}` as "status.none")}</Badge></TD>
                   <TD className="text-right"><Button size="sm" variant={st === "none" ? "ghost" : "outline"} onClick={() => setOpen(r.id)}>{t("verify")}</Button></TD>
