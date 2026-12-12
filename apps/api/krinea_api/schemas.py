@@ -312,6 +312,8 @@ class AIScreenIn(BaseModel):
     queue: QueueIn | None = None              # the page's list, which the run follows (D-40)
     start_id: int | None = None               # with a queue: the record on screen, taken first
     redo: bool = False                        # with a queue: also replace the suggestions already made
+    # What the reviewer adds for this run only (D-66); the limit is AI_INSTRUCTIONS_MAX of krinea_core.
+    instructions: str = Field(default="", max_length=4000)
     limit: int = 100
     provider: str | None = None
     model: str | None = None

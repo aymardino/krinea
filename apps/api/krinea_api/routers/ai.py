@@ -85,13 +85,14 @@ def ai_screen(body: schemas.AIScreenIn, access=Depends(ReviewAccess("reviewer"))
         ai_service.resolve_key(db, user, provider)
     except ai_service.AIUnavailable as e:
         raise HTTPException(402, str(e))
-    log_activity(db, review.id, user.id, "ai_screen", n=len(ids), stage=body.stage)
+    # What the reviewer typed for this run (D-66) goes with its records only: the job and the
+    # activity log keep it, the review does not.
+    note = core_screening.run_instructions(body.instructions)
+    log_activity(db, review.id, user.id, "ai_screen", n=len(ids), stage=body.stage,
+                 **({"instructions": note} if note else {}))
     db.commit()
-    # The run keeps the instructions for the AI it started with (D-65).
     return job_service.enqueue(db, "ai_screen", {"record_ids": ids, "stage": body.stage, "provider": body.provider,
-                                                 "model": body.model,
-                                                 "instructions": core_screening.ai_instructions(review.criteria)},
-                               review.id, user.id)
+                                                 "model": body.model, "instructions": note}, review.id, user.id)
 
 
 @router.get("/reviews/{review_id}/ai/suggestions")

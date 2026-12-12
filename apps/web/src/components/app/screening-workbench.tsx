@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowUpDown, Bot, Check, ChevronLeft, ChevronRight, ExternalLink, FileText, Lightbulb, Search, Tag, Upload, X, XCircle } from "lucide-react";
-import { api, ApiError, type ImportRow, type Job, type KeywordCounts, type LabelCount, type Review, type StudyRecord, type RecordPage } from "@/lib/api";
+import { api, ApiError, type ImportRow, type Job, type KeywordCounts, type LabelCount, type StudyRecord, type RecordPage } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { cn, formatDuration } from "@/lib/utils";
 import { canEdit, canReview, useReview } from "@/components/app/review-context";
@@ -47,7 +47,7 @@ const PAGE = 200;
 const AI_DEFAULT_COUNT: { [k in Stage]: number } = { ta: 50, ft: 1 };
 const AI_ALL = 20000;
 const AI_CONFIRM = 500;
-// Longest instructions for the AI (AI_INSTRUCTIONS_MAX in krinea_core).
+// Longest instructions typed for an AI run (AI_INSTRUCTIONS_MAX in krinea_core).
 const AI_NOTE_MAX = 4000;
 
 export function ScreeningWorkbench({ stage }: { stage: Stage }) {
@@ -74,17 +74,9 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const [labels, setLabels] = useState("");
   const [aiCount, setAiCount] = useState(String(AI_DEFAULT_COUNT[stage]));
   const [aiRedo, setAiRedo] = useState(false);
-  // The instructions for the AI are the review's (D-65): an admin writes them in the AI panel
-  // just before a run, which saves them first when they changed, so that run and the next carry
-  // them. When the review's text changes elsewhere (the settings, another admin), the box
-  // follows it unless it was edited here: `noteBase` is the saved text it was last in step with.
-  const savedNote = (review.criteria.ai_instructions ?? "").trim();
-  const [aiNote, setAiNote] = useState(savedNote);
-  const [noteBase, setNoteBase] = useState(savedNote);
-  if (savedNote !== noteBase) {
-    setNoteBase(savedNote);
-    if (aiNote.trim() === noteBase) setAiNote(savedNote);
-  }
+  // What the reviewer tells the AI for the next run only (D-66), on top of the question and
+  // the criteria of the review: sent with the run, emptied once it has started, kept nowhere.
+  const [aiNote, setAiNote] = useState("");
   // The queue is read PAGE records at a time, from the first page again whenever the list
   // changes; `last` lands on the last record of the page reached (going back with Previous).
   const listKey = JSON.stringify([views, search, fileIds, labelFilter, sort, kwFilter, kwMode]);
@@ -215,8 +207,8 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
     queue: { view: viewList, search, sort, label: labelFilter, import_id: fileIds, kw: kwFilter, kw_mode: kwMode },
   };
   const aiRun = useMutation({
-    mutationFn: () => api.post<Job>(`/reviews/${rid}/ai/screen`, { ...aiList, limit: aiLimit, start_id: rec?.id ?? null }),
-    onSuccess: aiJob.follow,
+    mutationFn: () => api.post<Job>(`/reviews/${rid}/ai/screen`, { ...aiList, limit: aiLimit, start_id: rec?.id ?? null, instructions: aiNote.trim() }),
+    onSuccess: (job) => { setAiNote(""); aiJob.follow(job); },
     onError,
   });
   const aiRunning = aiRun.isPending || aiJob.running;
@@ -233,18 +225,9 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   // In full-text screening the records without a PDF are left out (D-44), and the panel says so.
   const aiNoPdf = aiPreview.data?.no_pdf ? t("aiNoPdf", { n: aiPreview.data.no_pdf }) : "";
   const aiNothing = aiNoPdf || t(aiRedo ? "aiNothingRedo" : "aiNothing");
-  const noteDirty = admin && aiNote.trim() !== savedNote;
-  const saveNote = useMutation({
-    mutationFn: () => api.patch<Review>(`/reviews/${rid}`, { criteria: { ai_instructions: aiNote.trim() } }),
-    onSuccess: (r) => { qc.setQueryData(["review", rid], r); refresh(); },
-    onError,
-  });
   const runAi = () => {
     if (!aiNext) toast.info(aiNothing);
-    else if (aiNext <= AI_CONFIRM || window.confirm(t("aiConfirm", { n: aiNext }))) {
-      if (noteDirty) saveNote.mutate(undefined, { onSuccess: () => aiRun.mutate() });
-      else aiRun.mutate();
-    }
+    else if (aiNext <= AI_CONFIRM || window.confirm(t("aiConfirm", { n: aiNext }))) aiRun.mutate();
   };
   const aiHint = !aiPreview.data ? undefined
     : aiAvailable ? [t(aiRedo ? "aiScopeRedo" : "aiScope", { n: aiAvailable, k: aiNext }), aiNoPdf].filter(Boolean).join(" ")
@@ -542,28 +525,15 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
           </div>
         )}
         {editable && (
-          <AiCard review={review} onRun={runAi} running={aiRunning || saveNote.isPending} label={t("runAi")} hint={aiRunning ? undefined : aiHint}
+          <AiCard review={review} onRun={runAi} running={aiRunning} label={t("runAi")} hint={aiRunning ? undefined : aiHint}
                   options={(
                     <div className="mt-3 space-y-2">
-                      {admin ? (
-                        <div className="space-y-1 text-[11px] text-muted-foreground">
-                          <label htmlFor="ai-note" className="block">{t("aiNote")}</label>
-                          <Textarea id="ai-note" className="min-h-[72px] px-2 py-1.5 text-xs" maxLength={AI_NOTE_MAX} placeholder={t("aiNotePlaceholder")}
-                                    value={aiNote} disabled={aiRunning || saveNote.isPending} onChange={(e) => setAiNote(e.target.value)} />
-                          <p className="leading-snug">
-                            {t(noteDirty ? "aiNoteUnsaved" : "aiNoteHint")}
-                            {noteDirty && (
-                              <button type="button" className="ml-1 font-medium text-primary underline-offset-2 hover:underline disabled:opacity-50" disabled={saveNote.isPending}
-                                      onClick={() => saveNote.mutate(undefined, { onSuccess: () => toast.success(c("saved")) })}>{c("save")}</button>
-                            )}
-                          </p>
-                        </div>
-                      ) : savedNote && (
-                        <div className="space-y-1 text-[11px] text-muted-foreground">
-                          <p>{t("aiNote")}</p>
-                          <p className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-md border border-border bg-muted/40 px-2 py-1.5 text-xs text-foreground">{savedNote}</p>
-                        </div>
-                      )}
+                      <div className="space-y-1 text-[11px] text-muted-foreground">
+                        <label htmlFor="ai-note" className="block">{t("aiNote")}</label>
+                        <Textarea id="ai-note" className="min-h-[72px] px-2 py-1.5 text-xs" maxLength={AI_NOTE_MAX} placeholder={t("aiNotePlaceholder")}
+                                  value={aiNote} disabled={aiRunning} onChange={(e) => setAiNote(e.target.value)} />
+                        <p className="leading-snug">{t("aiNoteHint")}</p>
+                      </div>
                       <div className="space-y-1 text-[11px] text-muted-foreground">
                         <label htmlFor="ai-count" className="block">{t("aiBatch")}</label>
                         <div className="flex items-center gap-2">
@@ -583,8 +553,18 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
                     </div>
                   )}
                   status={aiRunning
-                    ? <JobProgress job={aiJob.job} label={aiProgress.total ? t("aiRunningCount", { ok: aiSaved, total: aiProgress.total }) : t("aiRunning")} />
-                    : lastAiRun && <AiRunSummary job={lastAiRun} provider={review.settings.ai_provider || DEFAULT_PROVIDER} />} />
+                    ? (
+                      <>
+                        <JobProgress job={aiJob.job} label={aiProgress.total ? t("aiRunningCount", { ok: aiSaved, total: aiProgress.total }) : t("aiRunning")} />
+                        {aiProgress.instructions && (
+                          <div className="mt-2 text-[11px] leading-snug text-muted-foreground">
+                            <p>{t("aiNoteNow")}</p>
+                            <p className="mt-0.5 line-clamp-4 whitespace-pre-wrap break-words italic" title={aiProgress.instructions}>{aiProgress.instructions}</p>
+                          </div>
+                        )}
+                      </>
+                    )
+                    : lastAiRun && <AiRunSummary job={lastAiRun} provider={review.settings.ai_provider || DEFAULT_PROVIDER} onReuse={setAiNote} />} />
         )}
         {editable && stage === "ta" && <LearnedCard reviewId={rid} onReady={() => { setSort("learned"); setCurrent(null); }} />}
         <div className="rounded-lg border border-border bg-card p-4 text-xs">
