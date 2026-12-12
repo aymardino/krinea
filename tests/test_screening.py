@@ -35,6 +35,23 @@ def test_criteria_defaults_and_prompt():
     assert "FULL TEXT:\nBODY" in p2
 
 
+def test_the_prompt_carries_the_instructions_the_authors_wrote_for_the_ai():
+    rec = {"title": "T", "abstract": "A"}
+    assert screening.criteria_with_defaults({})["ai_instructions"] == ""
+    plain = screening.build_screening_prompt({"question": "Q?"}, rec)
+    assert "ADDITIONAL INSTRUCTIONS" not in plain
+    assert screening.build_screening_prompt({"question": "Q?", "ai_instructions": "  \n "}, rec) == plain
+    p = screening.build_screening_prompt({"question": "Q?", "ai_instructions": " Keep sub-question 2. "}, rec)
+    head, tail = p.split("ADDITIONAL INSTRUCTIONS FROM THE AUTHORS OF THE REVIEW")
+    assert "EXCLUSION CRITERIA:" in head and "STUDY TEXT:" not in head
+    assert ":\nKeep sub-question 2.\n\nIf you exclude" in tail and "STUDY TEXT:" in tail
+    block = p[p.index("\n\nADDITIONAL INSTRUCTIONS"):p.index("\n\nIf you exclude")]
+    assert p.replace(block, "") == plain                # nothing else changes in the prompt
+    most = screening.AI_INSTRUCTIONS_MAX
+    long = screening.build_screening_prompt({"ai_instructions": "x" * (most + 50)}, rec)
+    assert "x" * most in long and "x" * (most + 1) not in long
+
+
 def test_parse_suggestion():
     s = screening.parse_suggestion('{"decision": "Exclude", "reason": "Language", "confidence": 1.7}')
     assert s == {"decision": "exclude", "reason": "Language", "rationale": "", "confidence": 1.0}

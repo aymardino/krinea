@@ -106,7 +106,7 @@ export default function SettingsPage() {
 
   const [general, setGeneral] = useState({ title: review.title, question: review.question, description: review.description });
   const [crit, setCrit] = useState({
-    inclusion: review.criteria.inclusion, exclusion: review.criteria.exclusion,
+    inclusion: review.criteria.inclusion, exclusion: review.criteria.exclusion, ai: review.criteria.ai_instructions ?? "",
     reasons: review.criteria.exclusion_reasons.join("\n"),
     inc: review.criteria.highlight_include.join(", "), exc: review.criteria.highlight_exclude.join(", "),
   });
@@ -198,10 +198,11 @@ export default function SettingsPage() {
         <CardContent className="grid gap-4 md:grid-cols-2">
           <div className="space-y-1.5"><Label>{t("inclusion")}</Label><Textarea className="min-h-[120px]" value={crit.inclusion} onChange={(e) => setCrit({ ...crit, inclusion: e.target.value })} disabled={!editable} /></div>
           <div className="space-y-1.5"><Label>{t("exclusion")}</Label><Textarea className="min-h-[120px]" value={crit.exclusion} onChange={(e) => setCrit({ ...crit, exclusion: e.target.value })} disabled={!editable} /></div>
+          <div className="space-y-1.5 md:col-span-2"><Label>{t("aiInstructions")}</Label><Textarea className="min-h-[96px]" maxLength={4000} value={crit.ai} onChange={(e) => setCrit({ ...crit, ai: e.target.value })} disabled={!editable} /><p className="text-xs text-muted-foreground">{t("aiInstructionsHint")}</p></div>
           <div className="space-y-1.5 md:col-span-2"><Label>{t("reasons")}</Label><Textarea className="min-h-[120px]" value={crit.reasons} onChange={(e) => setCrit({ ...crit, reasons: e.target.value })} disabled={!editable} /></div>
           <div className="space-y-1.5"><Label>{t("highlightInclude")}</Label><Input value={crit.inc} onChange={(e) => setCrit({ ...crit, inc: e.target.value })} disabled={!editable} /><p className="text-xs text-muted-foreground">{t("keywordHint")}</p></div>
           <div className="space-y-1.5"><Label>{t("highlightExclude")}</Label><Input value={crit.exc} onChange={(e) => setCrit({ ...crit, exc: e.target.value })} disabled={!editable} /></div>
-          {editable && <div className="md:col-span-2"><Button onClick={() => patch.mutate({ criteria: { inclusion: crit.inclusion, exclusion: crit.exclusion, exclusion_reasons: crit.reasons.split("\n").map((s) => s.trim()).filter(Boolean), highlight_include: parseList(crit.inc), highlight_exclude: parseList(crit.exc) } })} disabled={patch.isPending}>{c("save")}</Button></div>}
+          {editable && <div className="md:col-span-2"><Button onClick={() => patch.mutate({ criteria: { inclusion: crit.inclusion, exclusion: crit.exclusion, ai_instructions: crit.ai.trim(), exclusion_reasons: crit.reasons.split("\n").map((s) => s.trim()).filter(Boolean), highlight_include: parseList(crit.inc), highlight_exclude: parseList(crit.exc) } })} disabled={patch.isPending}>{c("save")}</Button></div>}
         </CardContent>
       </Card>
 

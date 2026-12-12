@@ -32,11 +32,20 @@ DEFAULT_CRITERIA = {
     "question": "",
     "inclusion": "",
     "exclusion": "",
+    "ai_instructions": "",
     "exclusion_reasons": list(DEFAULT_EXCLUSION_REASONS),
     "highlight_include": [],
     "highlight_exclude": [],
     "required_reviewers": 1,
 }
+
+# Longest instructions for the AI a review can hold, in characters: they go with every record.
+AI_INSTRUCTIONS_MAX = 4000
+
+
+def ai_instructions(criteria: dict | None) -> str:
+    """What the authors of a review add for the AI at screening (D-65), as the prompt gets it."""
+    return str((criteria or {}).get("ai_instructions") or "").strip()[:AI_INSTRUCTIONS_MAX]
 
 
 def criteria_with_defaults(criteria: dict | None) -> dict:
@@ -142,13 +151,17 @@ def record_text(record: dict) -> str:
 def build_screening_prompt(criteria: dict, record: dict, stage: str = "ta",
                            full_text: str = "") -> str:
     """What the AI is asked about one record: the question and the criteria of the review, the
-    same whichever search found the record (D-61)."""
+    same whichever search found the record (D-61), then the instructions its authors wrote for
+    the AI, if any (D-65). Without them the prompt is what it was before they existed."""
     c = criteria_with_defaults(criteria)
     reasons = " | ".join(c["exclusion_reasons"])
     what = ("its title and abstract" if stage == "ta" else "its full text")
     body = record_text(record)
     if stage == "ft" and full_text:
         body += "\n\nFULL TEXT:\n" + full_text
+    note = ai_instructions(c)
+    extra = ("\n\nADDITIONAL INSTRUCTIONS FROM THE AUTHORS OF THE REVIEW (they say how to apply the question "
+             f"and the criteria above; the answer keeps the format asked below):\n{note}") if note else ""
     return f"""You are assisting a systematic review. Decide whether the study below should be INCLUDED based on {what}, strictly applying the criteria. When the text does not give enough information to decide, answer "maybe": never exclude a study only because information is missing.
 
 Research question: {c['question'] or '(not stated)'}
@@ -157,7 +170,7 @@ INCLUSION CRITERIA:
 {c['inclusion'] or '(none stated)'}
 
 EXCLUSION CRITERIA:
-{c['exclusion'] or '(none stated)'}
+{c['exclusion'] or '(none stated)'}{extra}
 
 If you exclude, pick the reason from this list only: {reasons}
 

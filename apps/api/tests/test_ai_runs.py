@@ -248,3 +248,39 @@ def test_unreadable_answers_are_skipped_until_five_in_a_row(client, monkeypatch)
     assert replies == []
     assert (res["ok"], res["failed"], res["stopped"], res["error_kind"]) == (1, 6, True, "output")
     assert len(res["errors"]) == 5
+
+
+def test_a_run_sends_the_instructions_for_the_ai_as_they_were_when_it_started(client, monkeypatch):
+    rid, ids = _review(client, "ai-instructions@example.org")
+    seen = []
+
+    def answer(prompt, provider, key, model=None, **kw):
+        seen.append(prompt)
+        return ANSWER, llm.Usage(10, 5)
+
+    monkeypatch.setattr(llm, "call_json", answer)
+    _run(client, rid, ids[:1])
+    assert "ADDITIONAL INSTRUCTIONS" not in seen[-1]                 # none written: the prompt as before
+    r = client.patch(f"/reviews/{rid}", json={"criteria": {"ai_instructions": "  Keep sub-question 2.  "}})
+    assert r.status_code == 200, r.text
+    assert r.json()["criteria"]["ai_instructions"] == "Keep sub-question 2."
+    assert r.json()["criteria"]["exclusion_reasons"]                 # the other criteria stay as they were
+    too_long = client.patch(f"/reviews/{rid}", json={"criteria": {"ai_instructions": "x" * 4001}})
+    assert too_long.status_code == 422 and "4000" in too_long.text
+    assert client.get(f"/reviews/{rid}").json()["criteria"]["ai_instructions"] == "Keep sub-question 2."
+    job = _run(client, rid, ids[1:2])
+    assert "ADDITIONAL INSTRUCTIONS" in seen[-1] and "Keep sub-question 2.\n\nIf you exclude" in seen[-1]
+    db = session_factory()()
+    try:
+        assert db.get(models.Job, job["id"]).payload["instructions"] == "Keep sub-question 2."
+        # The text of the run wins over what the review says by the time a record is asked.
+        review, rec = db.get(models.Review, rid), db.get(models.Record, ids[2])
+        user = db.get(models.User, job["user_id"])
+        ai.screen_record(db, review, user, rec, instructions="As the run started.")
+        assert "As the run started." in seen[-1] and "Keep sub-question 2." not in seen[-1]
+        ai.screen_record(db, review, user, rec, instructions="")
+        assert "ADDITIONAL INSTRUCTIONS" not in seen[-1]
+    finally:
+        db.close()
+    emptied = client.patch(f"/reviews/{rid}", json={"criteria": {"ai_instructions": ""}})
+    assert emptied.json()["criteria"]["ai_instructions"] == ""

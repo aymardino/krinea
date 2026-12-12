@@ -1228,3 +1228,27 @@ for the time of the search.
 
 **Consequences.** A record found by its DOI alone shows no mark, the DOI being a link. The PDF
 of a study is shown by the browser's own viewer, which has its own search.
+
+## D-65 · 2026-12-12 · decided · Instructions for the AI at screening, written by the authors
+
+**Decision.** A review has an optional text of instructions for the AI
+(`criteria.ai_instructions`, 4,000 characters at most), sent with the research question and
+the criteria for every screening suggestion, at both stages, under a heading of its own after
+the exclusion criteria. Owners and admins write it in the AI panel of the screening pages just
+before a run, which saves it first when it changed, or with the criteria in the settings;
+reviewers read it in the panel. A run carries the text as it was when it started (job
+payload): changing it for the next run does not reach the one under way. Extraction is not
+concerned: its guidance is the hint of each field.
+
+**Why.** Since D-61 the AI is given the question and the criteria of the review and nothing
+else. What a reviewer wants to tell it beyond them (the sub-questions, a borderline case, a
+definition, a correction after reading its first suggestions) had no place but the criteria
+themselves, which are the protocol's and are read by people too. The text belongs to the
+review instead of being typed for one run and lost: co-reviewers see what the AI was told, and
+the next run tells it the same.
+
+**Consequences.** The text goes with every record, hence the limit. Suggestions already made
+keep what they were made with until the AI is run again on those records. The text can be
+changed between two runs on different files, which brings back the risk D-61 removed when it
+narrows eligibility to one search: it is meant for what holds for the whole review, and the
+guide says so. To undo: revert the commit; the stored text stays, unread.
