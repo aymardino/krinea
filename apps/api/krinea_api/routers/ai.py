@@ -13,6 +13,7 @@ from krinea_api.services import ai as ai_service
 from krinea_api.services import jobs as job_service
 from krinea_api.services import screening as scr
 from krinea_core import extraction_schema
+from krinea_core import screening as core_screening
 
 router = APIRouter(tags=["ai"])
 
@@ -86,8 +87,11 @@ def ai_screen(body: schemas.AIScreenIn, access=Depends(ReviewAccess("reviewer"))
         raise HTTPException(402, str(e))
     log_activity(db, review.id, user.id, "ai_screen", n=len(ids), stage=body.stage)
     db.commit()
+    # The run keeps the instructions for the AI it started with (D-65).
     return job_service.enqueue(db, "ai_screen", {"record_ids": ids, "stage": body.stage, "provider": body.provider,
-                                                 "model": body.model}, review.id, user.id)
+                                                 "model": body.model,
+                                                 "instructions": core_screening.ai_instructions(review.criteria)},
+                               review.id, user.id)
 
 
 @router.get("/reviews/{review_id}/ai/suggestions")

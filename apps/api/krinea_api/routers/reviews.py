@@ -201,7 +201,14 @@ def update_review(body: schemas.ReviewUpdate, access=Depends(ReviewAccess("admin
         if v is not None:
             setattr(review, f, v.strip() if isinstance(v, str) and f == "title" else v)
     if body.criteria is not None:
-        review.criteria = core_screening.criteria_with_defaults({**(review.criteria or {}), **body.criteria})
+        changes = dict(body.criteria)
+        if "ai_instructions" in changes:                # instructions for the AI at screening (D-65)
+            note = str(changes["ai_instructions"] or "").strip()
+            if len(note) > core_screening.AI_INSTRUCTIONS_MAX:
+                raise HTTPException(422, "The instructions for the AI are limited to "
+                                         f"{core_screening.AI_INSTRUCTIONS_MAX} characters.")
+            changes["ai_instructions"] = note
+        review.criteria = core_screening.criteria_with_defaults({**(review.criteria or {}), **changes})
     if body.settings is not None:
         current = {**DEFAULT_SETTINGS, **(review.settings or {}), "keeper_rule": dedup_service.keeper_rule(review.settings)}
         merged = {**current, **body.settings}

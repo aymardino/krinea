@@ -5,7 +5,7 @@ This guide follows a review from the first import to the PRISMA diagram. Each se
 **One review, one project.** Create a review from your dashboard, then open **Settings**:
 
 - **General**: the title and the **research question**. Write the question early: the AI reads it.
-- **Screening criteria**: inclusion criteria, exclusion criteria and the list of exclusion reasons (one per line), plus the keywords highlighted in green and red.
+- **Screening criteria**: inclusion criteria, exclusion criteria, optional instructions for the AI and the list of exclusion reasons (one per line), plus the keywords highlighted in green and red.
 - **Team**: invite people by e-mail and give each a role, set how many reviewers must screen each record, and turn blind mode on or off.
 - **AI**: the provider and models used for suggestions and extraction (Google Gemini by default, with `gemini-3.8-flash`).
 
@@ -21,7 +21,7 @@ This guide follows a review from the first import to the PRISMA diagram. Each se
 
 Click **Add search results** and upload your exports: RIS, BibTeX, PubMed (`.nbib`), Web of Science (`.txt`), CSV, TSV or Excel. Naming the source database (Scopus, PubMed…) is optional; PRISMA counts the records of each source.
 
-Each file stays a separate import. You can delete it, filter the lists by it, and give it its own keywords, criteria and extraction fields. If your review has several sub-questions, import **one file per search**: the rest of Krinea can then work search by search.
+Each file stays a separate import. You can delete it, filter the lists by it, and give it its own keywords and extraction fields. If your review has several sub-questions, import **one file per search**: the rest of Krinea can then work search by search.
 
 ## 2. Remove duplicates (Data tab)
 
@@ -42,7 +42,7 @@ Duplicates are never deleted: they are set aside, and **Restore** or **Restore a
 
 The record kept gets its empty fields filled from the others, and every source that found the study counts for PRISMA.
 
-**One search per sub-question: choose the order of your files.** With this rule, each study belongs to the file of its kept copy, and to it alone. Everything follows that file: the file filters, the AI runs, the keywords and criteria of each search, the extraction fields of each search and the exports. Rank the searches whose criteria should win first.
+**One search per sub-question: choose the order of your files.** With this rule, each study belongs to the file of its kept copy, and to it alone. Everything follows that file: the file filters, the AI runs, the keywords of each search, the extraction fields of each search and the exports. Rank first the searches a study should belong to when several found it.
 
 **Detect duplicates before screening.** A new detection starts again from scratch: the pairs you settled by hand come back to check, and if another copy of a study is kept, the decisions made on the previous copy no longer count. Avoid running it again once screening has started.
 
@@ -67,8 +67,6 @@ The page has three columns: the list on the left, the reference in the middle, p
 
 **Keywords.** Green and red highlights help you read; their list is under the reference. The review has its own, and each search can add its own when a file is selected. Click a keyword to show only the references that mention it; with several keywords, choose *All of them* or *At least one*. Keywords are a visual aid only: the AI never reads them.
 
-**Criteria of the search.** When a search has its own sub-question and inclusion or exclusion criteria, the right column shows them for the reference on screen (or for the file the list is filtered on). Admins enter them there. They add to the review's criteria, for you and for the AI.
-
 **Working as a team.** With two reviewers or more per record (**Settings**, **Team**), a record is decided when the required decisions agree; otherwise it goes to **Conflicts**, where an admin settles it with **Resolve as consensus**. In blind mode, reviewers do not see each other's decisions; admins do.
 
 **Suggestions from your decisions.** Once you have made 50 inclusions or exclusions, at least 5 of each (*Maybe* does not count), the **From your decisions** panel can suggest a decision for every reference, learned from your own decisions in this review. It uses no AI service and costs nothing: a small statistical model (TF-IDF and logistic regression, as some other screening tools offer) reads the titles, keywords and abstracts on the server.
@@ -85,11 +83,13 @@ The page has three columns: the list on the left, the reference in the middle, p
 
 - the research question;
 - the review's criteria;
-- the criteria of the reference's search, if it has any;
+- the instructions for the AI, if the review has any (below);
 - the list of exclusion reasons;
 - the record: title, abstract, keywords and so on.
 
 At full text it also gets the text of the PDF, up to 120,000 characters; for a longer document, the beginning and the end. It never receives the highlight keywords.
+
+**Instructions for the AI.** The AI panel has a box for what the question and the criteria do not say: the sub-questions of the review, a borderline case to include, a definition. *Owner* and *Admin* write them there just before a run, or in the settings under **Screening criteria**; reviewers read them in the panel. They are saved with the review and sent with every reference, at title and abstract and at full text; a run keeps the ones it started with. Up to 4,000 characters. Write there what holds for the whole review: instructions that fit one search only would exclude a study another search should keep.
 
 **Running it.** In the AI panel:
 

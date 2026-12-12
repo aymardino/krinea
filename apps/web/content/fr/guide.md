@@ -5,7 +5,7 @@ Ce guide suit une revue du premier import jusqu'au diagramme PRISMA. Chaque sect
 **Une revue, un projet.** Créez une revue depuis votre tableau de bord, puis ouvrez les **Paramètres** :
 
 - **Général** : le titre et la **question de recherche**. Rédigez-la tôt : l'IA la lit.
-- **Critères de tri** : critères d'inclusion, critères d'exclusion et liste des motifs d'exclusion (un par ligne), ainsi que les mots-clés surlignés en vert et en rouge.
+- **Critères de tri** : critères d'inclusion, critères d'exclusion, consignes facultatives pour l'IA et liste des motifs d'exclusion (un par ligne), ainsi que les mots-clés surlignés en vert et en rouge.
 - **Équipe** : invitez des personnes par e-mail et donnez un rôle à chacune, choisissez combien de relecteurs doivent trier chaque notice, et activez ou non le mode aveugle.
 - **IA** : le fournisseur et les modèles utilisés pour les suggestions et l'extraction (Google Gemini par défaut, avec `gemini-3.8-flash`).
 
@@ -21,7 +21,7 @@ Ce guide suit une revue du premier import jusqu'au diagramme PRISMA. Chaque sect
 
 Cliquez sur **Ajouter des résultats de recherche** et déposez vos exports : RIS, BibTeX, PubMed (`.nbib`), Web of Science (`.txt`), CSV, TSV ou Excel. Indiquer la base source (Scopus, PubMed…) est facultatif ; PRISMA compte les notices de chaque source.
 
-Chaque fichier reste un import distinct. Vous pouvez le supprimer, filtrer les listes par fichier, et lui donner ses propres mots-clés, critères et champs d'extraction. Si votre revue a plusieurs sous-questions, importez **un fichier par recherche** : le reste de Krinea peut alors travailler recherche par recherche.
+Chaque fichier reste un import distinct. Vous pouvez le supprimer, filtrer les listes par fichier, et lui donner ses propres mots-clés et champs d'extraction. Si votre revue a plusieurs sous-questions, importez **un fichier par recherche** : le reste de Krinea peut alors travailler recherche par recherche.
 
 ## 2. Retirer les doublons (onglet Données)
 
@@ -42,7 +42,7 @@ Les doublons ne sont jamais supprimés : ils sont mis de côté, et **Restaurer
 
 La notice gardée voit ses champs vides complétés par les autres, et chaque source qui a trouvé l'étude compte pour PRISMA.
 
-**Une recherche par sous-question : choisissez l'ordre de vos fichiers.** Avec cette règle, chaque étude appartient au fichier de sa notice gardée, et à lui seul. Tout suit ce fichier : les filtres par fichier, les lancements de l'IA, les mots-clés et critères de chaque requête, les champs d'extraction propres à chaque requête et les exports. Placez en premier les requêtes dont les critères doivent l'emporter.
+**Une recherche par sous-question : choisissez l'ordre de vos fichiers.** Avec cette règle, chaque étude appartient au fichier de sa notice gardée, et à lui seul. Tout suit ce fichier : les filtres par fichier, les lancements de l'IA, les mots-clés de chaque requête, les champs d'extraction propres à chaque requête et les exports. Placez en premier les requêtes auxquelles une étude doit appartenir quand plusieurs l'ont trouvée.
 
 **Détectez les doublons avant le tri.** Une nouvelle détection repart de zéro : les paires réglées à la main reviennent à vérifier, et si une autre notice d'une étude est gardée, les décisions prises sur l'ancienne ne comptent plus. Évitez de la relancer une fois le tri commencé.
 
@@ -67,8 +67,6 @@ La page a trois colonnes : la liste à gauche, la référence au centre, les pa
 
 **Les mots-clés.** Les surlignages en vert et en rouge aident à lire ; leur liste est sous la référence. La revue a les siens, et chaque requête peut ajouter les siens quand un fichier est sélectionné. Cliquez sur un mot-clé pour ne montrer que les références qui le contiennent ; avec plusieurs mots-clés, choisissez *Tous* ou *Au moins un*. Les mots-clés ne sont qu'une aide visuelle : l'IA ne les lit jamais.
 
-**Critères de la requête.** Quand une requête a sa propre sous-question et ses propres critères d'inclusion ou d'exclusion, la colonne de droite les affiche pour la référence à l'écran (ou pour le fichier sur lequel la liste est filtrée). Les admins les saisissent à cet endroit. Ils s'ajoutent aux critères de la revue, pour vous et pour l'IA.
-
 **Travailler en équipe.** Avec deux relecteurs ou plus par notice (**Paramètres**, **Équipe**), une notice est décidée quand les décisions requises concordent ; sinon elle passe dans **Conflits**, où un admin la règle avec **Résoudre en consensus**. En mode aveugle, les relecteurs ne voient pas les décisions des autres ; les admins, si.
 
 **Suggestions d'après vos décisions.** Dès que vous avez fait 50 inclusions ou exclusions, dont au moins 5 de chaque (*Peut-être* ne compte pas), le panneau **D'après vos décisions** peut suggérer une décision pour chaque référence, apprise de vos propres décisions dans cette revue. Il n'utilise aucun service d'IA et ne coûte rien : un petit modèle statistique (TF-IDF et régression logistique, comme en proposent d'autres outils de tri) lit les titres, mots-clés et résumés sur le serveur.
@@ -85,11 +83,13 @@ La page a trois colonnes : la liste à gauche, la référence au centre, les pa
 
 - la question de recherche ;
 - les critères de la revue ;
-- les critères de la requête de la référence, s'il y en a ;
+- les consignes pour l'IA, si la revue en a (ci-dessous) ;
 - la liste des motifs d'exclusion ;
 - la notice : titre, résumé, mots-clés, etc.
 
 Au texte intégral, elle reçoit aussi le texte du PDF, jusqu'à 120 000 caractères ; pour un document plus long, le début et la fin. Elle ne reçoit jamais les mots-clés surlignés.
+
+**Les consignes pour l'IA.** Le panneau IA a une zone pour ce que la question et les critères ne disent pas : les sous-questions de la revue, un cas limite à inclure, une définition. *Propriétaire* et *Admin* les écrivent là juste avant un lancement, ou dans les paramètres sous **Critères de tri** ; les relecteurs les lisent dans le panneau. Elles sont enregistrées avec la revue et envoyées avec chaque référence, sur titre et résumé comme au texte intégral ; un lancement garde celles avec lesquelles il a commencé. 4 000 caractères au plus. Écrivez-y ce qui vaut pour toute la revue : des consignes propres à une seule requête feraient exclure une étude qu'une autre requête devrait garder.
 
 **La lancer.** Dans le panneau IA :
 

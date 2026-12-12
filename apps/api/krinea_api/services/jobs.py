@@ -88,7 +88,7 @@ class Requeue:
 
 
 def _screen_one(db: Session, review: models.Review, user: models.User, rec: models.Record, stage: str,
-                provider: str, model: str) -> tuple[str, str] | None:
+                provider: str, model: str, instructions: str | None = None) -> tuple[str, str] | None:
     """None once the suggestion is saved, else (kind, message) with kind as in
     `llm.error_kind`, or "nokey". A rate limit is waited out, three times at most, before it
     counts as a failure. The message never contains the key."""
@@ -97,7 +97,7 @@ def _screen_one(db: Session, review: models.Review, user: models.User, rec: mode
     attempt = 0
     while True:
         try:
-            ai.screen_record(db, review, user, rec, stage, provider, model)
+            ai.screen_record(db, review, user, rec, stage, provider, model, instructions)
             return None
         except ai.AIUnavailable as e:
             db.rollback()
@@ -146,7 +146,7 @@ def _run_ai_screen(db: Session, job: models.Job) -> dict | Requeue:
         rid = ids[i]
         rec = db.get(models.Record, rid)
         if rec and rec.review_id == job.review_id:
-            failure = _screen_one(db, review, user, rec, stage, provider, model)
+            failure = _screen_one(db, review, user, rec, stage, provider, model, p.get("instructions"))
             if failure is None:
                 out["ok"], out["streak"] = out["ok"] + 1, 0
             elif failure[0] == "notext":
