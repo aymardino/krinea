@@ -5,7 +5,7 @@ This guide follows a review from the first import to the PRISMA diagram. Each se
 **One review, one project.** Create a review from your dashboard, then open **Settings**:
 
 - **General**: the title and the **research question**. Write the question early: the AI reads it.
-- **Screening criteria**: inclusion criteria, exclusion criteria, optional instructions for the AI and the list of exclusion reasons (one per line), plus the keywords highlighted in green and red.
+- **Screening criteria**: inclusion criteria, exclusion criteria and the list of exclusion reasons (one per line), plus the keywords highlighted in green and red.
 - **Team**: invite people by e-mail and give each a role, set how many reviewers must screen each record, and turn blind mode on or off.
 - **AI**: the provider and models used for suggestions and extraction (Google Gemini by default, with `gemini-3.8-flash`).
 
@@ -83,13 +83,13 @@ The page has three columns: the list on the left, the reference in the middle, p
 
 - the research question;
 - the review's criteria;
-- the instructions for the AI, if the review has any (below);
+- the instructions typed for the run, if any (below);
 - the list of exclusion reasons;
 - the record: title, abstract, keywords and so on.
 
 At full text it also gets the text of the PDF, up to 120,000 characters; for a longer document, the beginning and the end. It never receives the highlight keywords.
 
-**Instructions for the AI.** The AI panel has a box for what the question and the criteria do not say: the sub-questions of the review, a borderline case to include, a definition. *Owner* and *Admin* write them there just before a run, or in the settings under **Screening criteria**; reviewers read them in the panel. They are saved with the review and sent with every reference, at title and abstract and at full text; a run keeps the ones it started with. Up to 4,000 characters. Write there what holds for the whole review: instructions that fit one search only would exclude a study another search should keep.
+**Instructions for one run.** Above the button, a box takes what you want to tell the AI about the references of this run, on top of the question and the criteria: a borderline case to include, a detail about the search they come from. It is sent with every reference of the run and is not kept for the next one. The panel shows it under the result of your last run, where **Use them again** puts it back in the box. Up to 4,000 characters. What holds for the whole review belongs in its question and criteria (**Settings**): instructions that fit one search only can exclude a study another search should keep.
 
 **Running it.** In the AI panel:
 

@@ -6,11 +6,11 @@ Zenodo with its own DOI.
 
 ## [Unreleased]
 
-- **AI screening.** A review can give the AI instructions of its own, sent
-  with the question and the criteria for every suggestion: the sub-questions,
-  a borderline case, a definition. Owners and admins write them in the AI
-  panel of the screening pages, just before a run, or with the criteria in
-  the settings.
+- **AI screening.** Before a run, you can type instructions for it in the AI
+  panel: they are sent with the question and the criteria of the review for
+  the references of that run only, and are not kept for the next one. The
+  panel shows them under the result of your last run and offers to use them
+  again.
 - **Documentation.** The guide no longer describes criteria per search,
   withdrawn in 0.3.0.
 

@@ -88,7 +88,7 @@ class Requeue:
 
 
 def _screen_one(db: Session, review: models.Review, user: models.User, rec: models.Record, stage: str,
-                provider: str, model: str, instructions: str | None = None) -> tuple[str, str] | None:
+                provider: str, model: str, instructions: str = "") -> tuple[str, str] | None:
     """None once the suggestion is saved, else (kind, message) with kind as in
     `llm.error_kind`, or "nokey". A rate limit is waited out, three times at most, before it
     counts as a failure. The message never contains the key."""
@@ -127,15 +127,19 @@ def _run_ai_screen(db: Session, job: models.Job) -> dict | Requeue:
     failures in a row; the result says what happened (`error_kind`, `error`) and is kept up to
     date as the run goes, so the page can show each suggestion as it comes. `done` is where the
     next turn starts. In full-text screening, a record without readable full text is left aside
-    (`skipped`): the AI is not asked, and the run goes on (D-44)."""
+    (`skipped`): the AI is not asked, and the run goes on (D-44). `instructions` is what the
+    reviewer typed for this run (D-66): sent with each of its records, and repeated in the
+    result so the page can show it and offer it again."""
     from krinea_api.services import ai
     review = db.get(models.Review, job.review_id)
     user = db.get(models.User, job.user_id)
     p = job.payload or {}
     ids = list(p.get("record_ids") or [])
     stage = p.get("stage", "ta")
+    note = str(p.get("instructions") or "")
     provider, model = ai.provider_and_model(review, "screening", p.get("provider"), p.get("model"))
-    out = {"stage": stage, "provider": provider, "model": model, "total": len(ids), "ok": 0, "failed": 0,
+    out = {"stage": stage, "provider": provider, "model": model, "instructions": note,
+           "total": len(ids), "ok": 0, "failed": 0,
            "skipped": 0, "error_kind": "", "error": "", "errors": [], "stopped": False, "done": 0, "streak": 0}
     out.update({k: v for k, v in (job.result or {}).items()                 # a later turn of the run
                 if k in ("ok", "failed", "skipped", "error_kind", "error", "errors", "done", "streak")})
@@ -146,7 +150,7 @@ def _run_ai_screen(db: Session, job: models.Job) -> dict | Requeue:
         rid = ids[i]
         rec = db.get(models.Record, rid)
         if rec and rec.review_id == job.review_id:
-            failure = _screen_one(db, review, user, rec, stage, provider, model, p.get("instructions"))
+            failure = _screen_one(db, review, user, rec, stage, provider, model, note)
             if failure is None:
                 out["ok"], out["streak"] = out["ok"] + 1, 0
             elif failure[0] == "notext":

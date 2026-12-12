@@ -1229,7 +1229,9 @@ for the time of the search.
 **Consequences.** A record found by its DOI alone shows no mark, the DOI being a link. The PDF
 of a study is shown by the browser's own viewer, which has its own search.
 
-## D-65 · 2026-12-12 · decided · Instructions for the AI at screening, written by the authors
+## D-65 · 2026-12-12 · withdrawn · Instructions for the AI at screening, written by the authors
+
+**Withdrawn** by D-66, the day it was made.
 
 **Decision.** A review has an optional text of instructions for the AI
 (`criteria.ai_instructions`, 4,000 characters at most), sent with the research question and
@@ -1252,3 +1254,26 @@ keep what they were made with until the AI is run again on those records. The te
 changed between two runs on different files, which brings back the risk D-61 removed when it
 narrows eligibility to one search: it is meant for what holds for the whole review, and the
 guide says so. To undo: revert the commit; the stored text stays, unread.
+
+## D-66 · 2026-12-12 · decided · Instructions for the AI are typed for one run and not kept
+
+**Decision.** D-65 is withdrawn. The AI panel of the screening pages has a box,
+"Instructions for this run": what a reviewer types there is sent with the question and the
+criteria of the review for the records of that run only (`instructions` of
+`POST /ai/screen`, 4,000 characters at most, under a heading of its own after the exclusion
+criteria). The box empties once the run has started; the panel shows the text during the run
+and under the result of the reviewer's last run, where it can be put back in the box. Nothing
+is stored with the review and the settings have no field for it: `criteria.ai_instructions`,
+written under D-65 for a few hours, is no longer read. Anyone who can run the AI can type
+instructions. Extraction is not concerned: its guidance is the hint of each field.
+
+**Why.** What was wanted was the opposite of D-65: a word to the AI about some records (those
+of one search, a batch with a borderline case), added to the general criteria and gone with
+the run, typed where the run is started. A text saved with the review was a second set of
+criteria beside the first, and one more thing to remember to empty before the next run.
+
+**Consequences.** A suggestion does not say which instructions it was made with: the job of
+the run does while it is kept, and the activity log (`instructions` of the `ai_screen`
+entry). Instructions that fit one search only can exclude a study another search should keep,
+the risk D-61 removed for stored criteria: what holds for the whole review belongs in its
+question and criteria, and the guide says so. To undo: revert the commit.

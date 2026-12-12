@@ -5,7 +5,7 @@ Ce guide suit une revue du premier import jusqu'au diagramme PRISMA. Chaque sect
 **Une revue, un projet.** Créez une revue depuis votre tableau de bord, puis ouvrez les **Paramètres** :
 
 - **Général** : le titre et la **question de recherche**. Rédigez-la tôt : l'IA la lit.
-- **Critères de tri** : critères d'inclusion, critères d'exclusion, consignes facultatives pour l'IA et liste des motifs d'exclusion (un par ligne), ainsi que les mots-clés surlignés en vert et en rouge.
+- **Critères de tri** : critères d'inclusion, critères d'exclusion et liste des motifs d'exclusion (un par ligne), ainsi que les mots-clés surlignés en vert et en rouge.
 - **Équipe** : invitez des personnes par e-mail et donnez un rôle à chacune, choisissez combien de relecteurs doivent trier chaque notice, et activez ou non le mode aveugle.
 - **IA** : le fournisseur et les modèles utilisés pour les suggestions et l'extraction (Google Gemini par défaut, avec `gemini-3.8-flash`).
 
@@ -83,13 +83,13 @@ La page a trois colonnes : la liste à gauche, la référence au centre, les pa
 
 - la question de recherche ;
 - les critères de la revue ;
-- les consignes pour l'IA, si la revue en a (ci-dessous) ;
+- la consigne tapée pour le lancement, s'il y en a une (ci-dessous) ;
 - la liste des motifs d'exclusion ;
 - la notice : titre, résumé, mots-clés, etc.
 
 Au texte intégral, elle reçoit aussi le texte du PDF, jusqu'à 120 000 caractères ; pour un document plus long, le début et la fin. Elle ne reçoit jamais les mots-clés surlignés.
 
-**Les consignes pour l'IA.** Le panneau IA a une zone pour ce que la question et les critères ne disent pas : les sous-questions de la revue, un cas limite à inclure, une définition. *Propriétaire* et *Admin* les écrivent là juste avant un lancement, ou dans les paramètres sous **Critères de tri** ; les relecteurs les lisent dans le panneau. Elles sont enregistrées avec la revue et envoyées avec chaque référence, sur titre et résumé comme au texte intégral ; un lancement garde celles avec lesquelles il a commencé. 4 000 caractères au plus. Écrivez-y ce qui vaut pour toute la revue : des consignes propres à une seule requête feraient exclure une étude qu'une autre requête devrait garder.
+**Une consigne pour un lancement.** Au-dessus du bouton, une zone reçoit ce que vous voulez dire à l'IA sur les références de ce lancement, en plus de la question et des critères : un cas limite à inclure, une précision sur la requête dont elles viennent. Elle est envoyée avec chaque référence du lancement et n'est pas gardée pour le suivant. Le panneau l'affiche sous le résultat de votre dernier passage, où **La reprendre** la remet dans la zone. 4 000 caractères au plus. Ce qui vaut pour toute la revue a sa place dans sa question et ses critères (**Paramètres**) : une consigne propre à une seule requête peut faire exclure une étude qu'une autre requête devrait garder.
 
 **La lancer.** Dans le panneau IA :
 

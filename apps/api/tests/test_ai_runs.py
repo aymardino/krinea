@@ -250,7 +250,7 @@ def test_unreadable_answers_are_skipped_until_five_in_a_row(client, monkeypatch)
     assert len(res["errors"]) == 5
 
 
-def test_a_run_sends_the_instructions_for_the_ai_as_they_were_when_it_started(client, monkeypatch):
+def test_instructions_typed_for_a_run_go_with_its_records_only(client, monkeypatch):
     rid, ids = _review(client, "ai-instructions@example.org")
     seen = []
 
@@ -259,28 +259,25 @@ def test_a_run_sends_the_instructions_for_the_ai_as_they_were_when_it_started(cl
         return ANSWER, llm.Usage(10, 5)
 
     monkeypatch.setattr(llm, "call_json", answer)
-    _run(client, rid, ids[:1])
-    assert "ADDITIONAL INSTRUCTIONS" not in seen[-1]                 # none written: the prompt as before
-    r = client.patch(f"/reviews/{rid}", json={"criteria": {"ai_instructions": "  Keep sub-question 2.  "}})
-    assert r.status_code == 200, r.text
-    assert r.json()["criteria"]["ai_instructions"] == "Keep sub-question 2."
-    assert r.json()["criteria"]["exclusion_reasons"]                 # the other criteria stay as they were
-    too_long = client.patch(f"/reviews/{rid}", json={"criteria": {"ai_instructions": "x" * 4001}})
-    assert too_long.status_code == 422 and "4000" in too_long.text
-    assert client.get(f"/reviews/{rid}").json()["criteria"]["ai_instructions"] == "Keep sub-question 2."
-    job = _run(client, rid, ids[1:2])
-    assert "ADDITIONAL INSTRUCTIONS" in seen[-1] and "Keep sub-question 2.\n\nIf you exclude" in seen[-1]
+    body = {"stage": "ta", "record_ids": ids[:2], "limit": 2, "instructions": "  Keep sub-question 2.  "}
+    job = client.post(f"/reviews/{rid}/ai/screen", json=body).json()
+    assert job["status"] == "done" and job["result"]["instructions"] == "Keep sub-question 2."
+    assert len(seen) == 2 and all("Keep sub-question 2.\n\nIf you exclude" in p for p in seen)
+    assert all("ADDITIONAL INSTRUCTIONS FROM THE REVIEWER FOR THIS RUN" in p for p in seen)
     db = session_factory()()
-    try:
+    try:                                               # the job and the activity log keep them
         assert db.get(models.Job, job["id"]).payload["instructions"] == "Keep sub-question 2."
-        # The text of the run wins over what the review says by the time a record is asked.
-        review, rec = db.get(models.Review, rid), db.get(models.Record, ids[2])
-        user = db.get(models.User, job["user_id"])
-        ai.screen_record(db, review, user, rec, instructions="As the run started.")
-        assert "As the run started." in seen[-1] and "Keep sub-question 2." not in seen[-1]
-        ai.screen_record(db, review, user, rec, instructions="")
-        assert "ADDITIONAL INSTRUCTIONS" not in seen[-1]
+        logged = [a.detail for a in db.query(models.ActivityLog).filter_by(review_id=rid, kind="ai_screen")]
+        assert [d.get("instructions") for d in logged] == ["Keep sub-question 2."]
     finally:
         db.close()
-    emptied = client.patch(f"/reviews/{rid}", json={"criteria": {"ai_instructions": ""}})
-    assert emptied.json()["criteria"]["ai_instructions"] == ""
+    # The next run does not carry them, and nothing was stored with the review.
+    job = _run(client, rid, ids[2:3])
+    assert "ADDITIONAL INSTRUCTIONS" not in seen[-1] and job["result"]["instructions"] == ""
+    assert "ai_instructions" not in client.get(f"/reviews/{rid}").json()["criteria"]
+    # A text stored with the review under D-65 is no longer sent.
+    assert client.patch(f"/reviews/{rid}", json={"criteria": {"ai_instructions": "Old text."}}).status_code == 200
+    _run(client, rid, ids[3:4])
+    assert "Old text." not in seen[-1] and "ADDITIONAL INSTRUCTIONS" not in seen[-1]
+    too_long = client.post(f"/reviews/{rid}/ai/screen", json={**body, "instructions": "x" * 4001})
+    assert too_long.status_code == 422 and len(seen) == 4

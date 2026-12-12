@@ -93,7 +93,7 @@ def record_dict(r: models.Record) -> dict:
 
 def screen_record(db: Session, review: models.Review, user: models.User, record: models.Record,
                   stage: str = "ta", provider: str | None = None, model: str | None = None,
-                  instructions: str | None = None) -> models.AISuggestion:
+                  instructions: str = "") -> models.AISuggestion:
     provider, model = provider_and_model(review, "screening", provider, model)
     key, source = resolve_key(db, user, provider)
     full_text = ""
@@ -108,11 +108,10 @@ def screen_record(db: Session, review: models.Review, user: models.User, record:
     # from the criteria, where the settings never put it.
     criteria = dict(review.criteria or {})
     criteria["question"] = criteria.get("question") or review.question or ""
-    # A run carries the instructions for the AI as they were when it started (D-65).
-    if instructions is not None:
-        criteria["ai_instructions"] = instructions
-    # The criteria are those of the review, whichever search found the record (D-61).
-    prompt = core_screening.build_screening_prompt(criteria, record_dict(record), stage=stage, full_text=full_text)
+    # The criteria are those of the review, whichever search found the record (D-61); what the
+    # reviewer typed for this run adds to them (D-66).
+    prompt = core_screening.build_screening_prompt(criteria, record_dict(record), stage=stage, full_text=full_text,
+                                                   instructions=instructions)
     raw, usage = llm.call_json(prompt, provider, key, model, purpose="screening", max_tokens=1024)
     s = core_screening.parse_suggestion(raw)
     record_usage(db, user, review.id, provider, model, "screening", usage, source)

@@ -35,20 +35,22 @@ def test_criteria_defaults_and_prompt():
     assert "FULL TEXT:\nBODY" in p2
 
 
-def test_the_prompt_carries_the_instructions_the_authors_wrote_for_the_ai():
+def test_the_prompt_carries_the_instructions_typed_for_the_run():
     rec = {"title": "T", "abstract": "A"}
-    assert screening.criteria_with_defaults({})["ai_instructions"] == ""
+    assert "ai_instructions" not in screening.criteria_with_defaults({})
     plain = screening.build_screening_prompt({"question": "Q?"}, rec)
     assert "ADDITIONAL INSTRUCTIONS" not in plain
-    assert screening.build_screening_prompt({"question": "Q?", "ai_instructions": "  \n "}, rec) == plain
-    p = screening.build_screening_prompt({"question": "Q?", "ai_instructions": " Keep sub-question 2. "}, rec)
-    head, tail = p.split("ADDITIONAL INSTRUCTIONS FROM THE AUTHORS OF THE REVIEW")
+    assert screening.build_screening_prompt({"question": "Q?"}, rec, instructions="  \n ") == plain
+    # A text stored with the criteria (D-65, withdrawn) is not read.
+    assert screening.build_screening_prompt({"question": "Q?", "ai_instructions": "Old."}, rec) == plain
+    p = screening.build_screening_prompt({"question": "Q?"}, rec, instructions=" Keep sub-question 2. ")
+    head, tail = p.split("ADDITIONAL INSTRUCTIONS FROM THE REVIEWER FOR THIS RUN")
     assert "EXCLUSION CRITERIA:" in head and "STUDY TEXT:" not in head
     assert ":\nKeep sub-question 2.\n\nIf you exclude" in tail and "STUDY TEXT:" in tail
     block = p[p.index("\n\nADDITIONAL INSTRUCTIONS"):p.index("\n\nIf you exclude")]
     assert p.replace(block, "") == plain                # nothing else changes in the prompt
     most = screening.AI_INSTRUCTIONS_MAX
-    long = screening.build_screening_prompt({"ai_instructions": "x" * (most + 50)}, rec)
+    long = screening.build_screening_prompt({}, rec, instructions="x" * (most + 50))
     assert "x" * most in long and "x" * (most + 1) not in long
 
 
