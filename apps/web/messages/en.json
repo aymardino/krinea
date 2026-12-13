@@ -544,6 +544,8 @@
       "aiNeedKey": "Add your AI key in the AI panel, or upgrade for included credits.",
       "shortcuts": "Shortcuts",
       "shortcutList": "I include · M maybe · E exclude · ← → navigate · P open PDF",
+      "swipeList": "Drag the reference with the mouse or swipe it on a touch screen: right to include, left to exclude, up for maybe.",
+      "swipeHint": "Drag: right to include, left to exclude, up for maybe",
       "untitled": "(untitled)",
       "reviewersPerRecord": "{n, plural, one {# reviewer} other {# reviewers}} per record",
       "blindOn": "Blind mode on",

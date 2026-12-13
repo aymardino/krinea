@@ -14,6 +14,7 @@ import { DecisionFlash, type Flash } from "@/components/app/decision-flash";
 import { AiCard, AiRunSummary, aiErrorKind, DEFAULT_PROVIDER, type AiRunResult } from "@/components/app/ai-card";
 import { JobProgress } from "@/components/app/job-progress";
 import { isLive, useJob } from "@/lib/use-job";
+import { attachSwipe, type SwipeDecision, type SwipeHandle } from "@/lib/swipe-card";
 import { KeywordsCard } from "@/components/app/keywords-card";
 import { LearnedCard } from "@/components/app/learned-card";
 import { BulkPdfDialog } from "@/components/app/bulk-pdf-dialog";
@@ -50,6 +51,10 @@ const AI_ALL = 20000;
 const AI_CONFIRM = 500;
 // Longest instructions typed for an AI run (AI_INSTRUCTIONS_MAX in krinea_core).
 const AI_NOTE_MAX = 4000;
+// The decisions a card is thrown or swiped to (D-68).
+const isSwipeDecision = (d: string): d is SwipeDecision => d === "include" || d === "maybe" || d === "exclude";
+// What the swipe of the card asks the page, as it is when a pointer comes down or lets go.
+type SwipeLive = { can: boolean; leaves: boolean; label: (d: SwipeDecision) => string; send: (d: SwipeDecision) => boolean };
 
 export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const t = useTranslations("review.screening");
@@ -170,6 +175,15 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
     else setCurrent(items[Math.min(items.length - 1, Math.max(0, i))].id);
   }, [items, index, offset, total, pageTo]);
 
+  // The record on screen: its frame, the sheet a reviewer drags or swipes to decide (D-68)
+  // and the decision bar under it. `away` is set while the card of the record on screen is
+  // out of the window: the time of the list it was thrown from.
+  const articleRef = useRef<HTMLElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const swipe = useRef<SwipeHandle | null>(null);
+  const swipeLive = useRef<SwipeLive | null>(null);
+  const away = useRef<number | null>(null);
   const decide = useMutation({
     mutationFn: ({ id, decision, consensus }: { id: number; decision: string; consensus?: boolean }) =>
       api.post<StudyRecord>(`/reviews/${rid}/records/${id}/decision`, {
@@ -180,7 +194,13 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
       setFlash({ n: Date.now(), decision: vars.decision, label: t(`decided.${vars.decision}` as "decided.include"), title: r.title || t("untitled") });
       if (labels !== (rec?.labels ?? "")) api.patch(`/reviews/${rid}/records/${vars.id}`, { labels }).then(() => qc.invalidateQueries({ queryKey: ["labels", rid] })).catch(() => undefined);
       const next = items[index + 1]?.id ?? items[index - 1]?.id ?? null;
-      if (leavesList(["todo", "conflict"])) setCurrent(next);
+      if (leavesList(["todo", "conflict"])) {
+        setCurrent(next);
+        // The record that follows is read from its top: the window comes back to it when it
+        // was scrolled further down (a long abstract, a PDF, the buttons on a phone).
+        const el = articleRef.current;
+        if (next !== null && el && el.getBoundingClientRect().top < 56) el.scrollIntoView({ block: "start" });
+      }
       // refresh() asks again for the review and for everything under its records, once: a
       // second invalidation here restarted each of those requests, and the server answered
       // the list twice for one decision.
@@ -189,6 +209,62 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
     onError,
   });
   const clear = useMutation({ mutationFn: (id: number) => api.delete(`/reviews/${rid}/records/${id}/decision?stage=${stage}`), onSuccess: () => refresh(), onError });
+  // Every way of deciding goes through here, one decision at a time: the buttons, the keys, a
+  // suggestion accepted, the card dragged or swiped (D-68). The card goes the way of the
+  // decision (right include, left exclude, up maybe) unless it was swiped there already: it
+  // flies off when the record leaves the list, and leans that way and comes back when it stays.
+  const sending = decide.isPending;
+  const decided = decide.isSuccess;
+  const listAt = page.dataUpdatedAt;
+  const leavesOnDecision = leavesList(["todo", "conflict"]);
+  const send = (decision: string, how?: { consensus?: boolean; swiped?: boolean }): boolean => {
+    if (!rec || !editable || sending) return false;
+    away.current = leavesOnDecision ? listAt : null;
+    if (!how?.swiped && isSwipeDecision(decision)) swipe.current?.throwCard(decision, leavesOnDecision);
+    decide.mutate({ id: rec.id, decision, consensus: how?.consensus });
+    return true;
+  };
+  useEffect(() => {
+    swipeLive.current = {
+      can: !!rec && editable && !sending, leaves: leavesOnDecision,
+      label: (d) => c(`decision.${d}` as "decision.include"),
+      send: (d) => send(d, { swiped: true }),
+    };
+  });
+  const hasRecord = !!rec;
+  useEffect(() => {
+    const sheet = sheetRef.current;
+    if (!sheet || !editable) return undefined;
+    const handle = attachSwipe(sheet, {
+      label: (d) => swipeLive.current?.label(d) ?? "",
+      canDrag: () => swipeLive.current?.can ?? false,
+      leaves: () => swipeLive.current?.leaves ?? true,
+      // The sheet shows between the header of the application and the decision bar, where
+      // that bar holds to the bottom of the window.
+      band: () => ({
+        top: document.querySelector("header")?.getBoundingClientRect().bottom ?? 0,
+        bottom: barRef.current?.getBoundingClientRect().top ?? window.innerHeight,
+      }),
+      onDecide: (d) => swipeLive.current?.send(d) ?? false,
+    });
+    swipe.current = handle;
+    return () => { handle.destroy(); swipe.current = null; };
+  }, [hasRecord, editable]);
+  // The sheet hidden behind a card thrown away shows again with the record that follows. A
+  // record that changes under a drag drops it: the card held showed the one before.
+  useEffect(() => {
+    away.current = null;
+    swipe.current?.reveal();
+  }, [rec?.id]);
+  // With the same record still on screen, the sheet shows again when the decision was refused.
+  // Decided, the last record of a list waits hidden for the list to be read again, rather
+  // than show once more before it leaves.
+  useEffect(() => {
+    const gone = away.current;
+    if (sending || gone === null || (decided && gone === listAt)) return;
+    away.current = null;
+    swipe.current?.reveal();
+  }, [sending, decided, listAt]);
   // AI suggestions run in the background. Each one shows as soon as it is saved (below); the
   // end of the run is announced here, and how it went stays in the AI panel.
   const aiJob = useJob(rid, ["ai_screen"], (job) => {
@@ -272,9 +348,8 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
       const tag = (e.target as HTMLElement)?.tagName;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || e.metaKey || e.ctrlKey || !rec || !editable) return;
       const k = e.key.toLowerCase();
-      if (k === "i") decide.mutate({ id: rec.id, decision: "include" });
-      else if (k === "m") decide.mutate({ id: rec.id, decision: "maybe" });
-      else if (k === "e") decide.mutate({ id: rec.id, decision: "exclude" });
+      // A key held down decides once: its repeats would decide the records that follow.
+      if (k === "i" || k === "m" || k === "e") { if (!e.repeat) send(k === "i" ? "include" : k === "m" ? "maybe" : "exclude"); }
       else if (e.key === "ArrowRight" || k === "j") goto(1);
       else if (e.key === "ArrowLeft" || k === "k") goto(-1);
       else if (k === "p" && rec.has_pdf) window.open(api.url(`/reviews/${rid}/records/${rec.id}/pdf`), "_blank");
@@ -283,7 +358,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [rec, editable, decide, goto, rid]);
+  }, [rec, editable, send, goto, rid]);
 
   // The review's keywords, plus those of every search (imported file) that found this record.
   // The text typed in the search box is marked too, in the list and in the record (D-64).
@@ -415,79 +490,91 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
         {!rec ? (
           <EmptyState icon={onlyTodo ? <Check /> : <Search />} title={onlyTodo ? t("allDone") : t("empty")} />
         ) : (
-          <article className="rounded-lg border border-border bg-card">
-            {/* Keyed by the record: the one that takes the place of another settles in (D-67). */}
-            <div key={rec.id} className="record-enter p-6">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                {rec.year && <Badge variant="brand">{rec.year}</Badge>}
-                {rec.journal && <Badge variant="secondary">{rec.journal}</Badge>}
-                {rec.source_db && <Badge variant="secondary">{rec.source_db}</Badge>}
-                <StatusBadge status={stage === "ta" ? rec.ta_status : rec.ft_status} label={c(`decision.${stage === "ta" ? rec.ta_status : rec.ft_status}` as "decision.pending")} />
-                {rec.doi && <a className="ml-auto inline-flex items-center gap-1 text-primary hover:underline" href={`https://doi.org/${rec.doi}`} target="_blank" rel="noreferrer">doi:{rec.doi}<ExternalLink className="size-3" /></a>}
-              </div>
-              <h2 className="font-display mt-3 text-2xl font-semibold leading-snug"><Highlight text={rec.title} include={inc} exclude={exc} search={search} /></h2>
-              <p className="mt-1 text-sm text-muted-foreground"><Highlight text={rec.authors} search={search} /></p>
-              <div className="mt-5 max-w-[92ch] text-[15px] leading-relaxed">
-                {rec.abstract ? <Highlight text={rec.abstract} include={inc} exclude={exc} search={search} /> : <span className="italic text-muted-foreground">{t("noAbstract")}</span>}
-              </div>
-              {rec.keywords && <p className="mt-4 max-w-[92ch] text-xs text-muted-foreground"><span className="font-medium">{t("keywords")}:</span> <Highlight text={rec.keywords} search={search} /></p>}
-              {rec.ai && (
-                <div className="mt-5 flex items-start gap-3 rounded-lg border border-conflict/20 bg-conflict-bg/60 p-3 text-sm">
-                  <Bot className="mt-0.5 size-4 shrink-0 text-conflict" />
-                  <div className="min-w-0">
-                    <p><span className="font-medium text-conflict">{t("aiSuggests")}</span> <b>{c(`decision.${rec.ai.decision}` as "decision.include")}</b> <span className="text-muted-foreground">({Math.round(rec.ai.confidence * 100)}%)</span>{rec.ai.reason && <span className="text-muted-foreground"> · {rec.ai.reason}</span>}</p>
-                    <p className="mt-0.5 text-muted-foreground">{rec.ai.rationale}</p>
+          <article ref={articleRef} className="scroll-mt-20 rounded-lg border border-border bg-card">
+            {/* The sheet of the record: what a reviewer drags or swipes to decide (D-68), by
+                anything but its text and its controls, or by the grip at its top, which takes
+                every direction on a touch screen. The decision bar stays outside it. */}
+            <div ref={sheetRef} data-swipe={editable ? "" : undefined}>
+              {editable && (
+                <div data-swipe-grip="" aria-hidden title={t("swipeHint")} className="group flex h-6 items-center justify-center">
+                  <span className="h-1 w-10 rounded-full bg-border transition-colors group-hover:bg-muted-foreground/50" />
+                </div>
+              )}
+              {/* Keyed by the record: the one that takes the place of another settles in (D-67). */}
+              <div key={rec.id} className={cn("record-enter px-6 pb-6", editable ? "pt-0" : "pt-6")}>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  {rec.year && <Badge variant="brand">{rec.year}</Badge>}
+                  {rec.journal && <Badge variant="secondary">{rec.journal}</Badge>}
+                  {rec.source_db && <Badge variant="secondary">{rec.source_db}</Badge>}
+                  <StatusBadge status={stage === "ta" ? rec.ta_status : rec.ft_status} label={c(`decision.${stage === "ta" ? rec.ta_status : rec.ft_status}` as "decision.pending")} />
+                  {rec.doi && <a className="ml-auto inline-flex items-center gap-1 text-primary hover:underline" href={`https://doi.org/${rec.doi}`} target="_blank" rel="noreferrer">doi:{rec.doi}<ExternalLink className="size-3" /></a>}
+                </div>
+                <h2 className="font-display mt-3 text-2xl font-semibold leading-snug"><Highlight text={rec.title} include={inc} exclude={exc} search={search} /></h2>
+                <p className="mt-1 text-sm text-muted-foreground"><Highlight text={rec.authors} search={search} /></p>
+                <div data-swipe-text="" className="mt-5 max-w-[92ch] text-[15px] leading-relaxed">
+                  {rec.abstract ? <Highlight text={rec.abstract} include={inc} exclude={exc} search={search} /> : <span className="italic text-muted-foreground">{t("noAbstract")}</span>}
+                </div>
+                {rec.keywords && <p className="mt-4 max-w-[92ch] text-xs text-muted-foreground"><span className="font-medium">{t("keywords")}:</span> <Highlight text={rec.keywords} search={search} /></p>}
+                {rec.ai && (
+                  <div className="mt-5 flex items-start gap-3 rounded-lg border border-conflict/20 bg-conflict-bg/60 p-3 text-sm">
+                    <Bot className="mt-0.5 size-4 shrink-0 text-conflict" />
+                    <div className="min-w-0">
+                      <p><span className="font-medium text-conflict">{t("aiSuggests")}</span> <b>{c(`decision.${rec.ai.decision}` as "decision.include")}</b> <span className="text-muted-foreground">({Math.round(rec.ai.confidence * 100)}%)</span>{rec.ai.reason && <span className="text-muted-foreground"> · {rec.ai.reason}</span>}</p>
+                      <p className="mt-0.5 text-muted-foreground">{rec.ai.rationale}</p>
+                    </div>
+                    {editable && !rec.my_decision && <Button size="xs" variant="outline" className="ml-auto shrink-0" onClick={() => { setReason(rec.ai?.reason ?? ""); send(rec.ai!.decision); }}>{t("acceptAi")}</Button>}
                   </div>
-                  {editable && !rec.my_decision && <Button size="xs" variant="outline" className="ml-auto shrink-0" onClick={() => { setReason(rec.ai?.reason ?? ""); decide.mutate({ id: rec.id, decision: rec.ai!.decision }); }}>{t("acceptAi")}</Button>}
-                </div>
-              )}
-              {/* Your suggestion learned from your own decisions (D-54), beside the AI's. */}
-              {rec.learned && (
-                <div className={cn("flex items-start gap-3 rounded-lg border border-brand-200 bg-brand-50/60 p-3 text-sm dark:border-brand-900 dark:bg-brand-950/40", rec.ai ? "mt-2" : "mt-5")}>
-                  <Lightbulb className="mt-0.5 size-4 shrink-0 text-brand-600" />
-                  <p className="min-w-0"><span className="font-medium text-brand-700 dark:text-brand-300">{t("learnedSuggests")}</span> <b>{c(`decision.${rec.learned.decision}` as "decision.include")}</b> <span className="text-muted-foreground">({t("learnedScore", { n: Math.round(rec.learned.score * 100) })})</span>{rec.learned.reason && <span className="text-muted-foreground"> · {rec.learned.reason}</span>}</p>
-                </div>
-              )}
-              {(rec.decisions.length > 0 || (required > 1 && review.settings.blind && !admin)) && (
-                <div className="mt-4 space-y-1 text-xs text-muted-foreground">
-                  {rec.decisions.map((d) => (
-                    <p key={d.reviewer}><span className="font-medium text-foreground">{d.reviewer === me?.id ? t("yourDecision") : d.name}</span>: {c(`decision.${d.decision}` as "decision.include")}{d.reason && ` · ${d.reason}`}{d.note && ` · “${d.note}”`}</p>
-                  ))}
-                  {review.settings.blind && !admin && required > 1 && <p className="italic">{t("others")}: {t("blindHidden")}</p>}
+                )}
+                {/* Your suggestion learned from your own decisions (D-54), beside the AI's. */}
+                {rec.learned && (
+                  <div className={cn("flex items-start gap-3 rounded-lg border border-brand-200 bg-brand-50/60 p-3 text-sm dark:border-brand-900 dark:bg-brand-950/40", rec.ai ? "mt-2" : "mt-5")}>
+                    <Lightbulb className="mt-0.5 size-4 shrink-0 text-brand-600" />
+                    <p className="min-w-0"><span className="font-medium text-brand-700 dark:text-brand-300">{t("learnedSuggests")}</span> <b>{c(`decision.${rec.learned.decision}` as "decision.include")}</b> <span className="text-muted-foreground">({t("learnedScore", { n: Math.round(rec.learned.score * 100) })})</span>{rec.learned.reason && <span className="text-muted-foreground"> · {rec.learned.reason}</span>}</p>
+                  </div>
+                )}
+                {(rec.decisions.length > 0 || (required > 1 && review.settings.blind && !admin)) && (
+                  <div className="mt-4 space-y-1 text-xs text-muted-foreground">
+                    {rec.decisions.map((d) => (
+                      <p key={d.reviewer}><span className="font-medium text-foreground">{d.reviewer === me?.id ? t("yourDecision") : d.name}</span>: {c(`decision.${d.decision}` as "decision.include")}{d.reason && ` · ${d.reason}`}{d.note && ` · “${d.note}”`}</p>
+                    ))}
+                    {review.settings.blind && !admin && required > 1 && <p className="italic">{t("others")}: {t("blindHidden")}</p>}
+                  </div>
+                )}
+              </div>
+
+              {stage === "ft" && (
+                <div className="border-t border-border bg-muted/30 p-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium">{t("fullText")}</span>
+                    <input ref={fileInput} type="file" accept="application/pdf" className="hidden"
+                           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pdfUpload.mutate({ id: rec.id, file: f }); }} />
+                    {rec.has_pdf ? (
+                      <>
+                        <Button size="sm" variant="outline" asChild><a href={api.url(`/reviews/${rid}/records/${rec.id}/pdf?v=${pdfVersion}`)} target="_blank" rel="noreferrer"><FileText />{t("openPdf")}</a></Button>
+                        {editable && <Button size="sm" variant="ghost" onClick={() => fileInput.current?.click()} disabled={pdfUpload.isPending}><Upload />{t("replacePdf")}</Button>}
+                        {editable && <Button size="sm" variant="ghost" onClick={() => window.confirm(t("removePdfConfirm")) && pdfRemove.mutate(rec.id)} disabled={pdfRemove.isPending}><XCircle />{t("removePdf")}</Button>}
+                      </>
+                    ) : (
+                      <>
+                        <Button size="sm" variant="outline" onClick={() => fileInput.current?.click()} disabled={pdfUpload.isPending}><Upload />{t("uploadPdf")}</Button>
+                        {rec.doi && <Button size="sm" variant="outline" onClick={() => pdfFetch.mutate(rec.id)} disabled={pdfFetch.isPending}><Search />{t("fetchPdf")}</Button>}
+                        <Button size="sm" variant={rec.pdf_status === "not_retrieved" ? "secondary" : "ghost"} onClick={() => notRetrieved.mutate(rec.id)}><XCircle />{rec.pdf_status === "not_retrieved" ? t("notRetrievedOn") : t("notRetrieved")}</Button>
+                      </>
+                    )}
+                  </div>
+                  {rec.has_pdf && <iframe title="pdf" src={api.url(`/reviews/${rid}/records/${rec.id}/pdf?v=${pdfVersion}`)} className="mt-3 h-[620px] w-full rounded-lg border border-border bg-white" />}
+                  {!rec.has_pdf && rec.pdf_status !== "not_retrieved" && <p className="mt-2 text-xs text-muted-foreground">{t("noPdf")}</p>}
                 </div>
               )}
             </div>
 
-            {stage === "ft" && (
-              <div className="border-t border-border bg-muted/30 p-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium">{t("fullText")}</span>
-                  <input ref={fileInput} type="file" accept="application/pdf" className="hidden"
-                         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pdfUpload.mutate({ id: rec.id, file: f }); }} />
-                  {rec.has_pdf ? (
-                    <>
-                      <Button size="sm" variant="outline" asChild><a href={api.url(`/reviews/${rid}/records/${rec.id}/pdf?v=${pdfVersion}`)} target="_blank" rel="noreferrer"><FileText />{t("openPdf")}</a></Button>
-                      {editable && <Button size="sm" variant="ghost" onClick={() => fileInput.current?.click()} disabled={pdfUpload.isPending}><Upload />{t("replacePdf")}</Button>}
-                      {editable && <Button size="sm" variant="ghost" onClick={() => window.confirm(t("removePdfConfirm")) && pdfRemove.mutate(rec.id)} disabled={pdfRemove.isPending}><XCircle />{t("removePdf")}</Button>}
-                    </>
-                  ) : (
-                    <>
-                      <Button size="sm" variant="outline" onClick={() => fileInput.current?.click()} disabled={pdfUpload.isPending}><Upload />{t("uploadPdf")}</Button>
-                      {rec.doi && <Button size="sm" variant="outline" onClick={() => pdfFetch.mutate(rec.id)} disabled={pdfFetch.isPending}><Search />{t("fetchPdf")}</Button>}
-                      <Button size="sm" variant={rec.pdf_status === "not_retrieved" ? "secondary" : "ghost"} onClick={() => notRetrieved.mutate(rec.id)}><XCircle />{rec.pdf_status === "not_retrieved" ? t("notRetrievedOn") : t("notRetrieved")}</Button>
-                    </>
-                  )}
-                </div>
-                {rec.has_pdf && <iframe title="pdf" src={api.url(`/reviews/${rid}/records/${rec.id}/pdf?v=${pdfVersion}`)} className="mt-3 h-[620px] w-full rounded-lg border border-border bg-white" />}
-                {!rec.has_pdf && rec.pdf_status !== "not_retrieved" && <p className="mt-2 text-xs text-muted-foreground">{t("noPdf")}</p>}
-              </div>
-            )}
-
             {/* The decision stays in reach: its bar holds to the bottom of the window while the
                 record runs below it, on a window tall enough to leave room for reading. */}
             {editable && (
-              <div className="z-10 space-y-3 rounded-b-lg border-t border-border bg-card p-4 md:[@media(min-height:36rem)]:sticky md:[@media(min-height:36rem)]:bottom-0">
-                <div className="grid gap-3 md:grid-cols-3">
+              <div ref={barRef} className="z-10 space-y-3 rounded-b-lg border-t border-border bg-card p-4 md:[@media(min-height:36rem)]:sticky md:[@media(min-height:36rem)]:bottom-0">
+                {/* One column below the md width: without it a long exclusion reason widened
+                    the grid, and the page with it. */}
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   {/* "No reason" empties the field, so an exclusion can go without one (even when
                       the AI had proposed one). */}
                   <Select value={reason} onValueChange={(v) => setReason(v === NO_REASON ? "" : v)}>
@@ -501,13 +588,13 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
                   <Textarea className="min-h-9 md:h-9" placeholder={t("addNote")} value={note} onChange={(e) => setNote(e.target.value)} />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="include" onClick={() => decide.mutate({ id: rec.id, decision: "include" })} disabled={decide.isPending}>{c("decision.include")}<Kbd>I</Kbd></Button>
-                  <Button variant="maybe" onClick={() => decide.mutate({ id: rec.id, decision: "maybe" })} disabled={decide.isPending}>{c("decision.maybe")}<Kbd>M</Kbd></Button>
-                  <Button variant="exclude" onClick={() => decide.mutate({ id: rec.id, decision: "exclude" })} disabled={decide.isPending}>{c("decision.exclude")}<Kbd>E</Kbd></Button>
+                  <Button variant="include" onClick={() => send("include")} disabled={sending}>{c("decision.include")}<Kbd>I</Kbd></Button>
+                  <Button variant="maybe" onClick={() => send("maybe")} disabled={sending}>{c("decision.maybe")}<Kbd>M</Kbd></Button>
+                  <Button variant="exclude" onClick={() => send("exclude")} disabled={sending}>{c("decision.exclude")}<Kbd>E</Kbd></Button>
                   {rec.my_decision && <Button variant="ghost" size="sm" onClick={() => clear.mutate(rec.id)}>{t("clearDecision")}</Button>}
                   {admin && (stage === "ta" ? rec.ta_status : rec.ft_status) === "conflict" && (
                     <div className="ml-auto flex items-center gap-1 text-xs"><span className="text-muted-foreground">{t("consensus")}:</span>
-                      {["include", "maybe", "exclude"].map((d) => <Button key={d} size="xs" variant="outline" onClick={() => decide.mutate({ id: rec.id, decision: d, consensus: true })}>{c(`decision.${d}` as "decision.include")}</Button>)}
+                      {["include", "maybe", "exclude"].map((d) => <Button key={d} size="xs" variant="outline" onClick={() => send(d, { consensus: true })}>{c(`decision.${d}` as "decision.include")}</Button>)}
                     </div>
                   )}
                 </div>
@@ -582,6 +669,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
         <div className="rounded-lg border border-border bg-card p-4">
           <p className="text-[13px] font-semibold">{t("shortcuts")}</p>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("shortcutList")}</p>
+          {editable && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("swipeList")}</p>}
         </div>
       </aside>
     </div>

@@ -59,7 +59,7 @@ The page has three columns: the list on the left, the reference in the middle, p
 
 **Deciding.**
 
-- **Include**, **Maybe** or **Exclude**. Once the decision is recorded, it shows for a moment at the top of the window, in its colour, with the title of the reference decided.
+- **Include**, **Maybe** or **Exclude**. Once the decision is recorded, it shows for a moment at the top of the window, in its colour, with the title of the reference decided. The reference itself goes the way of the decision: right for include, left for exclude, up for maybe. You can take the decision that way too, by dragging the reference with the mouse (by its margins or by the handle at its top, as its text stays selectable) or by swiping it on a touch screen; released too early, it comes back to its place and nothing is decided.
 - When you exclude, choose an **exclusion reason**. *No reason* empties the field; a reason only counts for an exclusion.
 - **Labels** (comma-separated) are shared with the team and can be filtered. A **note** stays with your decision.
 - **Clear my decision** takes it back.

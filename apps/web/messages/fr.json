@@ -544,6 +544,8 @@
       "aiNeedKey": "Ajoutez votre clé IA dans le panneau IA, ou passez à une offre avec crédits inclus.",
       "shortcuts": "Raccourcis",
       "shortcutList": "I inclure · M peut-être · E exclure · ← → naviguer · P ouvrir le PDF",
+      "swipeList": "Glissez la référence à la souris ou balayez-la sur un écran tactile : à droite pour inclure, à gauche pour exclure, vers le haut pour « peut-être ».",
+      "swipeHint": "Glisser : à droite pour inclure, à gauche pour exclure, vers le haut pour « peut-être »",
       "untitled": "(sans titre)",
       "reviewersPerRecord": "{n, plural, one {# relecteur} other {# relecteurs}} par notice",
       "blindOn": "Mode aveugle activé",
