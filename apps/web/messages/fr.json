@@ -528,6 +528,11 @@
       "labelsHint": "Séparées par des virgules",
       "addNote": "Ajouter une note…",
       "yourDecision": "Votre décision",
+      "decided": {
+        "include": "Incluse",
+        "maybe": "Peut-être",
+        "exclude": "Exclue"
+      },
       "others": "Autres relecteurs",
       "blindHidden": "Masqué en mode aveugle",
       "consensus": "Résoudre en consensus",

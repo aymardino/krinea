@@ -6,6 +6,9 @@ Zenodo with its own DOI.
 
 ## [Unreleased]
 
+- **Screening.** A decision shows for a moment at the top of the window once
+  it is recorded, in its colour and with the title of the reference decided,
+  and the next reference settles in instead of replacing it at once.
 - **AI screening.** Before a run, you can type instructions for it in the AI
   panel: they are sent with the question and the criteria of the review for
   the references of that run only, and are not kept for the next one. The

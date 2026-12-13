@@ -528,6 +528,11 @@
       "labelsHint": "Comma-separated",
       "addNote": "Add a note…",
       "yourDecision": "Your decision",
+      "decided": {
+        "include": "Included",
+        "maybe": "Maybe",
+        "exclude": "Excluded"
+      },
       "others": "Other reviewers",
       "blindHidden": "Hidden in blind mode",
       "consensus": "Resolve as consensus",

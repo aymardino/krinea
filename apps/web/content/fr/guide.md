@@ -59,7 +59,7 @@ La page a trois colonnes : la liste à gauche, la référence au centre, les pa
 
 **Décider.**
 
-- **Inclure**, **Peut-être** ou **Exclure**.
+- **Inclure**, **Peut-être** ou **Exclure**. Une fois la décision enregistrée, elle s'affiche un instant en haut de la fenêtre, dans sa couleur, avec le titre de la référence décidée.
 - Quand vous excluez, choisissez un **motif d'exclusion**. *Aucun motif* vide le champ ; un motif ne compte que pour une exclusion.
 - Les **étiquettes** (séparées par des virgules) sont partagées avec l'équipe et servent de filtre. Une **note** reste attachée à votre décision.
 - **Effacer ma décision** la retire.
