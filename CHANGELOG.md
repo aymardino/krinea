@@ -9,6 +9,12 @@ Zenodo with its own DOI.
 - **Screening.** A decision shows for a moment at the top of the window once
   it is recorded, in its colour and with the title of the reference decided,
   and the next reference settles in instead of replacing it at once.
+- **Screening.** A reference now goes the way of your decision: right for
+  include, left for exclude, up for maybe. You can take the decision that
+  way too, by dragging the reference with the mouse or swiping it on a touch
+  screen; released too early, it comes back and nothing is decided. A key
+  held down decides once, and on a narrow screen a long exclusion reason no
+  longer widens the page.
 - **AI screening.** Before a run, you can type instructions for it in the AI
   panel: they are sent with the question and the criteria of the review for
   the references of that run only, and are not kept for the next one. The

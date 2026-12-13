@@ -145,6 +145,37 @@
     .record-enter { animation: none; }
   }
 
+  /* Screening (D-68). The sheet of a record is dragged with a mouse or swiped with a finger to
+     decide: across is the reviewer's, up and down scroll the page, except on the grip at its
+     top, which takes every direction. What moves is a copy of the sheet in a layer above the
+     page (lib/swipe-card.ts), with the word and the colour of the decision it is heading for. */
+  [data-swipe] { touch-action: pan-y pinch-zoom; }
+  [data-swipe-grip] { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+  @media (hover: hover) and (pointer: fine) {
+    [data-swipe] { cursor: grab; }
+    [data-swipe] :is(h1, h2, h3, h4, p, li, blockquote, [data-swipe-text]) { cursor: auto; }
+  }
+  html.swiping, html.swiping * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
+  .swipe-stage { position: fixed; inset: 0; z-index: 30; overflow: hidden; pointer-events: none; }
+  .swipe-ghost { position: absolute; overflow: hidden; border-radius: var(--radius); background: var(--card); box-shadow: 0 0 0 1px var(--border), 0 24px 48px -12px rgb(15 31 58 / 0.35); will-change: transform; }
+  .swipe-ghost * { animation: none !important; transition: none !important; }
+  .swipe-copy { position: absolute; left: 0; }
+  .swipe-blank { background: var(--muted); }
+  .swipe-tint { position: absolute; inset: 0; opacity: 0; }
+  .swipe-stamp { position: absolute; top: 1.25rem; opacity: 0; padding: 0.125rem 0.75rem; border: 3px solid currentColor; border-radius: 0.5rem; background: var(--card); font-size: 1.25rem; font-weight: 800; line-height: 1.6; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
+  .swipe-ghost[data-decision="include"] .swipe-stamp { left: 1.25rem; color: var(--include); transform: rotate(-8deg); }
+  .swipe-ghost[data-decision="exclude"] .swipe-stamp { right: 1.25rem; color: var(--exclude); transform: rotate(8deg); }
+  /* Up, the top of the card leaves the window first: the word is at its foot. */
+  .swipe-ghost[data-decision="maybe"] .swipe-stamp { top: auto; bottom: 1.25rem; left: 50%; color: var(--amber-700); transform: translateX(-50%) rotate(-3deg); }
+  .swipe-ghost[data-decision="include"] .swipe-tint { background: var(--include); }
+  .swipe-ghost[data-decision="exclude"] .swipe-tint { background: var(--exclude); }
+  .swipe-ghost[data-decision="maybe"] .swipe-tint { background: var(--maybe); }
+  /* Past the line, where a release decides: the word in white on its colour. */
+  .swipe-ghost.swipe-armed .swipe-stamp { border-color: transparent; color: #fff; }
+  .swipe-ghost.swipe-armed[data-decision="include"] .swipe-stamp { background: var(--include); }
+  .swipe-ghost.swipe-armed[data-decision="exclude"] .swipe-stamp { background: var(--exclude); }
+  .swipe-ghost.swipe-armed[data-decision="maybe"] .swipe-stamp { background: var(--amber-700); }
+
   /* Site container and full-bleed helpers (marketing layout). */
   .container-site { width: min(100% - 2 * var(--gutter), var(--container)); margin-inline: auto; }
   .bleed { width: 100vw; margin-inline: calc(50% - 50vw); }

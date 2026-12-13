@@ -1294,3 +1294,38 @@ taken for one. A key pressed by mistake went unseen.
 
 **Consequences.** The label comes when the server has answered, not at the click: a decision
 that failed shows its error instead. To undo: revert the commit.
+
+## D-68 · 2026-12-13 · decided · The record goes the way of the decision, and is dragged or swiped there
+
+**Decision.** On the screening pages the sheet of the record (its reading part and, at the
+full-text stage, its PDF section, without the decision bar) goes the way of the decision: right
+for include, left for exclude, up for maybe. A reviewer can take the decision that way. With a
+mouse, the sheet is dragged by anything but its text and its controls, or by a grip at its
+top. On a touch screen it is swiped sideways from anywhere but its controls, and in every
+direction from the grip. What moves is a copy of the part of the sheet seen in the window, in a
+layer above the page, with the word of the decision on it: the word and a tint grow with the
+distance, and past a line (three tenths of the width of the sheet, between 90 and 170 px; a
+fifth of the height of the window upwards, between 90 and 150 px) the word fills with its
+colour and a release decides. A quick flick decides short of the line. A card released short of
+it, or on its way back, returns to its place and nothing is decided; Escape, a second finger or
+a scroll taken over by the browser do the same. Decided with a button, a key or an accepted
+suggestion, the card flies off the same way. In a view the record does not leave once decided,
+the card leans that way and comes back. Readers who ask their system for less motion keep the
+drag, but nothing flies: a card released past the line fades where it is, and a button moves
+nothing.
+
+**Why.** The label of D-67 said which decision had been taken, but the record itself gave way
+to the next without a move: the decision was wanted on the record, plainly, and a thumb was
+wanted to be enough on a phone. Right for yes and left for no is what readers know from other
+applications.
+
+**Consequences.** `lib/swipe-card.ts` is plain DOM code: no package was added, and the page is
+not rendered again while a pointer moves. The buttons keep their order (Include, Maybe,
+Exclude) although the card includes to the right. Every way of deciding goes through one
+function that takes one decision at a time, and a key held down decides once: its repeats used
+to decide the records that followed. After a decision the window comes back to the top of the
+next record when it was scrolled further down. The decision bar is one column below the md
+width: a long exclusion reason widened it, and the page with it. Text stays selectable with a
+mouse, as a press on text never starts a drag. A PDF shown in the sheet keeps the pointer for
+itself: the sheet is then dragged by its grip or its margins. A decision is undone as before,
+by opening the record again. To undo: revert the commit.
