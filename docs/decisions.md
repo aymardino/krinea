@@ -1277,3 +1277,20 @@ the run does while it is kept, and the activity log (`instructions` of the `ai_s
 entry). Instructions that fit one search only can exclude a study another search should keep,
 the risk D-61 removed for stored criteria: what holds for the whole review belongs in its
 question and criteria, and the guide says so. To undo: revert the commit.
+
+## D-67 · 2026-12-13 · decided · A decision shows for a moment, and the next record settles in
+
+**Decision.** On the screening pages, once the server has recorded a decision (button, key or
+accepted suggestion, consensus too), a rounded label appears under the header for a second
+and a half: the decision in words, in its colour (green, amber, red), with the title of the
+record decided. It takes no click, holds nothing up and is replaced by the next decision;
+screen readers are told the same words. The record that takes the place of another on screen
+fades in over a fifth of a second. Readers who ask their system for less motion get the label
+without movement and no fade.
+
+**Why.** In the "to screen" view a decided record gives way to the next at once: nothing said
+the decision had gone through, nor which one, and two records with similar titles could be
+taken for one. A key pressed by mistake went unseen.
+
+**Consequences.** The label comes when the server has answered, not at the click: a decision
+that failed shows its error instead. To undo: revert the commit.

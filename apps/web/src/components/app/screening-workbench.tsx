@@ -10,6 +10,7 @@ import { useMe } from "@/lib/auth";
 import { cn, formatDuration } from "@/lib/utils";
 import { canEdit, canReview, useReview } from "@/components/app/review-context";
 import { Highlight } from "@/components/app/highlight";
+import { DecisionFlash, type Flash } from "@/components/app/decision-flash";
 import { AiCard, AiRunSummary, aiErrorKind, DEFAULT_PROVIDER, type AiRunResult } from "@/components/app/ai-card";
 import { JobProgress } from "@/components/app/job-progress";
 import { isLive, useJob } from "@/lib/use-job";
@@ -74,6 +75,9 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const [labels, setLabels] = useState("");
   const [aiCount, setAiCount] = useState(String(AI_DEFAULT_COUNT[stage]));
   const [aiRedo, setAiRedo] = useState(false);
+  // The decision just recorded, shown for a moment (D-67).
+  const [flash, setFlash] = useState<Flash | null>(null);
+  const clearFlash = useCallback(() => setFlash(null), []);
   // What the reviewer tells the AI for the next run only (D-66), on top of the question and
   // the criteria of the review: sent with the run, emptied once it has started, kept nowhere.
   const [aiNote, setAiNote] = useState("");
@@ -172,7 +176,8 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
         stage, decision, reason: decision === "exclude" ? reason : "", note,
         seconds: Math.min(3600, (Date.now() - openedAt.current) / 1000), as_consensus: !!consensus,
       }),
-    onSuccess: (_r, vars) => {
+    onSuccess: (r, vars) => {
+      setFlash({ n: Date.now(), decision: vars.decision, label: t(`decided.${vars.decision}` as "decided.include"), title: r.title || t("untitled") });
       if (labels !== (rec?.labels ?? "")) api.patch(`/reviews/${rid}/records/${vars.id}`, { labels }).then(() => qc.invalidateQueries({ queryKey: ["labels", rid] })).catch(() => undefined);
       const next = items[index + 1]?.id ?? items[index - 1]?.id ?? null;
       if (leavesList(["todo", "conflict"])) setCurrent(next);
@@ -290,6 +295,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_minmax(0,1fr)_240px] 2xl:grid-cols-[320px_minmax(0,1fr)_280px]">
+      <DecisionFlash flash={flash} onDone={clearFlash} />
       {/* The views, the filters and the search of the list, then its order at the far end, in a
           bar above the columns: the list keeps the height of its column for the records. */}
       <div className="flex flex-wrap items-center gap-2 lg:col-span-3">
@@ -410,7 +416,8 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
           <EmptyState icon={onlyTodo ? <Check /> : <Search />} title={onlyTodo ? t("allDone") : t("empty")} />
         ) : (
           <article className="rounded-lg border border-border bg-card">
-            <div className="p-6">
+            {/* Keyed by the record: the one that takes the place of another settles in (D-67). */}
+            <div key={rec.id} className="record-enter p-6">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 {rec.year && <Badge variant="brand">{rec.year}</Badge>}
                 {rec.journal && <Badge variant="secondary">{rec.journal}</Badge>}
