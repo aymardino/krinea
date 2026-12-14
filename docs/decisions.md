@@ -1345,3 +1345,23 @@ again afterwards.
 **Consequences.** The sentence of the panel says what the next run takes in each of the four
 cases. In the "To screen" view the box changes nothing, as that list holds no record the
 member decided. To undo: revert the commit.
+
+## D-70 · 2026-12-14 · decided · The AI puts the labels the instructions of a run name
+
+**Decision.** When a reviewer types instructions for a run (D-66), the prompt asks for one more
+key, `labels`: the labels these instructions tell the AI to put on the study. The server keeps
+those the instructions name, word for word whatever the case, in the reviewer's spelling
+(`labels_asked` in `krinea_core.screening`), five at most per record, and adds them to the
+labels of the record, after those already there (`with_labels`). The result of the run counts
+them (`labels`) and the panel says so. Without instructions the prompt does not ask for labels
+and none is put.
+
+**Why.** A reviewer asked the AI for labels in the instructions and none came: the answer had
+four keys and nothing read a fifth. Labels are the reviewer's to choose, so the AI is not left
+to make them up: a label it returns that the instructions do not name is dropped, which also
+keeps a model's stray words out of a field the team shares.
+
+**Consequences.** The AI still decides nothing (D-10): it writes a label only because the
+reviewer asked for it in that run, and never removes one. Instructions that describe labels
+without naming them ("the country studied") put nothing: the labels have to be written out.
+The suggestion does not keep which labels came from the AI. To undo: revert the commit.

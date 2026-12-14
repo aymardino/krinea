@@ -15,6 +15,9 @@ Zenodo with its own DOI.
   screen; released too early, it comes back and nothing is decided. A key
   held down decides once, and on a narrow screen a long exclusion reason no
   longer widens the page.
+- **AI screening.** The AI puts labels on the references of a run when your
+  instructions for that run name them: only the labels written there, next
+  to yours, and the panel says how many. Without instructions it puts none.
 - **AI screening.** A run can also take the references you have already
   decided: tick the new box in the AI panel, in a view that shows them. The
   AI adds or replaces its suggestion and your decisions stay as they are.

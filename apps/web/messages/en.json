@@ -618,6 +618,8 @@
       "aiNote": "Instructions for this run",
       "aiNotePlaceholder": "Optional. For example: a borderline case to include, a detail about these references…",
       "aiNoteHint": "Added to the question and the criteria of the review, for the references of this run only. Not kept afterwards.",
+      "aiNoteLabels": "To have labels put on the references, name them here: the AI puts only the labels written in these instructions.",
+      "aiLabelsPut": "{n, plural, one {# label put on the references, as the instructions asked.} other {# labels put on the references, as the instructions asked.}}",
       "aiNoteNow": "Instructions of this run:",
       "aiNoteLast": "Instructions of that run:",
       "aiNoteReuse": "Use them again",

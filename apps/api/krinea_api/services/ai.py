@@ -122,6 +122,11 @@ def screen_record(db: Session, review: models.Review, user: models.User, record:
         db.add(sug)
     sug.decision, sug.reason, sug.rationale = s["decision"], s["reason"][:200], s["rationale"]
     sug.confidence, sug.model, sug.created_at = float(s["confidence"]), model, models.now()
+    # The labels the instructions of the run name, and no other, go on the record itself, next
+    # to those it has (D-70): the reviewer asked for them, and the AI still decides nothing.
+    asked = core_screening.labels_asked(raw, instructions)
+    if asked:
+        record.labels = core_screening.with_labels(record.labels, asked)
     db.commit()
     return sug
 
