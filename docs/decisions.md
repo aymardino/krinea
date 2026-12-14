@@ -1330,7 +1330,10 @@ mouse, as a press on text never starts a drag. A PDF shown in the sheet keeps th
 itself: the sheet is then dragged by its grip or its margins. A decision is undone as before,
 by opening the record again. To undo: revert the commit.
 
-## D-69 · 2026-12-14 · decided · An AI run can take the records the reviewer decided
+## D-69 · 2026-12-14 · withdrawn · An AI run can take the records the reviewer decided
+
+**Withdrawn** the day it was made, and its code reverted: a suggestion is of no use on a record
+its reviewer has already decided. A run leaves these records out, as since D-34.
 
 **Decision.** The AI panel of a screening page has a second box, "Also take the references you
 have already decided" (`decided` in `POST /ai/screen` and its preview). Ticked, a run no longer
@@ -1346,7 +1349,10 @@ again afterwards.
 cases. In the "To screen" view the box changes nothing, as that list holds no record the
 member decided. To undo: revert the commit.
 
-## D-70 · 2026-12-14 · decided · The AI puts the labels the instructions of a run name
+## D-70 · 2026-12-14 · withdrawn · The AI puts the labels the instructions of a run name
+
+**Withdrawn** the day it was made, and its code reverted: labels are the reviewer's to put, not
+the AI's. The answer of the AI has its four keys again and a run writes suggestions only.
 
 **Decision.** When a reviewer types instructions for a run (D-66), the prompt asks for one more
 key, `labels`: the labels these instructions tell the AI to put on the study. The server keeps
