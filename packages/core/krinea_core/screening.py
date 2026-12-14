@@ -152,7 +152,8 @@ def build_screening_prompt(criteria: dict, record: dict, stage: str = "ta",
                            full_text: str = "", instructions: str = "") -> str:
     """What the AI is asked about one record: the question and the criteria of the review, the
     same whichever search found the record (D-61), then what the reviewer typed for this run,
-    if anything (D-66). Without instructions the prompt is what it was before they existed."""
+    if anything (D-66). Without instructions the prompt is what it was before they existed;
+    with them, the answer has one more key, the labels they name (D-70)."""
     c = criteria_with_defaults(criteria)
     reasons = " | ".join(c["exclusion_reasons"])
     what = ("its title and abstract" if stage == "ta" else "its full text")
@@ -162,6 +163,10 @@ def build_screening_prompt(criteria: dict, record: dict, stage: str = "ta",
     note = run_instructions(instructions)
     extra = ("\n\nADDITIONAL INSTRUCTIONS FROM THE REVIEWER FOR THIS RUN (they add to the question and the "
              f"criteria above; the answer keeps the format asked below):\n{note}") if note else ""
+    # Labels are asked for only with instructions, which alone can name them (D-70).
+    labels = (',\n "labels": [<the labels that the reviewer\'s instructions for this run tell you to put '
+              'on this study, each written exactly as in the instructions; an empty list when they ask '
+              'for no label or when none applies to this study>]') if note else ""
     return f"""You are assisting a systematic review. Decide whether the study below should be INCLUDED based on {what}, strictly applying the criteria. When the text does not give enough information to decide, answer "maybe": never exclude a study only because information is missing.
 
 Research question: {c['question'] or '(not stated)'}
@@ -178,7 +183,7 @@ Return ONLY a JSON object with exactly these keys:
 {{"decision": "include" | "maybe" | "exclude",
  "reason": "<one of the exclusion reasons, or empty string>",
  "rationale": "<one or two sentences quoting the decisive evidence>",
- "confidence": <number between 0 and 1>}}
+ "confidence": <number between 0 and 1>{labels}}}
 
 STUDY TEXT:
 {body}
@@ -206,6 +211,48 @@ def parse_suggestion(raw) -> dict:
             "reason": str(raw.get("reason", "") or "").strip(),
             "rationale": str(raw.get("rationale", "") or "").strip(),
             "confidence": confidence}
+
+
+# Most labels one AI answer can put on a record, and the longest of them, in characters.
+AI_LABELS_MAX = 5
+AI_LABEL_CHARS = 60
+
+
+def labels_asked(raw, instructions) -> list[str]:
+    """The labels an AI answer puts on a record (D-70): those of its "labels" key that the
+    instructions of the run name, in the reviewer's own spelling. A label the instructions do
+    not name is dropped, so the AI never makes one up, and without instructions there is none."""
+    note = run_instructions(instructions)
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except json.JSONDecodeError:
+            raw = {}
+    found = raw.get("labels") if isinstance(raw, dict) else None
+    if not note or not isinstance(found, list):
+        return []
+    out: list[str] = []
+    for item in found:
+        words = re.sub(r"[;,]", " ", item).split() if isinstance(item, str) else []
+        if not words or len(" ".join(words)) > AI_LABEL_CHARS:
+            continue
+        named = re.search(r"(?<!\w)" + r"\s+".join(map(re.escape, words)) + r"(?!\w)", note, re.IGNORECASE)
+        label = " ".join(named.group(0).split()) if named else ""
+        if label and label.lower() not in {x.lower() for x in out}:
+            out.append(label)
+        if len(out) >= AI_LABELS_MAX:
+            break
+    return out
+
+
+def with_labels(text: str, labels: list[str]) -> str:
+    """A record's labels with these added, each once whatever its case, after those already
+    there and with the separator they use (a comma when there is none yet)."""
+    have = [x.strip() for x in re.split(r"[;,]", text or "") if x.strip()]
+    new = [x for x in labels if x.lower() not in {h.lower() for h in have}]
+    if not new:
+        return text or ""
+    return ("; " if ";" in (text or "") else ", ").join([*have, *new])
 
 
 def ai_screen(record: dict, criteria: dict, api_key: str, provider: str = "claude",

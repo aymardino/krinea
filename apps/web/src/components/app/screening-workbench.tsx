@@ -278,6 +278,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
     else if (ok > 0) toast.warning(t("aiPartial", { ok, failed: Number(r.failed ?? 0) }), { description: t("aiSeePanel") });
     else toast.error(t("aiNone"), { description: t("aiSeePanel") });
     qc.invalidateQueries({ queryKey: ["records", rid] });
+    qc.invalidateQueries({ queryKey: ["labels", rid] });      // a run can put labels (D-70)
   });
   // The AI follows the list as shown (views, files, labels, keywords, search and order), from the
   // record on screen round to the top, and takes the records without your decision (unless those
@@ -628,7 +629,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
                         <label htmlFor="ai-note" className="block">{t("aiNote")}</label>
                         <Textarea id="ai-note" className="min-h-[72px] px-2 py-1.5 text-xs" maxLength={AI_NOTE_MAX} placeholder={t("aiNotePlaceholder")}
                                   value={aiNote} disabled={aiRunning} onChange={(e) => setAiNote(e.target.value)} />
-                        <p className="leading-snug">{t("aiNoteHint")}</p>
+                        <p className="leading-snug">{t("aiNoteHint")} {t("aiNoteLabels")}</p>
                       </div>
                       <div className="space-y-1 text-[11px] text-muted-foreground">
                         <label htmlFor="ai-count" className="block">{t("aiBatch")}</label>

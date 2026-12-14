@@ -129,8 +129,10 @@ def _run_ai_screen(db: Session, job: models.Job) -> dict | Requeue:
     next turn starts. In full-text screening, a record without readable full text is left aside
     (`skipped`): the AI is not asked, and the run goes on (D-44). `instructions` is what the
     reviewer typed for this run (D-66): sent with each of its records, and repeated in the
-    result so the page can show it and offer it again."""
+    result so the page can show it and offer it again. `labels` counts the labels the run
+    put on its records because these instructions named them (D-70)."""
     from krinea_api.services import ai
+    from krinea_api.services.screening import labels_of
     review = db.get(models.Review, job.review_id)
     user = db.get(models.User, job.user_id)
     p = job.payload or {}
@@ -139,10 +141,10 @@ def _run_ai_screen(db: Session, job: models.Job) -> dict | Requeue:
     note = str(p.get("instructions") or "")
     provider, model = ai.provider_and_model(review, "screening", p.get("provider"), p.get("model"))
     out = {"stage": stage, "provider": provider, "model": model, "instructions": note,
-           "total": len(ids), "ok": 0, "failed": 0,
+           "total": len(ids), "ok": 0, "failed": 0, "labels": 0,
            "skipped": 0, "error_kind": "", "error": "", "errors": [], "stopped": False, "done": 0, "streak": 0}
     out.update({k: v for k, v in (job.result or {}).items()                 # a later turn of the run
-                if k in ("ok", "failed", "skipped", "error_kind", "error", "errors", "done", "streak")})
+                if k in ("ok", "failed", "labels", "skipped", "error_kind", "error", "errors", "done", "streak")})
     start = int(out["done"])
     for i in range(start, len(ids)):
         if i - start >= AI_CHUNK:
@@ -150,9 +152,11 @@ def _run_ai_screen(db: Session, job: models.Job) -> dict | Requeue:
         rid = ids[i]
         rec = db.get(models.Record, rid)
         if rec and rec.review_id == job.review_id:
+            before = labels_of(rec.labels)
             failure = _screen_one(db, review, user, rec, stage, provider, model, note)
             if failure is None:
                 out["ok"], out["streak"] = out["ok"] + 1, 0
+                out["labels"] += len(labels_of(rec.labels) - before)
             elif failure[0] == "notext":
                 out["skipped"] += 1
             else:

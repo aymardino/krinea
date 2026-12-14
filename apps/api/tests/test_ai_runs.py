@@ -289,3 +289,24 @@ def test_instructions_typed_for_a_run_go_with_its_records_only(client, monkeypat
     assert "Old text." not in seen[-1] and "ADDITIONAL INSTRUCTIONS" not in seen[-1]
     too_long = client.post(f"/reviews/{rid}/ai/screen", json={**body, "instructions": "x" * 4001})
     assert too_long.status_code == 422 and len(seen) == 4
+
+
+def test_labels_named_in_the_instructions_are_put_on_the_records(client, monkeypatch):
+    rid, ids = _review(client, "ai-labels@example.org")
+    answer = {**ANSWER, "labels": ["sq1", "Invented", "to check", "SQ1"]}
+    monkeypatch.setattr(llm, "call_json", lambda prompt, provider, key, model=None, **kw: (answer, llm.Usage(10, 5)))
+
+    def labels() -> dict:
+        return {x["label"]: x["n"] for x in client.get(f"/reviews/{rid}/labels").json()}
+
+    assert client.patch(f"/reviews/{rid}/records/{ids[0]}", json={"labels": "mine"}).status_code == 200
+    note = "Put the label SQ1 on the studies of sub-question 1, and To check when in doubt."
+    body = {"stage": "ta", "record_ids": ids[:2], "limit": 2, "instructions": note}
+    job = client.post(f"/reviews/{rid}/ai/screen", json=body).json()
+    # Only the labels the instructions name, as the reviewer wrote them, next to those already there.
+    assert job["status"] == "done" and job["result"]["labels"] == 4
+    assert labels() == {"mine": 1, "SQ1": 2, "To check": 2}
+    # A second run puts nothing twice, and a run without instructions puts no label at all.
+    assert client.post(f"/reviews/{rid}/ai/screen", json=body).json()["result"]["labels"] == 0
+    assert _run(client, rid, ids[2:3])["result"]["labels"] == 0
+    assert labels() == {"mine": 1, "SQ1": 2, "To check": 2}
