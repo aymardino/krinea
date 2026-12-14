@@ -96,7 +96,7 @@ At full text it also gets the text of the PDF, up to 120,000 characters; for a l
 - set **References per run**: 50 by default at title and abstract, 1 at full text. **The whole list** fills in the most the list allows.
 - Click **Ask the AI for suggestions**.
 
-The run starts with the reference on screen and follows the list as filtered and ordered, going back to the top at the end. It skips the references you have decided and those that already have a suggestion, unless you tick **Also redo the references that already have a suggestion**. A run of more than 500 references asks first. Long runs go on in the background, and you can keep working.
+The run starts with the reference on screen and follows the list as filtered and ordered, going back to the top at the end. It skips the references that already have a suggestion, unless you tick **Also redo the references that already have a suggestion**, and those you have decided, unless you tick **Also take the references you have already decided**. To compare decisions you have taken with the AI, open a view that shows them (**All** or **Included by me**, for instance) and tick the second box: the AI adds its suggestion and your decisions stay as they are. A run of more than 500 references asks first. Long runs go on in the background, and you can keep working.
 
 **Using a suggestion.** The reference shows the AI's decision, its confidence and its reasons. **Accept suggestion** records it as your own decision. Otherwise a suggestion never counts as a decision.
 

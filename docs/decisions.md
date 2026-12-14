@@ -1329,3 +1329,19 @@ width: a long exclusion reason widened it, and the page with it. Text stays sele
 mouse, as a press on text never starts a drag. A PDF shown in the sheet keeps the pointer for
 itself: the sheet is then dragged by its grip or its margins. A decision is undone as before,
 by opening the record again. To undo: revert the commit.
+
+## D-69 · 2026-12-14 · decided · An AI run can take the records the reviewer decided
+
+**Decision.** The AI panel of a screening page has a second box, "Also take the references you
+have already decided" (`decided` in `POST /ai/screen` and its preview). Ticked, a run no longer
+leaves out the records the member decided; with "redo" as well, it takes the whole list. The box
+is off by default. A run writes suggestions only, never a decision (D-10).
+
+**Why.** Since D-34 a run left out the records the reviewer had decided, whatever was ticked.
+A reviewer who changed the criteria, the model or the instructions of a run (D-66) and wanted
+the AI's reading of records already decided had to clear each decision first, and to take it
+again afterwards.
+
+**Consequences.** The sentence of the panel says what the next run takes in each of the four
+cases. In the "To screen" view the box changes nothing, as that list holds no record the
+member decided. To undo: revert the commit.

@@ -80,6 +80,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const [labels, setLabels] = useState("");
   const [aiCount, setAiCount] = useState(String(AI_DEFAULT_COUNT[stage]));
   const [aiRedo, setAiRedo] = useState(false);
+  const [aiDecided, setAiDecided] = useState(false);
   // The decision just recorded, shown for a moment (D-67).
   const [flash, setFlash] = useState<Flash | null>(null);
   const clearFlash = useCallback(() => setFlash(null), []);
@@ -279,12 +280,13 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
     qc.invalidateQueries({ queryKey: ["records", rid] });
   });
   // The AI follows the list as shown (views, files, labels, keywords, search and order), from the
-  // record on screen round to the top, and takes the records without your decision and (unless
-  // redone) without a suggestion, as many as typed (1 = the record on screen, if it has neither).
+  // record on screen round to the top, and takes the records without your decision (unless those
+  // are asked for too, D-69) and without a suggestion (unless redone), as many as typed (1 = the
+  // record on screen, if it is one of them).
   // The server reads them from the whole list, not only from the page loaded here (D-40).
   const aiLimit = Math.min(AI_ALL, Math.max(1, Math.floor(Number(aiCount)) || 1));
   const aiList = {
-    stage, redo: aiRedo,
+    stage, redo: aiRedo, decided: aiDecided,
     queue: { view: viewList, search, sort, label: labelFilter, import_id: fileIds, kw: kwFilter, kw_mode: kwMode },
   };
   const aiRun = useMutation({
@@ -305,13 +307,13 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const aiNext = Math.min(aiAvailable, aiLimit);
   // In full-text screening the records without a PDF are left out (D-44), and the panel says so.
   const aiNoPdf = aiPreview.data?.no_pdf ? t("aiNoPdf", { n: aiPreview.data.no_pdf }) : "";
-  const aiNothing = aiNoPdf || t(aiRedo ? "aiNothingRedo" : "aiNothing");
+  const aiNothing = aiNoPdf || t(aiDecided ? (aiRedo ? "aiNothingAll" : "aiNothingDecided") : aiRedo ? "aiNothingRedo" : "aiNothing");
   const runAi = () => {
     if (!aiNext) toast.info(aiNothing);
     else if (aiNext <= AI_CONFIRM || window.confirm(t("aiConfirm", { n: aiNext }))) aiRun.mutate();
   };
   const aiHint = !aiPreview.data ? undefined
-    : aiAvailable ? [t(aiRedo ? "aiScopeRedo" : "aiScope", { n: aiAvailable, k: aiNext }), aiNoPdf].filter(Boolean).join(" ")
+    : aiAvailable ? [t(aiDecided ? (aiRedo ? "aiScopeAll" : "aiScopeDecided") : aiRedo ? "aiScopeRedo" : "aiScope", { n: aiAvailable, k: aiNext }), aiNoPdf].filter(Boolean).join(" ")
     : aiNothing;
   // While a run goes on, the queue is fetched again each time it saves one more suggestion
   // (a fetch already under way is let finish rather than restarted).
@@ -643,6 +645,10 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
                       <label className="flex items-start gap-2 text-[11px] leading-snug text-muted-foreground">
                         <input type="checkbox" className="mt-0.5 accent-brand-600" checked={aiRedo} disabled={aiRunning} onChange={(e) => setAiRedo(e.target.checked)} />
                         {t("aiRedo")}
+                      </label>
+                      <label className="flex items-start gap-2 text-[11px] leading-snug text-muted-foreground">
+                        <input type="checkbox" className="mt-0.5 accent-brand-600" checked={aiDecided} disabled={aiRunning} onChange={(e) => setAiDecided(e.target.checked)} />
+                        {t("aiDecided")}
                       </label>
                     </div>
                   )}

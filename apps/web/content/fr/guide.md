@@ -96,7 +96,7 @@ Au texte intégral, elle reçoit aussi le texte du PDF, jusqu'à 120 000 caract�
 - réglez **Références par lancement** : 50 par défaut au tri sur titre et résumé, 1 au texte intégral. **Toute la liste** inscrit le maximum que permet la liste.
 - Cliquez sur **Demander des suggestions à l'IA**.
 
-Le lancement commence par la référence affichée et suit la liste telle qu'elle est filtrée et triée, en repartant du haut à la fin. Il saute les références que vous avez déjà décidées et celles qui ont déjà une suggestion, sauf si vous cochez **Refaire aussi celles qui ont déjà une suggestion**. Au-delà de 500 références, une confirmation est demandée. Les longs lancements continuent en arrière-plan, et vous pouvez continuer à travailler.
+Le lancement commence par la référence affichée et suit la liste telle qu'elle est filtrée et triée, en repartant du haut à la fin. Il saute les références qui ont déjà une suggestion, sauf si vous cochez **Refaire aussi celles qui ont déjà une suggestion**, et celles que vous avez déjà décidées, sauf si vous cochez **Traiter aussi celles que vous avez déjà décidées**. Pour comparer des décisions déjà prises avec l'IA, ouvrez une vue qui les montre (**Toutes** ou **Incluses par moi**, par exemple) et cochez la seconde case : l'IA ajoute sa suggestion et vos décisions ne changent pas. Au-delà de 500 références, une confirmation est demandée. Les longs lancements continuent en arrière-plan, et vous pouvez continuer à travailler.
 
 **Utiliser une suggestion.** La référence affiche la décision de l'IA, sa confiance et ses raisons. **Accepter la suggestion** l'enregistre comme votre propre décision. Sinon, une suggestion ne compte jamais comme une décision.
 
