@@ -89,14 +89,14 @@ The page has three columns: the list on the left, the reference in the middle, p
 
 At full text it also gets the text of the PDF, up to 120,000 characters; for a longer document, the beginning and the end. It never receives the highlight keywords.
 
-**Instructions for one run.** Above the button, a box takes what you want to tell the AI about the references of this run, on top of the question and the criteria: a borderline case to include, a detail about the search they come from. It is sent with every reference of the run and is not kept for the next one. The panel shows it under the result of your last run, where **Use them again** puts it back in the box. Up to 4,000 characters. What holds for the whole review belongs in its question and criteria (**Settings**): instructions that fit one search only can exclude a study another search should keep. To have the AI put labels on the references, name them in the instructions (for instance: put the label `protocol` on study protocols). It puts only the labels written there, next to yours, never removes one, and the panel says how many it put. Without instructions it puts none.
+**Instructions for one run.** Above the button, a box takes what you want to tell the AI about the references of this run, on top of the question and the criteria: a borderline case to include, a detail about the search they come from. It is sent with every reference of the run and is not kept for the next one. The panel shows it under the result of your last run, where **Use them again** puts it back in the box. Up to 4,000 characters. What holds for the whole review belongs in its question and criteria (**Settings**): instructions that fit one search only can exclude a study another search should keep.
 
 **Running it.** In the AI panel:
 
 - set **References per run**: 50 by default at title and abstract, 1 at full text. **The whole list** fills in the most the list allows.
 - Click **Ask the AI for suggestions**.
 
-The run starts with the reference on screen and follows the list as filtered and ordered, going back to the top at the end. It skips the references that already have a suggestion, unless you tick **Also redo the references that already have a suggestion**, and those you have decided, unless you tick **Also take the references you have already decided**. To compare decisions you have taken with the AI, open a view that shows them (**All** or **Included by me**, for instance) and tick the second box: the AI adds its suggestion and your decisions stay as they are. A run of more than 500 references asks first. Long runs go on in the background, and you can keep working.
+The run starts with the reference on screen and follows the list as filtered and ordered, going back to the top at the end. It skips the references you have decided and those that already have a suggestion, unless you tick **Also redo the references that already have a suggestion**. A run of more than 500 references asks first. Long runs go on in the background, and you can keep working.
 
 **Using a suggestion.** The reference shows the AI's decision, its confidence and its reasons. **Accept suggestion** records it as your own decision. Otherwise a suggestion never counts as a decision.
 

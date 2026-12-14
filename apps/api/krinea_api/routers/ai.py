@@ -27,8 +27,7 @@ def _ai_targets(db: DBSession, review: models.Review, user: models.User,
     """The records an AI screening run takes, in order (D-40), and how many were left out for
     want of a PDF. With `queue`: the list as the page shows it, whole and not only the part
     loaded there, from the record on screen and going round to the top, without the records the
-    member decided (unless `decided`, D-69) nor those with a suggestion (unless `redo`).
-    Otherwise the ids sent (records
+    member decided or (unless `redo`) those with a suggestion. Otherwise the ids sent (records
     of the stage only), or every pending record without a suggestion. In full-text screening only
     the records with a PDF are taken (D-44)."""
     if body.stage not in ("ta", "ft"):
@@ -45,7 +44,7 @@ def _ai_targets(db: DBSession, review: models.Review, user: models.User,
             at = ids.index(body.start_id)
             ids = ids[at:] + ids[:at]
         mine = {rid for rid, decs in c["decisions"][st].items() if user.id in decs}
-        skip = (set() if body.decided else mine) | (set() if body.redo else have)
+        skip = mine if body.redo else mine | have
         ids = [rid for rid in ids if rid not in skip]
     else:
         c = scr.compute(db, review)

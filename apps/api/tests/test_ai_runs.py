@@ -106,14 +106,6 @@ def test_a_run_follows_the_whole_list_from_the_record_on_screen(client, monkeypa
     client.post(f"/reviews/{rid}/ai/screen", json={**body, "redo": True, "start_id": ids[6], "limit": 1})
     assert seen == [7]                                         # one record: the one on screen
     assert client.post(f"/reviews/{rid}/ai/screen/preview", json=body).json() == {"available": 0, "next": 0, "no_pdf": 0}
-    # The reviewer's own decisions are no bar once asked for (D-69): 4 alone has no suggestion.
-    own = {**body, "decided": True}
-    assert client.post(f"/reviews/{rid}/ai/screen/preview", json=own).json() == {"available": 1, "next": 1, "no_pdf": 0}
-    assert client.post(f"/reviews/{rid}/ai/screen/preview", json={**own, "redo": True}).json() == {"available": 7, "next": 3, "no_pdf": 0}
-    seen.clear()
-    client.post(f"/reviews/{rid}/ai/screen", json=own)
-    assert seen == [4]
-    assert client.post(f"/reviews/{rid}/ai/screen/preview", json=own).json() == {"available": 0, "next": 0, "no_pdf": 0}
     # The list's filters apply: a search keeps only the records it finds.
     narrow = {**body, "redo": True, "queue": {"view": "all", "search": "number 2"}}
     assert client.post(f"/reviews/{rid}/ai/screen/preview", json=narrow).json() == {"available": 1, "next": 1, "no_pdf": 0}
@@ -289,24 +281,3 @@ def test_instructions_typed_for_a_run_go_with_its_records_only(client, monkeypat
     assert "Old text." not in seen[-1] and "ADDITIONAL INSTRUCTIONS" not in seen[-1]
     too_long = client.post(f"/reviews/{rid}/ai/screen", json={**body, "instructions": "x" * 4001})
     assert too_long.status_code == 422 and len(seen) == 4
-
-
-def test_labels_named_in_the_instructions_are_put_on_the_records(client, monkeypatch):
-    rid, ids = _review(client, "ai-labels@example.org")
-    answer = {**ANSWER, "labels": ["sq1", "Invented", "to check", "SQ1"]}
-    monkeypatch.setattr(llm, "call_json", lambda prompt, provider, key, model=None, **kw: (answer, llm.Usage(10, 5)))
-
-    def labels() -> dict:
-        return {x["label"]: x["n"] for x in client.get(f"/reviews/{rid}/labels").json()}
-
-    assert client.patch(f"/reviews/{rid}/records/{ids[0]}", json={"labels": "mine"}).status_code == 200
-    note = "Put the label SQ1 on the studies of sub-question 1, and To check when in doubt."
-    body = {"stage": "ta", "record_ids": ids[:2], "limit": 2, "instructions": note}
-    job = client.post(f"/reviews/{rid}/ai/screen", json=body).json()
-    # Only the labels the instructions name, as the reviewer wrote them, next to those already there.
-    assert job["status"] == "done" and job["result"]["labels"] == 4
-    assert labels() == {"mine": 1, "SQ1": 2, "To check": 2}
-    # A second run puts nothing twice, and a run without instructions puts no label at all.
-    assert client.post(f"/reviews/{rid}/ai/screen", json=body).json()["result"]["labels"] == 0
-    assert _run(client, rid, ids[2:3])["result"]["labels"] == 0
-    assert labels() == {"mine": 1, "SQ1": 2, "To check": 2}

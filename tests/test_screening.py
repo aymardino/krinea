@@ -48,24 +48,10 @@ def test_the_prompt_carries_the_instructions_typed_for_the_run():
     assert "EXCLUSION CRITERIA:" in head and "STUDY TEXT:" not in head
     assert ":\nKeep sub-question 2.\n\nIf you exclude" in tail and "STUDY TEXT:" in tail
     block = p[p.index("\n\nADDITIONAL INSTRUCTIONS"):p.index("\n\nIf you exclude")]
-    labels = p[p.index(',\n "labels": ['):p.index("}\n\nSTUDY TEXT:")]
-    # Nothing else changes in the prompt, but the labels the instructions may ask for (D-70).
-    assert p.replace(block, "").replace(labels, "") == plain and '"labels"' not in plain
+    assert p.replace(block, "") == plain                # nothing else changes in the prompt
     most = screening.AI_INSTRUCTIONS_MAX
     long = screening.build_screening_prompt({}, rec, instructions="x" * (most + 50))
     assert "x" * most in long and "x" * (most + 1) not in long
-
-
-def test_labels_are_put_only_when_the_instructions_name_them():
-    note = "Put SQ1 on the cost studies and To  check when in doubt, never SQ10."
-    raw = {"labels": ["sq1", "Invented", "to check", "SQ1", 7, "SQ", "x" * 80]}
-    assert screening.labels_asked(raw, note) == ["SQ1", "To check"]
-    assert screening.labels_asked('{"labels": ["sq1"]}', note) == ["SQ1"]
-    assert screening.labels_asked(raw, "  ") == [] and screening.labels_asked({"labels": "SQ1"}, note) == []
-    assert screening.labels_asked("not json", note) == [] and screening.labels_asked({}, note) == []
-    assert screening.with_labels("", ["SQ1"]) == "SQ1"
-    assert screening.with_labels("mine, sq1", ["SQ1", "To check"]) == "mine, sq1, To check"
-    assert screening.with_labels("a; b", ["c"]) == "a; b; c" and screening.with_labels("a; b", ["B"]) == "a; b"
 
 
 def test_parse_suggestion():
