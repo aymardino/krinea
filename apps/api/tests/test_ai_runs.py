@@ -106,6 +106,14 @@ def test_a_run_follows_the_whole_list_from_the_record_on_screen(client, monkeypa
     client.post(f"/reviews/{rid}/ai/screen", json={**body, "redo": True, "start_id": ids[6], "limit": 1})
     assert seen == [7]                                         # one record: the one on screen
     assert client.post(f"/reviews/{rid}/ai/screen/preview", json=body).json() == {"available": 0, "next": 0, "no_pdf": 0}
+    # The reviewer's own decisions are no bar once asked for (D-69): 4 alone has no suggestion.
+    own = {**body, "decided": True}
+    assert client.post(f"/reviews/{rid}/ai/screen/preview", json=own).json() == {"available": 1, "next": 1, "no_pdf": 0}
+    assert client.post(f"/reviews/{rid}/ai/screen/preview", json={**own, "redo": True}).json() == {"available": 7, "next": 3, "no_pdf": 0}
+    seen.clear()
+    client.post(f"/reviews/{rid}/ai/screen", json=own)
+    assert seen == [4]
+    assert client.post(f"/reviews/{rid}/ai/screen/preview", json=own).json() == {"available": 0, "next": 0, "no_pdf": 0}
     # The list's filters apply: a search keeps only the records it finds.
     narrow = {**body, "redo": True, "queue": {"view": "all", "search": "number 2"}}
     assert client.post(f"/reviews/{rid}/ai/screen/preview", json=narrow).json() == {"available": 1, "next": 1, "no_pdf": 0}

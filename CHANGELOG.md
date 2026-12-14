@@ -15,6 +15,9 @@ Zenodo with its own DOI.
   screen; released too early, it comes back and nothing is decided. A key
   held down decides once, and on a narrow screen a long exclusion reason no
   longer widens the page.
+- **AI screening.** A run can also take the references you have already
+  decided: tick the new box in the AI panel, in a view that shows them. The
+  AI adds or replaces its suggestion and your decisions stay as they are.
 - **AI screening.** Before a run, you can type instructions for it in the AI
   panel: they are sent with the question and the criteria of the review for
   the references of that run only, and are not kept for the next one. The
