@@ -24,6 +24,9 @@ Zenodo with its own DOI.
   the references of that run only, and are not kept for the next one. The
   panel shows them under the result of your last run and offers to use them
   again.
+- **Extraction.** On the extraction page, those who administer the review
+  have an **Edit the form** button, which opens the extraction form in the
+  settings of the review.
 - **Documentation.** The guide no longer describes criteria per search,
   withdrawn in 0.3.0.
 

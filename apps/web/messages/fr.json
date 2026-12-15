@@ -693,6 +693,8 @@
         "failed": "Échec"
       },
       "verify": "Vérifier",
+      "editForm": "Modifier la grille",
+      "editFormHint": "Ajouter, modifier ou retirer des champs, dans les paramètres de la revue",
       "saveVerified": "Enregistrer comme vérifiée",
       "reExtract": "Relancer l'IA",
       "flags": "{errors} erreurs · {warnings} avertissements",

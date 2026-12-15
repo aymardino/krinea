@@ -133,6 +133,8 @@ The views **No PDF yet** and **Not retrievable** list what is missing.
 
 ### The form (Settings, Extraction form)
 
+The form is the same for every study of the review, and those who administer the review edit it in its settings. On the extraction page, **Edit the form** takes them there.
+
 Each field has:
 
 - a **Key**: its identifier, used to store the data, as the column name in exports and in what the AI reads;
