@@ -531,7 +531,8 @@
       "decided": {
         "include": "Incluse",
         "maybe": "Peut-être",
-        "exclude": "Exclue"
+        "exclude": "Exclue",
+        "undone": "Annulée"
       },
       "others": "Autres relecteurs",
       "blindHidden": "Masqué en mode aveugle",
@@ -543,7 +544,7 @@
       "aiDone": "{ok, plural, one {# suggestion enregistrée} other {# suggestions enregistrées}}",
       "aiNeedKey": "Ajoutez votre clé IA dans le panneau IA, ou passez à une offre avec crédits inclus.",
       "shortcuts": "Raccourcis",
-      "shortcutList": "I inclure · M peut-être · E exclure · ← → naviguer · P ouvrir le PDF",
+      "shortcutList": "I inclure · M peut-être · E exclure · Z annuler la dernière décision · ← → naviguer · P ouvrir le PDF",
       "swipeList": "Glissez la référence à la souris ou balayez-la sur un écran tactile : à droite pour inclure, à gauche pour exclure, vers le haut pour « peut-être ».",
       "swipeHint": "Glisser : à droite pour inclure, à gauche pour exclure, vers le haut pour « peut-être »",
       "untitled": "(sans titre)",
@@ -564,6 +565,8 @@
       "removePdfConfirm": "Retirer le PDF de cette référence ? Vous pourrez en ajouter un autre ensuite.",
       "noPdf": "Pas encore de PDF. Téléversez-le ou tentez la recherche en accès libre.",
       "clearDecision": "Effacer ma décision",
+      "undo": "Annuler",
+      "undoHint": "Revenir sur cette décision (Z)",
       "filters": "Filtres",
       "includeKw": "Mots-clés d'inclusion",
       "excludeKw": "Mots-clés d'exclusion",

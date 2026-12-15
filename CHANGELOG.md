@@ -15,6 +15,10 @@ Zenodo with its own DOI.
   screen; released too early, it comes back and nothing is decided. A key
   held down decides once, and on a narrow screen a long exclusion reason no
   longer widens the page.
+- **Screening.** A decision taken by mistake can be undone: its message at
+  the top of the window now stays six seconds and carries an **Undo** button
+  (key **Z**). The reference comes back on screen as it was before, with the
+  reason and the note you had typed for it.
 - **AI screening.** Before a run, you can type instructions for it in the AI
   panel: they are sent with the question and the criteria of the review for
   the references of that run only, and are not kept for the next one. The
