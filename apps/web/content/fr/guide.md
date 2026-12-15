@@ -133,6 +133,8 @@ Les vues **Sans PDF** et **Introuvables** listent ce qui manque.
 
 ### La grille (Paramètres, Grille d'extraction)
 
+La grille est la même pour toutes les études de la revue, et ceux qui administrent la revue la modifient dans ses paramètres. Sur la page d'extraction, **Modifier la grille** les y conduit.
+
 Chaque champ a :
 
 - une **Clé** : son identifiant, qui sert à enregistrer les données, de nom de colonne dans les exports et dans ce que lit l'IA ;

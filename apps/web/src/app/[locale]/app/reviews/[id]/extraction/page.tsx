@@ -6,7 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowUpDown, Bot, Check, ExternalLink, FileText, Pencil, Search } from "lucide-react";
 import { api, ApiError, type Extraction, type Field, type ImportRow, type Job, type LabelCount, type RecordPage, type StudyRecord as Rec } from "@/lib/api";
-import { canReview, useReview } from "@/components/app/review-context";
+import { Link } from "@/i18n/navigation";
+import { canEdit, canReview, useReview } from "@/components/app/review-context";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -141,6 +142,7 @@ export default function ExtractionPage() {
   const { review, refresh } = useReview();
   const rid = review.id;
   const editable = canReview(review.my_role);
+  const admin = canEdit(review.my_role);
   const fields = review.extraction_schema;
   const [open, setOpen] = useState<number | null>(null);
   const [values, setValues] = useState<{ [k: string]: string }>({});
@@ -266,6 +268,9 @@ export default function ExtractionPage() {
       {/* With a filter on, the AI runs on the studies shown only. */}
       <PageHeader title={t("title")} description={t("text")} actions={editable && (
         <div className="flex flex-wrap items-center gap-2">
+          {/* The form is the review's, edited in its settings by those who administer it: the
+              way there from the page that fills it in. */}
+          {admin && <Button variant="outline" asChild><Link href={`/app/reviews/${rid}/settings#form`} title={t("editFormHint")}><Pencil />{t("editForm")}</Link></Button>}
           <BulkPdfDialog reviewId={rid} size="default" onDone={() => { qc.invalidateQueries({ queryKey: ["records", rid] }); refresh(); }} />
           <Button className="max-sm:h-auto max-sm:flex-wrap max-sm:gap-y-0 max-sm:py-1.5" onClick={() => run.mutate(filtered ? todo : undefined)} disabled={running || !todo.length}><Bot />{t("run")} <span className="opacity-70">({t("runHint", { n: todo.length })})</span></Button>
         </div>

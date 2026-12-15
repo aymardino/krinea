@@ -693,6 +693,8 @@
         "failed": "Failed"
       },
       "verify": "Verify",
+      "editForm": "Edit the form",
+      "editFormHint": "Add, change or remove fields, in the settings of the review",
       "saveVerified": "Save as verified",
       "reExtract": "Run AI again",
       "flags": "{errors} errors · {warnings} warnings",
