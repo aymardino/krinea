@@ -55,6 +55,13 @@ const AI_NOTE_MAX = 4000;
 const isSwipeDecision = (d: string): d is SwipeDecision => d === "include" || d === "maybe" || d === "exclude";
 // What the swipe of the card asks the page, as it is when a pointer comes down or lets go.
 type SwipeLive = { can: boolean; leaves: boolean; label: (d: SwipeDecision) => string; send: (d: SwipeDecision) => boolean };
+// What takes a decision back (D-71): the record, what its reviewer had decided for it before
+// (null: the decision is cleared), the list and the page it stood on, and the reason and the
+// note typed for it.
+type Undo = {
+  id: number; consensus: boolean; before: { decision: string; reason: string; note: string } | null;
+  key: string; offset: number; reason: string; note: string;
+};
 
 export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const t = useTranslations("review.screening");
@@ -80,8 +87,8 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const [labels, setLabels] = useState("");
   const [aiCount, setAiCount] = useState(String(AI_DEFAULT_COUNT[stage]));
   const [aiRedo, setAiRedo] = useState(false);
-  // The decision just recorded, shown for a moment (D-67).
-  const [flash, setFlash] = useState<Flash | null>(null);
+  // The decision just recorded, shown for a moment (D-67) with the way to take it back (D-71).
+  const [flash, setFlash] = useState<(Flash & { undo?: Undo }) | null>(null);
   const clearFlash = useCallback(() => setFlash(null), []);
   // What the reviewer tells the AI for the next run only (D-66), on top of the question and
   // the criteria of the review: sent with the run, emptied once it has started, kept nowhere.
@@ -136,9 +143,25 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const index = Math.max(0, items.findIndex((r) => r.id === current));
   const rec: StudyRecord | undefined = items[index] ?? items[0];
   const pageTo = useCallback((o: number, last = false) => { setPaging({ key: listKey, offset: o, last }); setCurrent(null); }, [listKey]);
+  // A decision taken back (D-71). `back` is the record to show again once the list has been
+  // read after `at`, the time its decision was taken back; `typed` is what its reviewer had
+  // typed for it, which comes back with it.
+  const back = useRef<{ id: number; key: string; at: number; reason: string; note: string } | null>(null);
+  const typed = useRef<{ id: number; reason: string; note: string } | null>(null);
 
   useEffect(() => {
     if (page.isPlaceholderData || !page.data) return;
+    const b = back.current;
+    if (b) {
+      // The list from before the decision was taken back: the record is not in it yet.
+      if (b.key === listKey && page.dataUpdatedAt <= b.at) return;
+      back.current = null;
+      if (b.key === listKey && items.some((r) => r.id === b.id)) {
+        typed.current = { id: b.id, reason: b.reason, note: b.note };
+        setCurrent(b.id);
+        return;
+      }
+    }
     if (!items.length) {                     // a page emptied by decisions: back to the one before
       if (offset > 0) setPaging({ key: listKey, offset: Math.max(0, offset - PAGE), last: false });
       return;
@@ -147,7 +170,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
       setCurrent(landOnLast ? items[items.length - 1].id : items[0].id);
       if (landOnLast) setPaging((p) => ({ ...p, last: false }));
     }
-  }, [items, current, landOnLast, offset, listKey, page.isPlaceholderData, page.data]);
+  }, [items, current, landOnLast, offset, listKey, page.isPlaceholderData, page.data, page.dataUpdatedAt]);
   useEffect(() => {
     openedAt.current = Date.now();
     setNote(rec?.my_decision?.note ?? "");
@@ -160,6 +183,15 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
     const learnedReason = rec?.learned && rec.learned.decision === "exclude" ? rec.learned.reason : "";
     setReason(rec?.my_decision?.reason ?? (rec?.ai?.reason || learnedReason || ""));
   }, [rec?.id, rec?.my_decision, rec?.ai, rec?.learned]);
+  // The record of a decision taken back shows with the reason and the note typed for it (D-71).
+  // This comes after the two effects above, which have just filled both from the record.
+  useEffect(() => {
+    const kept = typed.current;
+    if (!kept || kept.id !== rec?.id) return;
+    typed.current = null;
+    setReason(kept.reason);
+    setNote(kept.note);
+  }, [rec?.id, rec?.my_decision]);
 
   const stageStats = review.counts.stages[stage];
   const required = review.counts.required_reviewers;
@@ -185,13 +217,13 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const swipeLive = useRef<SwipeLive | null>(null);
   const away = useRef<number | null>(null);
   const decide = useMutation({
-    mutationFn: ({ id, decision, consensus }: { id: number; decision: string; consensus?: boolean }) =>
+    mutationFn: ({ id, decision, consensus }: { id: number; decision: string; consensus?: boolean; undo: Undo }) =>
       api.post<StudyRecord>(`/reviews/${rid}/records/${id}/decision`, {
         stage, decision, reason: decision === "exclude" ? reason : "", note,
         seconds: Math.min(3600, (Date.now() - openedAt.current) / 1000), as_consensus: !!consensus,
       }),
     onSuccess: (r, vars) => {
-      setFlash({ n: Date.now(), decision: vars.decision, label: t(`decided.${vars.decision}` as "decided.include"), title: r.title || t("untitled") });
+      setFlash({ n: Date.now(), decision: vars.decision, label: t(`decided.${vars.decision}` as "decided.include"), title: r.title || t("untitled"), undo: vars.undo });
       if (labels !== (rec?.labels ?? "")) api.patch(`/reviews/${rid}/records/${vars.id}`, { labels }).then(() => qc.invalidateQueries({ queryKey: ["labels", rid] })).catch(() => undefined);
       const next = items[index + 1]?.id ?? items[index - 1]?.id ?? null;
       if (leavesList(["todo", "conflict"])) {
@@ -209,24 +241,50 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
     onError,
   });
   const clear = useMutation({ mutationFn: (id: number) => api.delete(`/reviews/${rid}/records/${id}/decision?stage=${stage}`), onSuccess: () => refresh(), onError });
+  // Takes back the decision whose message shows (D-71): what the reviewer had decided before
+  // is recorded again, or the decision is cleared when there was nothing. The list is then
+  // read again, from the page the record stood on, and the record shows once it is there.
+  const undo = useMutation({
+    mutationFn: (u: Undo) => u.before
+      ? api.post<StudyRecord>(`/reviews/${rid}/records/${u.id}/decision`, { stage, ...u.before })
+      : api.delete<StudyRecord>(`/reviews/${rid}/records/${u.id}/decision?stage=${stage}${u.consensus ? "&consensus=true" : ""}`),
+    onSuccess: (r, u) => {
+      back.current = { id: u.id, key: u.key, at: Date.now(), reason: u.reason, note: u.note };
+      if (u.key === listKey) setPaging({ key: listKey, offset: u.offset, last: false });
+      setFlash({ n: Date.now(), decision: "undone", label: t("decided.undone"), title: r.title || t("untitled") });
+      refresh();
+    },
+    onError,
+  });
+  const undoing = undo.isPending;
+  const takeBack = () => { if (flash?.undo && !undoing) undo.mutate(flash.undo); };
   // Every way of deciding goes through here, one decision at a time: the buttons, the keys, a
   // suggestion accepted, the card dragged or swiped (D-68). The card goes the way of the
   // decision (right include, left exclude, up maybe) unless it was swiped there already: it
   // flies off when the record leaves the list, and leans that way and comes back when it stays.
+  // Nothing is decided while a decision is being taken back (D-71).
   const sending = decide.isPending;
   const decided = decide.isSuccess;
   const listAt = page.dataUpdatedAt;
   const leavesOnDecision = leavesList(["todo", "conflict"]);
   const send = (decision: string, how?: { consensus?: boolean; swiped?: boolean }): boolean => {
-    if (!rec || !editable || sending) return false;
+    if (!rec || !editable || sending || undoing) return false;
     away.current = leavesOnDecision ? listAt : null;
     if (!how?.swiped && isSwipeDecision(decision)) swipe.current?.throwCard(decision, leavesOnDecision);
-    decide.mutate({ id: rec.id, decision, consensus: how?.consensus });
+    const mine = how?.consensus ? null : rec.my_decision;
+    decide.mutate({
+      id: rec.id, decision, consensus: how?.consensus,
+      undo: {
+        id: rec.id, consensus: !!how?.consensus,
+        before: mine ? { decision: mine.decision, reason: mine.reason, note: mine.note } : null,
+        key: listKey, offset, reason, note,
+      },
+    });
     return true;
   };
   useEffect(() => {
     swipeLive.current = {
-      can: !!rec && editable && !sending, leaves: leavesOnDecision,
+      can: !!rec && editable && !sending && !undoing, leaves: leavesOnDecision,
       label: (d) => c(`decision.${d}` as "decision.include"),
       send: (d) => send(d, { swiped: true }),
     };
@@ -346,8 +404,15 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement)?.tagName;
-      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || e.metaKey || e.ctrlKey || !rec || !editable) return;
-      const k = e.key.toLowerCase();
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
+      const k = (e.key ?? "").toLowerCase();
+      // Z, alone or with Ctrl or Cmd, takes back the decision whose message still shows (D-71),
+      // also when it was the last record of the list and none is left on screen.
+      if (k === "z" && !e.altKey && !e.shiftKey) {
+        if (flash?.undo && !e.repeat) { takeBack(); e.preventDefault(); }
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || !rec || !editable) return;
       // A key held down decides once: its repeats would decide the records that follow.
       if (k === "i" || k === "m" || k === "e") { if (!e.repeat) send(k === "i" ? "include" : k === "m" ? "maybe" : "exclude"); }
       else if (e.key === "ArrowRight" || k === "j") goto(1);
@@ -358,7 +423,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [rec, editable, send, goto, rid]);
+  }, [rec, editable, send, goto, rid, flash, takeBack]);
 
   // The review's keywords, plus those of every search (imported file) that found this record.
   // The text typed in the search box is marked too, in the list and in the record (D-64).
@@ -370,7 +435,8 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_minmax(0,1fr)_240px] 2xl:grid-cols-[320px_minmax(0,1fr)_280px]">
-      <DecisionFlash flash={flash} onDone={clearFlash} />
+      <DecisionFlash flash={flash} onDone={clearFlash}
+                     undo={flash?.undo ? { label: t("undo"), hint: t("undoHint"), busy: undoing, run: takeBack } : undefined} />
       {/* The views, the filters and the search of the list, then its order at the far end, in a
           bar above the columns: the list keeps the height of its column for the records. */}
       <div className="flex flex-wrap items-center gap-2 lg:col-span-3">

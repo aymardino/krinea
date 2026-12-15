@@ -1371,3 +1371,29 @@ keeps a model's stray words out of a field the team shares.
 reviewer asked for it in that run, and never removes one. Instructions that describe labels
 without naming them ("the country studied") put nothing: the labels have to be written out.
 The suggestion does not keep which labels came from the AI. To undo: revert the commit.
+
+## D-71 · 2026-12-15 · decided · The last decision can be undone from its message
+
+**Decision.** On the screening pages the message that follows a decision (D-67) stays six
+seconds instead of a second and a half and carries an Undo button; the key Z, alone or with
+Ctrl or Cmd, does the same while the message shows and the focus is outside a text field. A
+pointer over the message or the focus in it keeps it there. Undoing puts the record back as it
+was for its reviewer: the decision is cleared when there was none before, and the decision it
+had replaced is recorded again otherwise, with its reason and its note (a consensus decision
+is cleared). The list is read again from the page the record stood on and the record comes
+back on screen, with the reason and the note that had been typed for it; a short message says
+the decision was undone. Only the last decision is undone this way, and nothing is decided
+while a decision is being undone.
+
+**Why.** A key (I, M, E), a click or a swipe (D-68) can decide a record its reviewer did not
+mean to decide, and in the "to screen" view the record has left the list by the time the
+message says so. Taking the decision back meant opening the view of one's decisions, finding
+the record there and clearing its decision.
+
+**Consequences.** Nothing new on the server: undoing uses the two requests that record and
+clear a decision. The server keeps no history of decisions, so a decision recorded again takes
+the date of the undo and no time spent; this only concerns a decision that had replaced
+another, whose date the replacement had already taken. Labels typed with the decision stay on
+the record: they belong to the record, not to the decision. For six seconds the message takes
+the clicks made where it shows, under the header; it leaves at the next decision. Older
+decisions are changed as before, from the views of one's decisions.

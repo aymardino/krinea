@@ -531,7 +531,8 @@
       "decided": {
         "include": "Included",
         "maybe": "Maybe",
-        "exclude": "Excluded"
+        "exclude": "Excluded",
+        "undone": "Undone"
       },
       "others": "Other reviewers",
       "blindHidden": "Hidden in blind mode",
@@ -543,7 +544,7 @@
       "aiDone": "{ok, plural, one {# suggestion saved} other {# suggestions saved}}",
       "aiNeedKey": "Add your AI key in the AI panel, or upgrade for included credits.",
       "shortcuts": "Shortcuts",
-      "shortcutList": "I include · M maybe · E exclude · ← → navigate · P open PDF",
+      "shortcutList": "I include · M maybe · E exclude · Z undo the last decision · ← → navigate · P open PDF",
       "swipeList": "Drag the reference with the mouse or swipe it on a touch screen: right to include, left to exclude, up for maybe.",
       "swipeHint": "Drag: right to include, left to exclude, up for maybe",
       "untitled": "(untitled)",
@@ -564,6 +565,8 @@
       "removePdfConfirm": "Remove the PDF of this reference? You can add another one afterwards.",
       "noPdf": "No PDF yet. Upload it or try the open-access lookup.",
       "clearDecision": "Clear my decision",
+      "undo": "Undo",
+      "undoHint": "Take this decision back (Z)",
       "filters": "Filters",
       "includeKw": "Include keywords",
       "excludeKw": "Exclude keywords",
