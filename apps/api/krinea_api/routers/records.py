@@ -440,17 +440,46 @@ def labels(access=Depends(ReviewAccess("viewer")), db: DBSession = Depends(get_d
 
 
 # ── Decisions ────────────────────────────────────────────────────────────────────
+def _find_decision(db: DBSession, rec: models.Record, stage: str, reviewer: str) -> models.Decision | None:
+    return db.scalar(select(models.Decision).where(models.Decision.record_id == rec.id, models.Decision.stage == stage,
+                                                   models.Decision.reviewer == reviewer))
+
+
+def _event(db: DBSession, rec: models.Record, stage: str, reviewer: str, user: models.User, action: str,
+           before: dict | None, after: models.Decision | None, undoes: int | None = None) -> None:
+    """Keeps the change in the history (D-73): what the decision became and what it replaced.
+    `before` is read before the change; `after` is the row once changed (None when cleared)."""
+    ev = models.DecisionEvent(review_id=rec.review_id, record_id=rec.id, stage=stage, reviewer=reviewer,
+                              user_id=user.id, action=action, undoes=undoes, at=models.now())
+    if after is not None:
+        ev.decision, ev.reason, ev.note = after.decision, after.reason, after.note
+        ev.seconds, ev.decided_at = after.seconds, after.decided_at
+    if before is not None:
+        ev.before_decision, ev.before_reason, ev.before_note = before["decision"], before["reason"], before["note"]
+        ev.before_seconds, ev.before_decided_at = before["seconds"], before["decided_at"]
+        ev.before_user_id = before["user_id"]
+    db.add(ev)
+
+
+def _snapshot(d: models.Decision | None) -> dict | None:
+    if d is None:
+        return None
+    return {"decision": d.decision, "reason": d.reason, "note": d.note, "seconds": d.seconds,
+            "decided_at": d.decided_at, "user_id": d.user_id}
+
+
 def _set_decision(db: DBSession, review: models.Review, user: models.User, rec: models.Record,
                   stage: str, decision: str, reason: str, note: str, seconds: float | None,
-                  reviewer: str) -> None:
-    d = db.scalar(select(models.Decision).where(models.Decision.record_id == rec.id, models.Decision.stage == stage,
-                                                models.Decision.reviewer == reviewer))
+                  reviewer: str, action: str = "set") -> None:
+    d = _find_decision(db, rec, stage, reviewer)
+    before = _snapshot(d)
     if not d:
         d = models.Decision(review_id=review.id, record_id=rec.id, stage=stage, reviewer=reviewer,
                             user_id=user.id, decision=decision)
         db.add(d)
     d.decision, d.reason, d.note = decision, (reason if decision == "exclude" else "")[:200], note
     d.seconds, d.decided_at, d.user_id = seconds, models.now(), user.id
+    _event(db, rec, stage, reviewer, user, action, before, d)
 
 
 @router.post("/records/{record_id}/decision", response_model=schemas.RecordOut)
@@ -477,11 +506,55 @@ def undecide(record_id: int, stage: str = "ta", consensus: bool = False, access=
     review, m = access
     rec = _one(db, review, record_id)
     reviewer = "consensus" if consensus and ROLE_RANK[m.role] >= ROLE_RANK["admin"] else user.id
-    db.execute(delete(models.Decision).where(models.Decision.record_id == rec.id, models.Decision.stage == stage,
-                                             models.Decision.reviewer == reviewer))
+    d = _find_decision(db, rec, stage, reviewer)
+    if d is not None:
+        _event(db, rec, stage, reviewer, user, "clear", _snapshot(d), None)
+        db.delete(d)
     db.commit()
     c = scr.compute(db, review, only=rec)
     return record_out(rec, c, user.id, _blind(review, m.role), _names(db, review.id), None, stage)
+
+
+@router.post("/records/{record_id}/decision/undo", response_model=schemas.RecordOut)
+def undo_decision(record_id: int, stage: str = "ta", consensus: bool = False,
+                  access=Depends(ReviewAccess("reviewer")), user: models.User = Depends(current_user),
+                  db: DBSession = Depends(get_db)):
+    """Takes back the last change of this decision (D-73), when it is the caller's and nothing
+    changed it since: the decision it replaced comes back with its own date, time spent and
+    person, or the decision is cleared when there was none."""
+    review, m = access
+    rec = _one(db, review, record_id)
+    if consensus and ROLE_RANK[m.role] < ROLE_RANK["admin"]:
+        raise HTTPException(403, "Only admins resolve conflicts")
+    reviewer = "consensus" if consensus else user.id
+    E = models.DecisionEvent
+    last = db.scalar(select(E).where(E.record_id == rec.id, E.stage == stage, E.reviewer == reviewer)
+                     .order_by(E.id.desc()).limit(1))
+    d = _find_decision(db, rec, stage, reviewer)
+    now_state = (d.decision, d.reason, d.note) if d else None
+    if (last is None or last.action == "undo" or last.user_id != user.id
+            or now_state != ((last.decision, last.reason, last.note) if last.decision else None)):
+        raise HTTPException(409, "Nothing to undo")
+    before = _snapshot(d)
+    if last.before_decision is None:
+        if d is not None:
+            db.delete(d)
+        after = None
+    else:
+        if d is None:
+            d = models.Decision(review_id=review.id, record_id=rec.id, stage=stage, reviewer=reviewer,
+                                decision=last.before_decision)
+            db.add(d)
+        owner = last.before_user_id if last.before_user_id and db.get(models.User, last.before_user_id) else None
+        d.decision, d.reason, d.note = last.before_decision, last.before_reason, last.before_note
+        d.seconds, d.decided_at, d.user_id = last.before_seconds, last.before_decided_at or models.now(), owner
+        after = d
+    _event(db, rec, stage, reviewer, user, "undo", before, after, undoes=last.id)
+    db.commit()
+    c = scr.compute(db, review, only=rec)
+    return record_out(rec, c, user.id, _blind(review, m.role), _names(db, review.id),
+                      _ai_map(db, review.id, stage, [rec.id]).get(rec.id), stage,
+                      learned=learned_service.scores(db, review.id, user.id, [rec.id]).get(rec.id))
 
 
 @router.post("/records/decisions/bulk")
@@ -493,7 +566,7 @@ def bulk_decide(body: schemas.BulkDecisionIn, access=Depends(ReviewAccess("revie
     n = 0
     for rec in db.scalars(select(models.Record).where(models.Record.review_id == review.id,
                                                       models.Record.id.in_(body.record_ids))):
-        _set_decision(db, review, user, rec, body.stage, body.decision, body.reason, "", None, user.id)
+        _set_decision(db, review, user, rec, body.stage, body.decision, body.reason, "", None, user.id, "bulk")
         n += 1
     log_activity(db, review.id, user.id, "bulk_decision", n=n, decision=body.decision, stage=body.stage)
     db.commit()

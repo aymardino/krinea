@@ -55,13 +55,10 @@ const AI_NOTE_MAX = 4000;
 const isSwipeDecision = (d: string): d is SwipeDecision => d === "include" || d === "maybe" || d === "exclude";
 // What the swipe of the card asks the page, as it is when a pointer comes down or lets go.
 type SwipeLive = { can: boolean; leaves: boolean; label: (d: SwipeDecision) => string; send: (d: SwipeDecision) => boolean };
-// What takes a decision back (D-71): the record, what its reviewer had decided for it before
-// (null: the decision is cleared), the list and the page it stood on, and the reason and the
-// note typed for it.
-type Undo = {
-  id: number; consensus: boolean; before: { decision: string; reason: string; note: string } | null;
-  key: string; offset: number; reason: string; note: string;
-};
+// What takes a decision back (D-71): the record and whether the decision was a consensus, the
+// list and the page it stood on, and the reason and the note typed for it. What the decision
+// had replaced is kept by the server, which puts it back with its own date (D-73).
+type Undo = { id: number; consensus: boolean; key: string; offset: number; reason: string; note: string };
 
 export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const t = useTranslations("review.screening");
@@ -241,13 +238,13 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
     onError,
   });
   const clear = useMutation({ mutationFn: (id: number) => api.delete(`/reviews/${rid}/records/${id}/decision?stage=${stage}`), onSuccess: () => refresh(), onError });
-  // Takes back the decision whose message shows (D-71): what the reviewer had decided before
-  // is recorded again, or the decision is cleared when there was nothing. The list is then
-  // read again, from the page the record stood on, and the record shows once it is there.
+  // Takes back the decision whose message shows (D-71): the server puts back what it had
+  // replaced, with its date and its time spent, or clears it when there was nothing (D-73).
+  // The list is then read again, from the page the record stood on, and the record shows
+  // once it is there.
   const undo = useMutation({
-    mutationFn: (u: Undo) => u.before
-      ? api.post<StudyRecord>(`/reviews/${rid}/records/${u.id}/decision`, { stage, ...u.before })
-      : api.delete<StudyRecord>(`/reviews/${rid}/records/${u.id}/decision?stage=${stage}${u.consensus ? "&consensus=true" : ""}`),
+    mutationFn: (u: Undo) =>
+      api.post<StudyRecord>(`/reviews/${rid}/records/${u.id}/decision/undo?stage=${stage}${u.consensus ? "&consensus=true" : ""}`),
     onSuccess: (r, u) => {
       back.current = { id: u.id, key: u.key, at: Date.now(), reason: u.reason, note: u.note };
       if (u.key === listKey) setPaging({ key: listKey, offset: u.offset, last: false });
@@ -271,14 +268,9 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
     if (!rec || !editable || sending || undoing) return false;
     away.current = leavesOnDecision ? listAt : null;
     if (!how?.swiped && isSwipeDecision(decision)) swipe.current?.throwCard(decision, leavesOnDecision);
-    const mine = how?.consensus ? null : rec.my_decision;
     decide.mutate({
       id: rec.id, decision, consensus: how?.consensus,
-      undo: {
-        id: rec.id, consensus: !!how?.consensus,
-        before: mine ? { decision: mine.decision, reason: mine.reason, note: mine.note } : null,
-        key: listKey, offset, reason, note,
-      },
+      undo: { id: rec.id, consensus: !!how?.consensus, key: listKey, offset, reason, note },
     });
     return true;
   };
