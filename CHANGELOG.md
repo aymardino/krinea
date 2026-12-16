@@ -4,7 +4,7 @@ What each version of Krinea contains, newest first. Version numbers follow
 [semantic versioning](https://semver.org); every GitHub release is archived on
 Zenodo with its own DOI.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-16
 
 - **Screening.** A decision shows for a moment at the top of the window once
   it is recorded, in its colour and with the title of the reference decided,
@@ -220,7 +220,7 @@ First archived release, the version running on krinea.org. DOI:
 - **Streamlit edition.** The original single-user application
   (`review_app.py`), on the same engine.
 
-[Unreleased]: https://github.com/aymardino/krinea/compare/v0.3.0...HEAD
+[0.4.0]: https://github.com/aymardino/krinea/releases/tag/v0.4.0
 [0.3.0]: https://github.com/aymardino/krinea/releases/tag/v0.3.0
 [0.2.0]: https://github.com/aymardino/krinea/releases/tag/v0.2.0
 [0.1.0]: https://github.com/aymardino/krinea/releases/tag/v0.1.0
