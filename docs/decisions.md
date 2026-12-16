@@ -1397,3 +1397,30 @@ another, whose date the replacement had already taken. Labels typed with the dec
 the record: they belong to the record, not to the decision. For six seconds the message takes
 the clicks made where it shows, under the header; it leaves at the next decision. Older
 decisions are changed as before, from the views of one's decisions.
+
+## D-72 · 2026-12-16 · decided · The screening page is tested in a browser, in CI
+
+**Decision.** The web app has end-to-end tests, written with Playwright and run by CI after
+the build (`apps/web/e2e/`, `pnpm test:e2e`). They start the API on a throwaway SQLite
+database and the standalone build of the web app, as the Dockerfile serves it, and drive
+Chromium. Each test signs up a user of its own and imports four references into a review of
+its own, then decides as a reviewer does: the keys I, M and E, a key held down, keys typed in
+a text field, the arrows and J/K, the three buttons, Undo from the message and with Z or
+Ctrl+Z, the note that comes back with the reference, the sheet dragged by its grip past the
+line, short of it and stopped with Escape, a press on the text, and on a phone (Pixel 7, real
+touch events) a swipe sideways across the text, up from the grip, up the text and too short.
+Each decision is checked on the server as well as on screen.
+
+**Why.** D-67, D-68 and D-71 changed how a decision is taken and taken back, through code
+(`lib/swipe-card.ts`, the keys of the workbench) that no test covered: CI only built the web
+app. A regression there decides records the reviewer did not mean to decide, which is the
+mistake these features exist to prevent.
+
+**Consequences.** The tests read the French interface, with its words taken from
+`messages/fr.json`: in the standalone build, pages of the default locale served without a
+prefix (`/`, `/app/...`) answered with a redirect to themselves when the tests were written,
+while `/fr/...` served normally (`next dev` does not show it). `@playwright/test` is a
+development dependency; CI downloads Chromium at each run and keeps the traces of a failed
+test for a week. The CI job of the web app takes a minute or two longer. Undo: remove the
+steps after the build in `ci.yml`, `apps/web/e2e/` and `playwright.config.ts`.
+

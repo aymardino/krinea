@@ -14,6 +14,16 @@ pnpm build    # production build (standalone output, used by the Dockerfile)
 
 Start the API first (see the [root README](../../README.md)).
 
+## Test
+
+```bash
+pnpm exec playwright install chromium   # once
+pnpm build && pnpm test:e2e             # the screening page in Chromium (D-72)
+```
+
+`playwright.config.ts` starts the API from `../api` (the Python environment must have it
+installed) on a throwaway SQLite database and the standalone build on port 3765.
+
 ## Configuration
 
 Run time (read by the server, no rebuild needed):
