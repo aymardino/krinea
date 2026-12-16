@@ -29,6 +29,10 @@ Zenodo with its own DOI.
   settings of the review.
 - **Documentation.** The guide no longer describes criteria per search,
   withdrawn in 0.3.0.
+- **Tests.** The screening page is tested in a browser on every change: the
+  keys I, M, E and Z, the buttons, the message that follows a decision, Undo,
+  and the reference dragged with a mouse or swiped on a phone, each decision
+  checked on the server. The tests run the built web app in front of the API.
 
 ## [0.3.0] - 2026-12-11
 
