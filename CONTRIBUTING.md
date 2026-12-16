@@ -30,15 +30,21 @@ PDF folder, e-mails printed to the console, jobs run inline. The settings are li
 
 ## Test
 
-Run the three checks before you open a pull request:
+Run the four checks before you open a pull request:
 
 ```bash
 python -m pytest -q                          # repository root: engine, root shims, Streamlit edition
 (cd apps/api && python -m pytest -q)         # API
 (cd apps/web && pnpm build)                  # type-checks and builds the web app
+(cd apps/web && pnpm test:e2e)               # screening page in a browser, on the build above
 ```
 
-Continuous integration (`.github/workflows/ci.yml`) runs the same three on every push and
+The browser tests start the API (from `apps/api`, with the Python environment that has it
+installed) on a throwaway SQLite database and the standalone build of the web app, then
+drive Chromium with Playwright. Run `pnpm exec playwright install chromium` once first. See
+`apps/web/e2e/` and decision D-72.
+
+Continuous integration (`.github/workflows/ci.yml`) runs the same four on every push and
 pull request. A pull request is merged only when CI passes.
 
 ## Pull requests
