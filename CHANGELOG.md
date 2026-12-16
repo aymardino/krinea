@@ -4,6 +4,14 @@ What each version of Krinea contains, newest first. Version numbers follow
 [semantic versioning](https://semver.org); every GitHub release is archived on
 Zenodo with its own DOI.
 
+## [Unreleased]
+
+- **Screening.** A decision undone now comes back with its own date and time
+  spent, so the throughput chart, the time per reviewer and the decisions
+  export stay right; undoing a consensus decision puts back the consensus it
+  had replaced. Every change of a decision is now kept on the server, ready
+  for an export of their history.
+
 ## [0.4.0] - 2026-12-16
 
 - **Screening.** A decision shows for a moment at the top of the window once

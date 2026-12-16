@@ -1424,3 +1424,29 @@ development dependency; CI downloads Chromium at each run and keeps the traces o
 test for a week. The CI job of the web app takes a minute or two longer. Undo: remove the
 steps after the build in `ci.yml`, `apps/web/e2e/` and `playwright.config.ts`.
 
+## D-73 · 2026-12-16 · decided · Decisions keep their history, and undoing puts back the decision replaced
+
+**Decision.** Every change of a decision is kept in a new table, `decision_events`, where rows
+are only added: who changed it and when, what the decision became (nothing when it was
+cleared) and what it replaced, with the date, the time spent and the person of the decision
+replaced. A decision recorded one by one, in bulk, cleared or undone each leaves a row. Undoing
+(D-71) is now done by the server, with `POST /records/{id}/decision/undo`: it takes back the
+last change of that reviewer's decision on that record and stage, and puts back what it had
+replaced with its own date, time spent and person, or clears the decision when there was none.
+It refuses (409) when that change is not the caller's, is itself an undo, or no longer matches
+the decision as it stands. A consensus decision undone puts back the consensus it replaced.
+The time spent on the decision undone does not count. The history is not shown yet.
+
+**Why.** The decision table holds one row per record, stage and reviewer, which a change
+overwrote and a clearing deleted. A decision put back by an undo therefore took the date of
+the undo and no time spent: the throughput chart counted it on the wrong day, the decisions
+export showed the wrong date, the learned suggestions counted it as new and the time per
+reviewer fell. A consensus undone was cleared, and D-09's audit trail had become untrue.
+
+**Consequences.** All reads of decisions (statuses, PRISMA, exports, dashboard) are unchanged:
+the `decisions` table keeps the current state. The new table is created at start-up by
+`create_all()`, with no migration, and needs no back-fill since each row carries the state it
+replaced. Its rows go with their record or review. The page no longer sends the decision it had
+replaced; the screen is the same. An export of the history, next to the decisions export, is
+the next step. To undo: drop the route and the table, and the page sends the decision replaced
+again as in D-71.

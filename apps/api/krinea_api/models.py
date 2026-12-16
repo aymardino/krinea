@@ -200,6 +200,36 @@ class Decision(Base):
     __table_args__ = (UniqueConstraint("record_id", "stage", "reviewer"),)
 
 
+class DecisionEvent(Base):
+    """Every change of a decision, never changed afterwards (D-73): what the decision became
+    (nothing when it was cleared) and what it replaced, with the date, the time spent and the
+    person of the decision replaced. Undoing a decision puts back what it replaced, from here."""
+    __tablename__ = "decision_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    review_id: Mapped[str] = mapped_column(ForeignKey("reviews.id", ondelete="CASCADE"), index=True)
+    record_id: Mapped[int] = mapped_column(ForeignKey("records.id", ondelete="CASCADE"))
+    stage: Mapped[str] = mapped_column(String(10))
+    reviewer: Mapped[str] = mapped_column(String(64))                     # user id, or 'consensus'
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    action: Mapped[str] = mapped_column(String(10))                       # set | bulk | clear | undo
+    undoes: Mapped[int | None] = mapped_column(Integer, nullable=True)    # the event an undo took back
+    at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    # What the decision became; decision is None when there is none after the event.
+    decision: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    reason: Mapped[str] = mapped_column(String(200), default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+    seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    decided_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    # What it replaced; before_decision is None when there was no decision.
+    before_decision: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    before_reason: Mapped[str] = mapped_column(String(200), default="")
+    before_note: Mapped[str] = mapped_column(Text, default="")
+    before_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    before_decided_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    before_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    __table_args__ = (Index("ix_decision_events_record", "record_id", "stage", "reviewer"),)
+
+
 class AISuggestion(Base):
     __tablename__ = "ai_suggestions"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
