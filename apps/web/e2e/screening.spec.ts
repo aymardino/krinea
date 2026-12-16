@@ -188,12 +188,24 @@ test.describe("drag", () => {
   });
 
   test("a press on the text selects it rather than drag the card", async ({ page }) => {
-    const text = page.locator("[data-swipe-text]");
-    const box = await text.boundingBox();
-    if (!box) throw new Error("no text");
-    await page.mouse.move(box.x + 10, box.y + box.height / 2);
+    // The page reads the filters and the keywords after the list: let it settle, so that the
+    // text selected is not rendered again under the pointer.
+    await page.waitForLoadState("networkidle");
+    // From the first letter of the abstract to 300 px to the right, on its first line.
+    const line = await page.locator("[data-swipe-text]").evaluate((el) => {
+      const range = document.createRange();
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const first = walker.nextNode();
+      if (!first) return null;
+      range.setStart(first, 0);
+      range.setEnd(first, 1);
+      const r = range.getBoundingClientRect();
+      return { x: r.left + 1, y: r.top + r.height / 2 };
+    });
+    if (!line) throw new Error("no text");
+    await page.mouse.move(line.x, line.y);
     await page.mouse.down();
-    await page.mouse.move(box.x + 300, box.y + box.height / 2, { steps: 20 });
+    await page.mouse.move(line.x + 300, line.y, { steps: 20 });
     await page.mouse.up();
     await expect(page.locator(".swipe-ghost")).toHaveCount(0);
     expect(await page.evaluate(() => window.getSelection()?.toString().length ?? 0)).toBeGreaterThan(0);
