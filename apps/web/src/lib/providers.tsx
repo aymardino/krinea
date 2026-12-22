@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { Toaster } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import "@/lib/install";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(
@@ -12,7 +13,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
-      <Toaster richColors position="bottom-right" closeButton />
+      {/* Clear of the bars at the foot of a review on a phone (--toast-bottom, D-74). */}
+      <Toaster richColors position="bottom-right" closeButton offset={{ bottom: "var(--toast-bottom, 24px)" }} mobileOffset={{ bottom: "var(--toast-bottom, 16px)" }} />
     </QueryClientProvider>
   );
 }

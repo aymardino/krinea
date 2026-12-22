@@ -52,6 +52,14 @@
     "app": "Open the app",
     "about": "About",
     "menu": "Menu",
+    "install": {
+      "action": "Install the app",
+      "title": "Install Krinea",
+      "text": "Krinea then opens from its own icon, in a window of its own, like any other app. It needs a connection, and your reviews stay on the server.",
+      "ios": "In Safari, tap Share (behind the ••• button on recent iPhones), then “Add to Home Screen”.",
+      "android": "Open the menu of your browser (⋮), then tap “Install app” or “Add to Home screen”.",
+      "desktop": "In Chrome or Edge, click the install icon at the end of the address bar. In Safari on a Mac, choose File, then “Add to Dock”."
+    },
     "footer": {
       "product": "Product",
       "project": "Project",
@@ -374,6 +382,8 @@
   "review": {
     "tabs": {
       "overview": "Overview",
+      "nav": "Pages of the review",
+      "more": "More",
       "data": "Data",
       "screening": "Screening",
       "fulltext": "Full text",
@@ -650,6 +660,16 @@
       "learnedSuggests": "From your decisions:",
       "learnedScore": "score {n}/100",
       "learnedListMark": "From your decisions: {decision}",
+      "aiChip": "AI: {decision} ({n}%)",
+      "myDecisionChip": "You: {decision}",
+      "filters": "Filters",
+      "filtersReset": "Reset",
+      "filtersShow": "{n, plural, =0 {No reference} one {Show # reference} other {Show # references}}",
+      "details": "Reason, labels, note",
+      "detailsHint": "They are saved with your decision.",
+      "detailsDone": "Done",
+      "reasonShort": "If excluded: {reason}",
+      "tools": "AI, keywords and other tools",
       "aiError": {
         "nokey": "No usable {provider} key: add yours in this panel.",
         "key": "{provider} refuses the saved key. Check that it was copied in full and that its project is active, or replace it: “remove”, then paste the new one.",
@@ -762,6 +782,7 @@
       },
       "decision": "Decision",
       "allDecisions": "All decisions",
+      "filter": "Filter",
       "statuses": {
         "include": "Included",
         "maybe": "Maybe",

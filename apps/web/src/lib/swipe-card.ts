@@ -56,6 +56,10 @@ const SIDE_MAX = 170;
 const UP_LINE = 0.2;
 const UP_MIN = 90;
 const UP_MAX = 150;
+// Near the top of the window the line up comes closer, so that a finger has the room to reach it
+// (D-74): this share of the way from the finger to the top, and never less than UP_LEAST px.
+const UP_ROOM = 0.5;
+const UP_LEAST = 60;
 // A flick decides short of the line: at least this fast (px per ms) over at least this far (px).
 const FLICK_SPEED = 0.65;
 const FLICK_TRAVEL = 48;
@@ -376,6 +380,7 @@ export function attachSwipe(sheet: HTMLElement, options: SwipeOptions): SwipeHan
       unlisten();
       return;
     }
+    if (p.touch) g.upLine = Math.min(g.upLine, Math.max(UP_LEAST, UP_ROOM * e.clientY));
     cover = "drag";
     hide(true);
     try {

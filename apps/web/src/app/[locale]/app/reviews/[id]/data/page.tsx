@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Upload, Trash2, GitMerge, RotateCcw } from "lucide-react";
+import { ChevronDown, Upload, Trash2, GitMerge, RotateCcw } from "lucide-react";
 import { api, ApiError, type Candidate, type Duplicate, type ImportRow, type Job, type RecordPage } from "@/lib/api";
 import { Link } from "@/i18n/navigation";
 import { formatDate, formatNumber } from "@/lib/utils";
@@ -18,6 +18,7 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EmptyState, Stat, StatStrip } from "@/components/ui/misc";
 import { JobProgress } from "@/components/app/job-progress";
 import { useJob } from "@/lib/use-job";
+import { useNarrow } from "@/lib/use-narrow";
 
 export default function DataPage() {
   const t = useTranslations("review.data");
@@ -26,6 +27,7 @@ export default function DataPage() {
   const qc = useQueryClient();
   const { review, refresh } = useReview();
   const rid = review.id;
+  const narrow = useNarrow();
   const editable = canEdit(review.my_role);
   const canResolve = canReview(review.my_role);      // reviewers settle duplicate pairs too
   const fileRef = useRef<HTMLInputElement>(null);
@@ -108,6 +110,19 @@ export default function DataPage() {
         <h2 className="mb-3 text-base font-semibold">{t("imports")}</h2>
         {!imports.data?.length ? (
           <EmptyState icon={<Upload />} title={t("upload")} description={t("uploadHint")} />
+        ) : narrow ? (
+          // On a phone (D-74), a line or two for each file instead of a table wider than the screen.
+          <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+            {imports.data.map((i) => (
+              <li key={i.id} className="flex items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="break-words text-sm font-medium">{i.filename}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{[i.source_db, `${t("columns.records")} ${formatNumber(i.n_records, locale)}${i.n_skipped ? ` (+${i.n_skipped})` : ""}`, `${t("duplicates")} ${formatNumber(i.n_duplicates, locale)}`, formatDate(i.created_at, locale)].filter(Boolean).join(" · ")}</p>
+                </div>
+                {editable && <Button size="icon" variant="ghost" className="shrink-0" aria-label={`${t("deleteImport")} ${i.filename}`} onClick={() => confirm(t("deleteImport") + "?") && deleteImport.mutate(i.id)}><Trash2 /></Button>}
+              </li>
+            ))}
+          </ul>
         ) : (
           <Table>
             <THead><TR><TH>{t("columns.file")}</TH><TH>{t("columns.source")}</TH><TH>{t("columns.format")}</TH><TH className="text-right">{t("columns.records")}</TH><TH className="text-right">{t("duplicates")}</TH><TH>{t("columns.date")}</TH><TH /></TR></THead>
@@ -208,7 +223,27 @@ export default function DataPage() {
         </CardContent>
       </Card>
 
-      {!!records.data?.items.length && (
+      {/* On a phone the records are folded, and each is a title and a line (D-74). */}
+      {!!records.data?.items.length && narrow && (
+        <details className="group rounded-lg border border-border bg-card">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0 flex-1">{t("records")} <span className="font-normal text-muted-foreground">({formatNumber(records.data.total, locale)})</span></span>
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          <ul className="divide-y divide-border border-t border-border">
+            {records.data.items.map((r) => (
+              <li key={r.id} className={r.is_duplicate ? "px-4 py-3 opacity-50" : "px-4 py-3"}>
+                <p className="line-clamp-2 text-sm">{r.title}</p>
+                <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="min-w-0 flex-1 truncate">{[r.year, r.source_db, r.has_pdf && "PDF"].filter(Boolean).join(" · ")}</span>
+                  {r.is_duplicate ? <Badge variant="secondary">{t("duplicateTag")}</Badge> : <StatusBadge status={r.ta_status} label={c(`decision.${r.ta_status}` as "decision.pending")} />}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {!!records.data?.items.length && !narrow && (
         <section>
           <h2 className="mb-3 text-base font-semibold">{t("records")} <span className="text-sm font-normal text-muted-foreground">({formatNumber(records.data.total, locale)})</span></h2>
           <Table>

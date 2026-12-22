@@ -1450,3 +1450,40 @@ replaced. Its rows go with their record or review. The page no longer sends the 
 replaced; the screen is the same. An export of the history, next to the decisions export, is
 the next step. To undo: drop the route and the table, and the page sends the decision replaced
 again as in D-71.
+
+## D-74 · 2026-12-22 · decided · On a phone, Krinea is an app: one card at a time, and it can be installed
+
+**Decision.** Below 1024 px, where the pages have no room for columns side by side, the
+application is laid out as a phone app. The title of the review is in the blue bar, after the
+way back to the reviews, and its tabs are in a bar at the bottom of the window: Overview,
+Screening, Full text and Extraction, the others behind "More". The screening pages lose the
+list of records. What is left is the record to decide, with, at its top, the reviewer's own
+decision if there is one, the AI's suggestion and the one learned from the reviewer's
+decisions (the last two were the marks of the list). A strip above it goes to the record
+before or after without deciding, and opens the views, files, labels, search and order in one
+sheet, as chips rather than menus. The three buttons hold to the bottom, exclude at the left
+and include at the right as the card goes; a line above them says what the decision would carry
+(the reason suggested included) and opens the reason, the labels and the note. The panels of
+the rail and the keywords are folded under the card. On the Data page the imported files and the
+records become short rows, the records folded; the filters of the Exports page are folded too.
+The table of the duplicates set aside and that of the extraction page stay. A web app manifest
+(`app/manifest.ts`) lets a browser install Krinea; the account menu has "Install the app",
+which opens the browser's dialog where there is one and says where to look elsewhere.
+
+**Why.** On a phone the list and five menus stood above the record: one scrolled a full screen
+to reach what one swipes. The swipe (D-68) already goes from a record to the next, and the two
+marks of the list were the only thing read there. An installed web app needs no store, no
+second code base and no release of its own.
+
+**Consequences.** On a phone one no longer jumps to any record of the list by its title: the
+search does it. The page asks the width of the window (`lib/use-narrow.ts`) instead of hiding
+one layout with CSS, so that a phone does not build two hundred rows it never shows. The
+buttons of a phone are in the reverse order of a computer's, which keep theirs. A finger that
+swipes up from the grip has half the way to the top of the window to go at most, as the grip
+is now near it. There is no service worker: the installed app needs a connection, and nothing
+old is ever served from a cache; screening offline would be another decision, as decisions
+would have to wait on the phone and be reconciled. The app opens on an address without a
+language, so the cookie that remembers it now lasts a year instead of ending with the browser.
+Undo: `useNarrow()` answering false gives the former content back, and the title and tabs of
+the review layout are shown at every width again in place of `BottomNav`; the manifest and the
+menu entry go on their own.

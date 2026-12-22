@@ -74,7 +74,7 @@ Krinea dépose trois cookies, tous nécessaires au fonctionnement du service :
 
 - `krinea_session` : vous maintient connecté (HttpOnly, 30 jours) ;
 - un cookie d'état de courte durée pendant la connexion avec Google, qui sécurise cette étape (10 minutes) ;
-- un cookie qui mémorise la langue d'interface choisie.
+- un cookie qui mémorise la langue d'interface choisie (un an).
 
 Aucun cookie de mesure d'audience, de publicité ou de pistage. Ces cookies étant strictement nécessaires, aucun bandeau de consentement n'est requis.
 

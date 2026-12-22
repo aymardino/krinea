@@ -74,7 +74,7 @@ Krinea uses three cookies, all necessary for the service to work:
 
 - `krinea_session`: keeps you signed in (HttpOnly, 30 days);
 - a short-lived state cookie during Google sign-in, which protects that step (10 minutes);
-- a cookie that remembers your chosen interface language.
+- a cookie that remembers your chosen interface language (one year).
 
 No analytics, no advertising, no tracking cookies. Because every cookie is strictly necessary, no cookie banner is needed.
 

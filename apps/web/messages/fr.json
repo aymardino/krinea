@@ -52,6 +52,14 @@
     "app": "Ouvrir l'application",
     "about": "À propos",
     "menu": "Menu",
+    "install": {
+      "action": "Installer l'application",
+      "title": "Installer Krinea",
+      "text": "Krinea s'ouvre alors depuis sa propre icône, dans sa propre fenêtre, comme une autre application. Une connexion reste nécessaire, et vos revues restent sur le serveur.",
+      "ios": "Dans Safari, touchez Partager (derrière le bouton ••• sur les iPhone récents), puis « Sur l'écran d'accueil ».",
+      "android": "Ouvrez le menu de votre navigateur (⋮), puis touchez « Installer l'application » ou « Ajouter à l'écran d'accueil ».",
+      "desktop": "Dans Chrome ou Edge, cliquez sur l'icône d'installation au bout de la barre d'adresse. Dans Safari sur Mac, choisissez Fichier, puis « Ajouter au Dock »."
+    },
     "footer": {
       "product": "Produit",
       "project": "Projet",
@@ -374,6 +382,8 @@
   "review": {
     "tabs": {
       "overview": "Aperçu",
+      "nav": "Pages de la revue",
+      "more": "Plus",
       "data": "Données",
       "screening": "Tri",
       "fulltext": "Texte intégral",
@@ -650,6 +660,16 @@
       "learnedSuggests": "D'après vos décisions :",
       "learnedScore": "score {n}/100",
       "learnedListMark": "D'après vos décisions : {decision}",
+      "aiChip": "IA : {decision} ({n} %)",
+      "myDecisionChip": "Vous : {decision}",
+      "filters": "Filtres",
+      "filtersReset": "Réinitialiser",
+      "filtersShow": "{n, plural, =0 {Aucune référence} one {Voir # référence} other {Voir # références}}",
+      "details": "Motif, étiquettes, note",
+      "detailsHint": "Ils sont enregistrés avec votre décision.",
+      "detailsDone": "OK",
+      "reasonShort": "Si exclue : {reason}",
+      "tools": "IA, mots-clés et autres outils",
       "aiError": {
         "nokey": "Aucune clé {provider} utilisable : ajoutez la vôtre dans ce panneau.",
         "key": "{provider} refuse la clé enregistrée. Vérifiez qu'elle a été copiée en entier et que son projet est actif, ou remplacez-la : « retirer », puis collez la nouvelle.",
@@ -762,6 +782,7 @@
       },
       "decision": "Décision",
       "allDecisions": "Toutes les décisions",
+      "filter": "Filtrer",
       "statuses": {
         "include": "Incluses",
         "maybe": "Peut-être",
