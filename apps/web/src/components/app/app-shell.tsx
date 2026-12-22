@@ -1,15 +1,25 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { BookOpen, FileText, LogOut, Settings, ShieldCheck } from "lucide-react";
+import { BookOpen, ChevronLeft, FileText, LogOut, Settings, ShieldCheck, Smartphone } from "lucide-react";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { KrineaWordmark } from "@/components/brand/logo";
 import { LanguageSwitch } from "@/components/marketing/site-header";
 import { Avatar, Skeleton } from "@/components/ui/misc";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { InstallDialog } from "@/components/app/install-dialog";
+import { useReviewQuery } from "@/components/app/review-context";
 import { useMe, useSignOut } from "@/lib/auth";
+import { installPlace, openInstallDialog, useInstallable, type InstallPlace } from "@/lib/install";
+import { useNarrow } from "@/lib/use-narrow";
 import { cn } from "@/lib/utils";
+
+/** The title of the review in the bar of a phone, where the page has no room for its own (D-74). */
+function ReviewTitle({ id }: { id: string }) {
+  const { data } = useReviewQuery(id);
+  return <h1 className="font-display min-w-0 truncate text-base font-semibold">{data?.title ?? ""}</h1>;
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { data: me, isLoading } = useMe();
@@ -18,6 +28,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const t = useTranslations("common");
   const n = useTranslations("nav");
   const signOut = useSignOut();
+  const narrow = useNarrow();
+  const installable = useInstallable();
+  const [installHelp, setInstallHelp] = useState<InstallPlace | null>(null);
+  // The review the page belongs to, if any ("new" is the page that creates one).
+  const inside = /^\/app\/reviews\/([^/]+)/.exec(pathname)?.[1];
+  const reviewId = inside && inside !== "new" ? inside : "";
   const inReviews = pathname === "/app" || pathname.startsWith("/app/reviews");
   const navLink = "rounded-md px-2.5 py-1.5 font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white";
 
@@ -38,14 +54,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           leads to the other, and sits above the left edge of the pages, which span it too. */}
       <header className="sticky top-0 z-40 border-b border-brand-700 bg-brand-600 text-white">
         <div className="flex h-14 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-5">
-            <Link href="/" title="krinea.org"><KrineaWordmark size={22} onDark /></Link>
+          <div className="flex min-w-0 items-center gap-5">
+            {/* On a phone the bar is that of an app (D-74): the way back to the reviews, then the
+                title of the review. The installed app has no button of the browser to go back. */}
+            {narrow && pathname !== "/app" ? (
+              <div className="flex min-w-0 items-center gap-1">
+                <Link href="/app" aria-label={t("reviews")} className="-ml-2 inline-flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10"><ChevronLeft className="size-6" aria-hidden /></Link>
+                {reviewId ? <ReviewTitle id={reviewId} /> : <KrineaWordmark size={22} onDark />}
+              </div>
+            ) : (
+              <Link href={narrow ? "/app" : "/"} title={narrow ? undefined : "krinea.org"}><KrineaWordmark size={22} onDark /></Link>
+            )}
             <nav className="hidden items-center gap-1 text-sm md:flex">
               <Link href="/app" aria-current={inReviews ? "page" : undefined} className={cn(navLink, inReviews && "bg-white/15 text-white")}>{t("reviews")}</Link>
               <Link href="/guide" className={navLink}>{n("docs")}</Link>
             </nav>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-3">
             <LanguageSwitch bare onDark className="hidden sm:block" />
             <DropdownMenu>
               <DropdownMenuTrigger className="rounded-full outline-none ring-offset-2 ring-offset-brand-600 focus-visible:ring-2 focus-visible:ring-white"><Avatar name={me.name || me.email} /></DropdownMenuTrigger>
@@ -57,6 +82,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <DropdownMenuItem className="md:hidden" onSelect={() => router.push("/guide")}><BookOpen />{n("docs")}</DropdownMenuItem>
                 <DropdownMenuSeparator className="md:hidden" />
                 <DropdownMenuItem onSelect={() => router.push("/app/settings")}><Settings />{t("settings")}</DropdownMenuItem>
+                {installable ? <DropdownMenuItem onSelect={() => { if (!openInstallDialog()) setInstallHelp(installPlace()); }}><Smartphone />{n("install.action")}</DropdownMenuItem> : null}
                 {me.is_admin ? <DropdownMenuItem onSelect={() => router.push("/app/admin")}><ShieldCheck />{t("admin")}</DropdownMenuItem> : null}
                 <DropdownMenuItem onSelect={async () => { await signOut(); router.push("/"); }}><LogOut />{t("signOut")}</DropdownMenuItem>
               </DropdownMenuContent>
@@ -65,6 +91,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <main className="flex-1">{children}</main>
+      <InstallDialog place={installHelp} onClose={() => setInstallHelp(null)} />
     </div>
   );
 }

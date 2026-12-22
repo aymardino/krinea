@@ -17,6 +17,8 @@ This guide follows a review from the first import to the PRISMA diagram. Each se
 
 **AI is optional.** Suggestions and extraction drafts use your own API key (Google Gemini, Anthropic Claude or DeepSeek). The key is stored encrypted, and you can add it in the AI panel of the Screening tab or in your account settings. The AI proposes and never decides: its answers are kept apart from human decisions.
 
+**On a phone.** The tabs of a review are at the bottom of the screen, the less used ones behind **More**. Krinea can also be installed: open the account menu (your initials, at the top right) and choose **Install the app**. It then opens from its own icon, like any other app. It needs a connection.
+
 ## 1. Import your searches (Data tab)
 
 Click **Add search results** and upload your exports: RIS, BibTeX, PubMed (`.nbib`), Web of Science (`.txt`), CSV, TSV or Excel. Naming the source database (Scopus, PubMed…) is optional; PRISMA counts the records of each source.
@@ -49,6 +51,8 @@ The record kept gets its empty fields filled from the others, and every source t
 ## 3. Title and abstract screening (Screening tab)
 
 The page has three columns: the list on the left, the reference in the middle, panels on the right. The views, the filters and the order of the list are in a bar above the columns, which leaves the left column to the references. The decision buttons stay at the bottom of the window while you read a long abstract or a PDF.
+
+**On a phone**, there is no list: the page is the reference to decide. At its top are the suggestion of the AI and the one from your decisions, when there are any. Swipe the card, or use the three buttons under it. The line above the buttons opens the exclusion reason, the labels and the note. The arrows above the card go to another reference without deciding, and the button beside them opens the views, the filters, the search and the order described below. The AI, the keywords and the other panels are folded under the card.
 
 **The list.**
 

@@ -22,13 +22,14 @@ const SHOWN_UNDO_MS = 6000;
 const FADE_MS = 300;
 
 /** What the reviewer has just decided, shown under the header (D-67): the decision in its colour
- *  and the title of the record, which by then has given way to the next one. It comes once the
+ *  and the title of the record, which by then has given way to the next one. On a phone it lies
+ *  over the strip above the card, and leaves the card free (D-74). It comes once the
  *  server has recorded the decision and holds nothing up; a new decision replaces it. With
  *  `undo` it stays six seconds and carries a button that takes the decision back (D-71): a
  *  pointer over it or the focus in it keeps it there. Screen readers are told the same words. */
 export function DecisionFlash({ flash, onDone, undo }: { flash: Flash | null; onDone: () => void; undo?: FlashUndo }) {
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[4.75rem] z-40 flex justify-center px-4">
+    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[4.75rem] z-40 flex justify-center px-4 max-lg:top-[3.875rem]">
       {flash && <Pill key={flash.n} flash={flash} onDone={onDone} undo={undo} />}
     </div>
   );

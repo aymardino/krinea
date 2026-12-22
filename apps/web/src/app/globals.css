@@ -153,6 +153,20 @@
     .record-enter { animation: none; }
   }
 
+  /* The sheets that come up from the bottom of a phone (D-74). */
+  @keyframes sheet-in { from { transform: translateY(100%); } to { transform: none; } }
+  @keyframes sheet-out { from { transform: none; } to { transform: translateY(100%); } }
+  @keyframes sheet-fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes sheet-fade-out { from { opacity: 1; } to { opacity: 0; } }
+  .sheet-content[data-state="open"] { animation: sheet-in 240ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .sheet-content[data-state="closed"] { animation: sheet-out 180ms ease-in forwards; }
+  .sheet-overlay[data-state="open"] { animation: sheet-fade-in 200ms linear; }
+  .sheet-overlay[data-state="closed"] { animation: sheet-fade-out 180ms linear forwards; }
+  @media (prefers-reduced-motion: reduce) {
+    .sheet-content[data-state="open"], .sheet-overlay[data-state="open"] { animation: sheet-fade-in 120ms linear; }
+    .sheet-content[data-state="closed"], .sheet-overlay[data-state="closed"] { animation: sheet-fade-out 120ms linear forwards; }
+  }
+
   /* Screening (D-68). The sheet of a record is dragged with a mouse or swiped with a finger to
      decide: across is the reviewer's, up and down scroll the page, except on the grip at its
      top, which takes every direction. What moves is a copy of the sheet in a layer above the

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowUpDown, Bot, Check, ChevronLeft, ChevronRight, ExternalLink, FileText, Lightbulb, Search, Tag, Upload, X, XCircle } from "lucide-react";
+import { ArrowUpDown, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, ExternalLink, FileText, Lightbulb, Pencil, Search, SlidersHorizontal, Tag, Upload, UserRound, X, XCircle } from "lucide-react";
 import { api, ApiError, type ImportRow, type Job, type KeywordCounts, type LabelCount, type StudyRecord, type RecordPage } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { cn, formatDuration } from "@/lib/utils";
@@ -14,6 +14,7 @@ import { DecisionFlash, type Flash } from "@/components/app/decision-flash";
 import { AiCard, AiRunSummary, aiErrorKind, DEFAULT_PROVIDER, type AiRunResult } from "@/components/app/ai-card";
 import { JobProgress } from "@/components/app/job-progress";
 import { isLive, useJob } from "@/lib/use-job";
+import { useNarrow } from "@/lib/use-narrow";
 import { attachSwipe, type SwipeDecision, type SwipeHandle } from "@/lib/swipe-card";
 import { KeywordsCard } from "@/components/app/keywords-card";
 import { LearnedCard } from "@/components/app/learned-card";
@@ -21,6 +22,8 @@ import { BulkPdfDialog } from "@/components/app/bulk-pdf-dialog";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Badge, StatusBadge } from "@/components/ui/badge";
+import { Chips } from "@/components/ui/chips";
+import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { EmptyState, Kbd, Progress } from "@/components/ui/misc";
@@ -60,6 +63,20 @@ type SwipeLive = { can: boolean; leaves: boolean; label: (d: SwipeDecision) => s
 // had replaced is kept by the server, which puts it back with its own date (D-73).
 type Undo = { id: number; consensus: boolean; key: string; offset: number; reason: string; note: string };
 
+const CHIP: { [decision: string]: string } = {
+  include: "bg-include-bg text-include", exclude: "bg-exclude-bg text-exclude",
+  maybe: "bg-maybe-bg text-amber-700 dark:text-maybe",
+};
+
+/** A decision at the top of the card on a phone (D-74), in its colour: whose it is, and which. */
+function DecisionChip({ decision, icon, children }: { decision: string; icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <span data-chip={decision} className={cn("inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold leading-tight [&_svg]:size-3.5 [&_svg]:shrink-0", CHIP[decision] ?? "bg-muted")}>
+      {icon}<span>{children}</span>
+    </span>
+  );
+}
+
 export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const t = useTranslations("review.screening");
   const c = useTranslations("common");
@@ -68,6 +85,10 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const { data: me } = useMe();
   const qc = useQueryClient();
   const rid = review.id;
+  // On a phone (D-74) the page is the card to decide, without the list: a strip above it to
+  // move and to filter, the decision under the thumb, the rest in sheets.
+  const narrow = useNarrow();
+  const [detailsOpen, setDetailsOpen] = useState(false);
   // Views, files and labels can be picked several at once (none: no filter); a record shows
   // when it matches any view, any file and any label picked.
   const [views, setViews] = useState<string[]>(["todo"]);
@@ -195,6 +216,16 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const editable = canReview(review.my_role);
   const admin = canEdit(review.my_role);
 
+  // The record that follows is read from its top: the window comes back to it when it was
+  // scrolled further down (a long abstract, a PDF, the buttons on a phone).
+  const articleRef = useRef<HTMLElement>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const toTop = useCallback(() => {
+    const el = articleRef.current;
+    const covered = stripRef.current?.getBoundingClientRect().bottom ?? 56;
+    if (el && el.getBoundingClientRect().top < covered) el.scrollIntoView({ block: "start" });
+  }, []);
+
   // Next and Previous go on to the next or previous page at the ends of the one loaded.
   const goto = useCallback((delta: number) => {
     if (!items.length) return;
@@ -207,7 +238,6 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   // The record on screen: its frame, the sheet a reviewer drags or swipes to decide (D-68)
   // and the decision bar under it. `away` is set while the card of the record on screen is
   // out of the window: the time of the list it was thrown from.
-  const articleRef = useRef<HTMLElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const swipe = useRef<SwipeHandle | null>(null);
@@ -225,10 +255,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
       const next = items[index + 1]?.id ?? items[index - 1]?.id ?? null;
       if (leavesList(["todo", "conflict"])) {
         setCurrent(next);
-        // The record that follows is read from its top: the window comes back to it when it
-        // was scrolled further down (a long abstract, a PDF, the buttons on a phone).
-        const el = articleRef.current;
-        if (next !== null && el && el.getBoundingClientRect().top < 56) el.scrollIntoView({ block: "start" });
+        if (next !== null) toTop();
       }
       // refresh() asks again for the review and for everything under its records, once: a
       // second invalidation here restarted each of those requests, and the server answered
@@ -289,10 +316,10 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
       label: (d) => swipeLive.current?.label(d) ?? "",
       canDrag: () => swipeLive.current?.can ?? false,
       leaves: () => swipeLive.current?.leaves ?? true,
-      // The sheet shows between the header of the application and the decision bar, where
-      // that bar holds to the bottom of the window.
+      // The sheet shows between the header of the application (on a phone, the strip under it)
+      // and the decision bar, where that bar holds to the bottom of the window.
       band: () => ({
-        top: document.querySelector("header")?.getBoundingClientRect().bottom ?? 0,
+        top: (stripRef.current ?? document.querySelector("header"))?.getBoundingClientRect().bottom ?? 0,
         bottom: barRef.current?.getBoundingClientRect().top ?? window.innerHeight,
       }),
       onDecide: (d) => swipeLive.current?.send(d) ?? false,
@@ -425,249 +452,94 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const fileLabel = imports.data?.find((i) => i.id === oneFile)?.filename;
   const fileInput = useRef<HTMLInputElement>(null);
 
-  return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_minmax(0,1fr)_240px] 2xl:grid-cols-[320px_minmax(0,1fr)_280px]">
-      <DecisionFlash flash={flash} onDone={clearFlash}
-                     undo={flash?.undo ? { label: t("undo"), hint: t("undoHint"), busy: undoing, run: takeBack } : undefined} />
-      {/* The views, the filters and the search of the list, then its order at the far end, in a
-          bar above the columns: the list keeps the height of its column for the records. */}
-      <div className="flex flex-wrap items-center gap-2 lg:col-span-3">
-        <MultiSelect className={BAR_ITEM} ariaLabel={t("viewFilter")} allLabel={t("views.all")} value={views}
-                     options={VIEWS[stage].filter((v) => v !== "all").map((v) => ({ value: v, label: t(`views.${v}`) }))}
-                     onChange={(v) => { setViews(v); setCurrent(null); }} />
-        {(imports.data?.length ?? 0) > 1 && (
-          <MultiSelect className={BAR_ITEM} ariaLabel={t("fileFilter")} allLabel={t("allFiles")} value={fileIds}
-                       options={imports.data!.map((i) => ({ value: i.id, label: `${i.filename}${i.source_db ? ` · ${i.source_db}` : ""}` }))}
-                       onChange={(v) => { setFileIds(v); setCurrent(null); }} />
-        )}
-        {!!labelList.data?.length && (
-          <MultiSelect className={BAR_ITEM} ariaLabel={t("labelFilter")} allLabel={t("allLabels")} value={labelFilter}
-                       options={labelList.data.map((l) => ({ value: l.label, label: `${l.label} (${l.n})` }))}
-                       onChange={(v) => { setLabelFilter(v); setCurrent(null); }} />
-        )}
-        <div className="relative w-full sm:min-w-52 sm:max-w-80 sm:flex-[1.6]">
-          <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-          <Input className="px-8" placeholder={t("search")} value={search} onChange={(e) => { setSearch(e.target.value); setCurrent(null); }} />
-          {search && (
-            <button type="button" aria-label={t("clearSearch")} title={t("clearSearch")} onClick={() => { setSearch(""); setCurrent(null); }}
-                    className="absolute right-1.5 top-1.5 inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
-              <X className="size-3.5" />
-            </button>
-          )}
-        </div>
-        <Select value={sort} onValueChange={(v: string) => { setSort(v); setCurrent(null); }}>
-          <SelectTrigger aria-label={t("sortLabel")} title={t("sortLabel")} className="justify-start gap-2 sm:min-w-44 sm:max-w-60 sm:flex-1 lg:ml-auto [&>span]:flex-1 [&>span]:text-left">
-            <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /><SelectValue />
-          </SelectTrigger>
-          <SelectContent>{SORTS[stage].map((s) => <SelectItem key={s} value={s}>{t(`sort.${s}`)}</SelectItem>)}</SelectContent>
-        </Select>
-      </div>
-      {/* Queue: as tall as the window allows and never less than about five records, the page
-          scrolling instead when the window is short (zoomed in, small screen). It stays in view
-          under the app header while the page scrolls, when the window is tall enough to hold it. */}
-      <aside className="flex max-h-[max(calc(100vh_-_17rem),28rem)] flex-col rounded-lg border border-border bg-card lg:self-start lg:[@media(min-height:34rem)]:sticky lg:[@media(min-height:34rem)]:top-[4.5rem]">
-        <div className="space-y-2 border-b border-border p-3">
-          {!!kwFilter.length && (
-            <div className="rounded-lg border border-border bg-muted/40 p-2 text-xs">
-              <p className="text-[11px] text-muted-foreground">{t("kwFilterTitle")}</p>
-              <ul className="mt-1.5 flex flex-wrap gap-1.5">
-                {kwFilter.map((k) => (
-                  <li key={k} className="inline-flex max-w-full items-center gap-1 rounded-md bg-brand-50 pl-1.5 text-brand-800 dark:bg-brand-950 dark:text-brand-200">
-                    <span className="truncate">{k}</span>
-                    <button type="button" aria-label={t("kwRemove", { keyword: k })} title={t("kwRemove", { keyword: k })} onClick={() => togglePick(k)}
-                            className="rounded-r-md px-1 py-0.5 hover:bg-black/10"><X className="size-3" /></button>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                {kwFilter.length > 1 ? (
-                  <div role="group" aria-label={t("kwModeLabel")} className="inline-flex rounded-md border border-border bg-card p-0.5">
-                    {(["all", "any"] as const).map((m) => (
-                      <button key={m} type="button" aria-pressed={kwMode === m} onClick={() => { setKwMode(m); setCurrent(null); }}
-                              className={cn("rounded px-2 py-0.5", kwMode === m ? "bg-brand-600 text-white" : "text-muted-foreground hover:text-foreground")}>
-                        {t(m === "all" ? "kwModeAll" : "kwModeAny")}
-                      </button>
-                    ))}
-                  </div>
-                ) : <span className="text-muted-foreground">{t("kwFilterMore")}</span>}
-                <button type="button" onClick={showAll} className="font-medium text-primary underline-offset-4 hover:underline">{t("showAll")}</button>
-              </div>
-            </div>
-          )}
-          <div>
-            <Progress value={stageStats.pool ? Math.round((stageStats.my_done / stageStats.pool) * 100) : 0} />
-            <p className="mt-1 text-xs text-muted-foreground">{t("progress", { done: stageStats.my_done, total: stageStats.pool })}{stageStats.my_seconds ? ` · ${formatDuration(stageStats.my_seconds)}` : ""}{stageStats.not_retrieved ? ` · ${t("progressNotRetrieved", { n: stageStats.not_retrieved })}` : ""}</p>
-          </div>
-        </div>
-        {/* relative: the texts for screen readers on the marks (absolutely positioned) scroll
-            with the list. Without it they keep their place in the full list, outside its
-            scrolling box, and the page scrolls far below its content. */}
-        <ol className={cn("scrollbar-thin relative flex-1 overflow-y-auto p-1.5 transition-opacity", page.isPlaceholderData && "opacity-60")}>
-          {offset > 0 && (
-            <li><button type="button" onClick={() => pageTo(Math.max(0, offset - PAGE), true)} className="w-full rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium text-primary hover:bg-muted">{t("pagePrev", { n: Math.min(PAGE, offset) })}</button></li>
-          )}
-          {items.map((r, i) => (
-            <li key={r.id}>
-              <button onClick={() => setCurrent(r.id)} className={cn("w-full rounded-lg px-2.5 py-2 text-left transition-colors", r.id === rec?.id ? "bg-brand-50 dark:bg-brand-950" : "hover:bg-muted")}>
-                <p className="line-clamp-2 text-xs font-medium leading-snug">{r.title ? <Highlight text={r.title} search={search} /> : t("untitled")}</p>
-                <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <span>{offset + i + 1}</span>{r.year && <span>· {r.year}</span>}
-                  {r.ai && (
-                    <span title={t("aiListMark", { decision: c(`decision.${r.ai.decision}` as "decision.include") })}
-                          className={cn("inline-flex", r.ai.decision === "include" && "text-include", r.ai.decision === "maybe" && "text-maybe", r.ai.decision === "exclude" && "text-exclude")}>
-                      <Bot className="size-3" aria-hidden /><span className="sr-only">{t("aiListMark", { decision: c(`decision.${r.ai.decision}` as "decision.include") })}</span>
-                    </span>
-                  )}
-                  {r.learned && !r.my_decision && (
-                    <span title={t("learnedListMark", { decision: c(`decision.${r.learned.decision}` as "decision.include") })}
-                          className={cn("inline-flex", r.learned.decision === "include" && "text-include", r.learned.decision === "maybe" && "text-maybe", r.learned.decision === "exclude" && "text-exclude")}>
-                      <Lightbulb className="size-3" aria-hidden /><span className="sr-only">{t("learnedListMark", { decision: c(`decision.${r.learned.decision}` as "decision.include") })}</span>
-                    </span>
-                  )}
-                  {r.my_decision && <span className={cn("ml-auto size-2 rounded-full", r.my_decision.decision === "include" && "bg-include", r.my_decision.decision === "maybe" && "bg-maybe", r.my_decision.decision === "exclude" && "bg-exclude")} />}
-                  {r.has_pdf && <FileText className="size-3" />}
-                </p>
+  const decisionWord = (d: string) => c(`decision.${d}` as "decision.include");
+  const viewOptions = VIEWS[stage].filter((v) => v !== "all").map((v) => ({ value: v, label: t(`views.${v}`) }));
+  const fileOptions = (imports.data ?? []).map((i) => ({ value: i.id, label: `${i.filename}${i.source_db ? ` · ${i.source_db}` : ""}` }));
+  const labelOptions = (labelList.data ?? []).map((l) => ({ value: l.label, label: `${l.label} (${l.n})` }));
+  const pickViews = (v: string[]) => { setViews(v); setCurrent(null); };
+  const pickFiles = (v: string[]) => { setFileIds(v); setCurrent(null); };
+  const pickLabels = (v: string[]) => { setLabelFilter(v); setCurrent(null); };
+  const progress = (
+    <div>
+      <Progress className={cn(narrow && "h-1.5")} value={stageStats.pool ? Math.round((stageStats.my_done / stageStats.pool) * 100) : 0} />
+      <p className="mt-1 text-xs text-muted-foreground">{t("progress", { done: stageStats.my_done, total: stageStats.pool })}{stageStats.my_seconds ? ` · ${formatDuration(stageStats.my_seconds)}` : ""}{stageStats.not_retrieved ? ` · ${t("progressNotRetrieved", { n: stageStats.not_retrieved })}` : ""}</p>
+    </div>
+  );
+  // The keywords the list is filtered by: at the head of the list, or in the filters on a phone.
+  const pickedKeywords = !!kwFilter.length && (
+    <div className="rounded-lg border border-border bg-muted/40 p-2 text-xs">
+      <p className="text-[11px] text-muted-foreground">{t("kwFilterTitle")}</p>
+      <ul className="mt-1.5 flex flex-wrap gap-1.5">
+        {kwFilter.map((k) => (
+          <li key={k} className="inline-flex max-w-full items-center gap-1 rounded-md bg-brand-50 pl-1.5 text-brand-800 dark:bg-brand-950 dark:text-brand-200">
+            <span className="truncate">{k}</span>
+            <button type="button" aria-label={t("kwRemove", { keyword: k })} title={t("kwRemove", { keyword: k })} onClick={() => togglePick(k)}
+                    className="rounded-r-md px-1 py-0.5 hover:bg-black/10"><X className="size-3" /></button>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        {kwFilter.length > 1 ? (
+          <div role="group" aria-label={t("kwModeLabel")} className="inline-flex rounded-md border border-border bg-card p-0.5">
+            {(["all", "any"] as const).map((m) => (
+              <button key={m} type="button" aria-pressed={kwMode === m} onClick={() => { setKwMode(m); setCurrent(null); }}
+                      className={cn("rounded px-2 py-0.5", kwMode === m ? "bg-brand-600 text-white" : "text-muted-foreground hover:text-foreground")}>
+                {t(m === "all" ? "kwModeAll" : "kwModeAny")}
               </button>
-            </li>
-          ))}
-          {offset + items.length < total && (
-            <li><button type="button" onClick={() => pageTo(offset + PAGE)} className="w-full rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium text-primary hover:bg-muted">{t("pageNext", { n: Math.min(PAGE, total - offset - items.length) })}</button></li>
-          )}
-          {page.isLoading && <li className="p-3 text-xs text-muted-foreground">{c("loading")}</li>}
-          {!page.isLoading && !items.length && <li className="p-3 text-xs text-muted-foreground">{onlyTodo ? t("allDone") : t("empty")}</li>}
-        </ol>
-        <div className="flex items-center justify-between border-t border-border p-2 text-xs text-muted-foreground">
-          <Button size="xs" variant="ghost" onClick={() => goto(-1)} disabled={offset + index <= 0}><ChevronLeft />{c("previous")}</Button>
-          <span>{items.length ? `${offset + index + 1} / ${total || items.length}` : "0"}</span>
-          <Button size="xs" variant="ghost" onClick={() => goto(1)} disabled={offset + index >= total - 1}>{c("next")}<ChevronRight /></Button>
-        </div>
-      </aside>
-
-      {/* Reading pane */}
-      <section className="min-w-0 space-y-5">
-        {!rec ? (
-          <EmptyState icon={onlyTodo ? <Check /> : <Search />} title={onlyTodo ? t("allDone") : t("empty")} />
-        ) : (
-          <article ref={articleRef} className="scroll-mt-20 rounded-lg border border-border bg-card">
-            {/* The sheet of the record: what a reviewer drags or swipes to decide (D-68), by
-                anything but its text and its controls, or by the grip at its top, which takes
-                every direction on a touch screen. The decision bar stays outside it. */}
-            <div ref={sheetRef} data-swipe={editable ? "" : undefined}>
-              {editable && (
-                <div data-swipe-grip="" aria-hidden title={t("swipeHint")} className="group flex h-6 items-center justify-center">
-                  <span className="h-1 w-10 rounded-full bg-border transition-colors group-hover:bg-muted-foreground/50" />
-                </div>
-              )}
-              {/* Keyed by the record: the one that takes the place of another settles in (D-67). */}
-              <div key={rec.id} className={cn("record-enter px-6 pb-6", editable ? "pt-0" : "pt-6")}>
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  {rec.year && <Badge variant="brand">{rec.year}</Badge>}
-                  {rec.journal && <Badge variant="secondary">{rec.journal}</Badge>}
-                  {rec.source_db && <Badge variant="secondary">{rec.source_db}</Badge>}
-                  <StatusBadge status={stage === "ta" ? rec.ta_status : rec.ft_status} label={c(`decision.${stage === "ta" ? rec.ta_status : rec.ft_status}` as "decision.pending")} />
-                  {rec.doi && <a className="ml-auto inline-flex items-center gap-1 text-primary hover:underline" href={`https://doi.org/${rec.doi}`} target="_blank" rel="noreferrer">doi:{rec.doi}<ExternalLink className="size-3" /></a>}
-                </div>
-                <h2 className="font-display mt-3 text-2xl font-semibold leading-snug"><Highlight text={rec.title} include={inc} exclude={exc} search={search} /></h2>
-                <p className="mt-1 text-sm text-muted-foreground"><Highlight text={rec.authors} search={search} /></p>
-                <div data-swipe-text="" className="mt-5 max-w-[92ch] text-[15px] leading-relaxed">
-                  {rec.abstract ? <Highlight text={rec.abstract} include={inc} exclude={exc} search={search} /> : <span className="italic text-muted-foreground">{t("noAbstract")}</span>}
-                </div>
-                {rec.keywords && <p className="mt-4 max-w-[92ch] text-xs text-muted-foreground"><span className="font-medium">{t("keywords")}:</span> <Highlight text={rec.keywords} search={search} /></p>}
-                {rec.ai && (
-                  <div className="mt-5 flex items-start gap-3 rounded-lg border border-conflict/20 bg-conflict-bg/60 p-3 text-sm">
-                    <Bot className="mt-0.5 size-4 shrink-0 text-conflict" />
-                    <div className="min-w-0">
-                      <p><span className="font-medium text-conflict">{t("aiSuggests")}</span> <b>{c(`decision.${rec.ai.decision}` as "decision.include")}</b> <span className="text-muted-foreground">({Math.round(rec.ai.confidence * 100)}%)</span>{rec.ai.reason && <span className="text-muted-foreground"> · {rec.ai.reason}</span>}</p>
-                      <p className="mt-0.5 text-muted-foreground">{rec.ai.rationale}</p>
-                    </div>
-                    {editable && !rec.my_decision && <Button size="xs" variant="outline" className="ml-auto shrink-0" onClick={() => { setReason(rec.ai?.reason ?? ""); send(rec.ai!.decision); }}>{t("acceptAi")}</Button>}
-                  </div>
-                )}
-                {/* Your suggestion learned from your own decisions (D-54), beside the AI's. */}
-                {rec.learned && (
-                  <div className={cn("flex items-start gap-3 rounded-lg border border-brand-200 bg-brand-50/60 p-3 text-sm dark:border-brand-900 dark:bg-brand-950/40", rec.ai ? "mt-2" : "mt-5")}>
-                    <Lightbulb className="mt-0.5 size-4 shrink-0 text-brand-600" />
-                    <p className="min-w-0"><span className="font-medium text-brand-700 dark:text-brand-300">{t("learnedSuggests")}</span> <b>{c(`decision.${rec.learned.decision}` as "decision.include")}</b> <span className="text-muted-foreground">({t("learnedScore", { n: Math.round(rec.learned.score * 100) })})</span>{rec.learned.reason && <span className="text-muted-foreground"> · {rec.learned.reason}</span>}</p>
-                  </div>
-                )}
-                {(rec.decisions.length > 0 || (required > 1 && review.settings.blind && !admin)) && (
-                  <div className="mt-4 space-y-1 text-xs text-muted-foreground">
-                    {rec.decisions.map((d) => (
-                      <p key={d.reviewer}><span className="font-medium text-foreground">{d.reviewer === me?.id ? t("yourDecision") : d.name}</span>: {c(`decision.${d.decision}` as "decision.include")}{d.reason && ` · ${d.reason}`}{d.note && ` · “${d.note}”`}</p>
-                    ))}
-                    {review.settings.blind && !admin && required > 1 && <p className="italic">{t("others")}: {t("blindHidden")}</p>}
-                  </div>
-                )}
-              </div>
-
-              {stage === "ft" && (
-                <div className="border-t border-border bg-muted/30 p-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium">{t("fullText")}</span>
-                    <input ref={fileInput} type="file" accept="application/pdf" className="hidden"
-                           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pdfUpload.mutate({ id: rec.id, file: f }); }} />
-                    {rec.has_pdf ? (
-                      <>
-                        <Button size="sm" variant="outline" asChild><a href={api.url(`/reviews/${rid}/records/${rec.id}/pdf?v=${pdfVersion}`)} target="_blank" rel="noreferrer"><FileText />{t("openPdf")}</a></Button>
-                        {editable && <Button size="sm" variant="ghost" onClick={() => fileInput.current?.click()} disabled={pdfUpload.isPending}><Upload />{t("replacePdf")}</Button>}
-                        {editable && <Button size="sm" variant="ghost" onClick={() => window.confirm(t("removePdfConfirm")) && pdfRemove.mutate(rec.id)} disabled={pdfRemove.isPending}><XCircle />{t("removePdf")}</Button>}
-                      </>
-                    ) : (
-                      <>
-                        <Button size="sm" variant="outline" onClick={() => fileInput.current?.click()} disabled={pdfUpload.isPending}><Upload />{t("uploadPdf")}</Button>
-                        {rec.doi && <Button size="sm" variant="outline" onClick={() => pdfFetch.mutate(rec.id)} disabled={pdfFetch.isPending}><Search />{t("fetchPdf")}</Button>}
-                        <Button size="sm" variant={rec.pdf_status === "not_retrieved" ? "secondary" : "ghost"} onClick={() => notRetrieved.mutate(rec.id)}><XCircle />{rec.pdf_status === "not_retrieved" ? t("notRetrievedOn") : t("notRetrieved")}</Button>
-                      </>
-                    )}
-                  </div>
-                  {rec.has_pdf && <iframe title="pdf" src={api.url(`/reviews/${rid}/records/${rec.id}/pdf?v=${pdfVersion}`)} className="mt-3 h-[620px] w-full rounded-lg border border-border bg-white" />}
-                  {!rec.has_pdf && rec.pdf_status !== "not_retrieved" && <p className="mt-2 text-xs text-muted-foreground">{t("noPdf")}</p>}
-                </div>
-              )}
-            </div>
-
-            {/* The decision stays in reach: its bar holds to the bottom of the window while the
-                record runs below it, on a window tall enough to leave room for reading. */}
-            {editable && (
-              <div ref={barRef} className="z-10 space-y-3 rounded-b-lg border-t border-border bg-card p-4 md:[@media(min-height:36rem)]:sticky md:[@media(min-height:36rem)]:bottom-0">
-                {/* One column below the md width: without it a long exclusion reason widened
-                    the grid, and the page with it. */}
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                  {/* "No reason" empties the field, so an exclusion can go without one (even when
-                      the AI had proposed one). */}
-                  <Select value={reason} onValueChange={(v) => setReason(v === NO_REASON ? "" : v)}>
-                    <SelectTrigger><SelectValue placeholder={t("reason")} /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NO_REASON} className="text-muted-foreground">{t("noReason")}</SelectItem>
-                      {review.criteria.exclusion_reasons.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <div className="relative"><Tag className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" /><Input className="pl-8" placeholder={`${t("labels")} (${t("labelsHint")})`} value={labels} onChange={(e) => setLabels(e.target.value)} /></div>
-                  <Textarea className="min-h-9 md:h-9" placeholder={t("addNote")} value={note} onChange={(e) => setNote(e.target.value)} />
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="include" onClick={() => send("include")} disabled={sending}>{c("decision.include")}<Kbd>I</Kbd></Button>
-                  <Button variant="maybe" onClick={() => send("maybe")} disabled={sending}>{c("decision.maybe")}<Kbd>M</Kbd></Button>
-                  <Button variant="exclude" onClick={() => send("exclude")} disabled={sending}>{c("decision.exclude")}<Kbd>E</Kbd></Button>
-                  {rec.my_decision && <Button variant="ghost" size="sm" onClick={() => clear.mutate(rec.id)}>{t("clearDecision")}</Button>}
-                  {admin && (stage === "ta" ? rec.ta_status : rec.ft_status) === "conflict" && (
-                    <div className="ml-auto flex items-center gap-1 text-xs"><span className="text-muted-foreground">{t("consensus")}:</span>
-                      {["include", "maybe", "exclude"].map((d) => <Button key={d} size="xs" variant="outline" onClick={() => send(d, { consensus: true })}>{c(`decision.${d}` as "decision.include")}</Button>)}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </article>
-        )}
-        {/* The highlight keywords, under the record they mark and across the width of the
-            column: at the end of the rail they sat far below it. */}
-        <KeywordsCard review={review} counts={kw.data} editable={admin} picked={kwFilter} onPick={togglePick} onChanged={refresh}
-                      search={oneFile && fileLabel ? { importId: oneFile, label: fileLabel } : undefined} />
-      </section>
-
-      {/* Rail: what acts on the list first, the reminders last. */}
-      <aside className="space-y-4">
+            ))}
+          </div>
+        ) : <span className="text-muted-foreground">{t("kwFilterMore")}</span>}
+        <button type="button" onClick={showAll} className="font-medium text-primary underline-offset-4 hover:underline">{t("showAll")}</button>
+      </div>
+    </div>
+  );
+  const searchBox = (className?: string) => (
+    <div className={cn("relative", className)}>
+      <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Input className={cn("px-8", narrow && "h-11 text-base")} placeholder={t("search")} value={search} onChange={(e) => { setSearch(e.target.value); setCurrent(null); }} />
+      {search && (
+        <button type="button" aria-label={t("clearSearch")} title={t("clearSearch")} onClick={() => { setSearch(""); setCurrent(null); }}
+                className="absolute right-1.5 top-1/2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+          <X className="size-3.5" />
+        </button>
+      )}
+    </div>
+  );
+  const sortSelect = (className?: string) => (
+    <Select value={sort} onValueChange={(v: string) => { setSort(v); setCurrent(null); }}>
+      <SelectTrigger aria-label={t("sortLabel")} title={t("sortLabel")} className={cn("justify-start gap-2 [&>span]:flex-1 [&>span]:text-left", className)}>
+        <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /><SelectValue />
+      </SelectTrigger>
+      <SelectContent>{SORTS[stage].map((s) => <SelectItem key={s} value={s}>{t(`sort.${s}`)}</SelectItem>)}</SelectContent>
+    </Select>
+  );
+  // What goes with a decision, typed before it: beside the buttons, or in a sheet on a phone.
+  const reasonSelect = (className?: string) => (
+    // "No reason" empties the field, so an exclusion can go without one (even when the AI had
+    // proposed one).
+    <Select value={reason} onValueChange={(v) => setReason(v === NO_REASON ? "" : v)}>
+      <SelectTrigger aria-label={t("reason")} className={className}><SelectValue placeholder={t("reason")} /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value={NO_REASON} className="text-muted-foreground">{t("noReason")}</SelectItem>
+        {review.criteria.exclusion_reasons.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+  const labelsInput = (className?: string) => (
+    <div className="relative"><Tag className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input className={cn("pl-8", className)} placeholder={`${t("labels")} (${t("labelsHint")})`} value={labels} onChange={(e) => setLabels(e.target.value)} /></div>
+  );
+  const status = (stage === "ta" ? rec?.ta_status : rec?.ft_status) ?? "pending";
+  const consensus = admin && status === "conflict" && (
+    <div className={cn("flex items-center gap-1 text-xs", narrow ? "flex-wrap" : "ml-auto")}><span className="text-muted-foreground">{t("consensus")}:</span>
+      {["include", "maybe", "exclude"].map((d) => <Button key={d} size={narrow ? "sm" : "xs"} variant="outline" onClick={() => send(d, { consensus: true })}>{decisionWord(d)}</Button>)}
+    </div>
+  );
+  const keywords = (
+    <KeywordsCard review={review} counts={kw.data} editable={admin} picked={kwFilter} onPick={togglePick} onChanged={refresh}
+                  search={oneFile && fileLabel ? { importId: oneFile, label: fileLabel } : undefined} />
+  );
+  const panels = (
+    <>
         {/* The PDFs of many studies at once, each sent to the study it belongs to (D-55). */}
         {editable && stage === "ft" && (
           <div className="rounded-lg border border-border bg-card p-4">
@@ -726,10 +598,297 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
         </div>
         <div className="rounded-lg border border-border bg-card p-4">
           <p className="text-[13px] font-semibold">{t("shortcuts")}</p>
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("shortcutList")}</p>
+          {!narrow && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("shortcutList")}</p>}
           {editable && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("swipeList")}</p>}
         </div>
-      </aside>
+    </>
+  );
+  // How many filters hold besides the views, whose names are on the button of the filters.
+  const nFilters = [fileIds.length, labelFilter.length, kwFilter.length, search.trim().length].filter(Boolean).length;
+  const resetFilters = () => { setViews(["todo"]); setFileIds([]); setLabelFilter([]); setKwFilter([]); setSearch(""); setSort("import"); setCurrent(null); };
+  const typedDetails = [reason && t("reasonShort", { reason }), labels.trim(), note.trim() && `“${note.trim()}”`].filter(Boolean).join(" · ");
+
+  return (
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_minmax(0,1fr)_240px] 2xl:grid-cols-[320px_minmax(0,1fr)_280px]">
+      <DecisionFlash flash={flash} onDone={clearFlash}
+                     undo={flash?.undo ? { label: t("undo"), hint: t("undoHint"), busy: undoing, run: takeBack } : undefined} />
+      {/* The views, the filters and the search of the list, then its order at the far end, in a
+          bar above the columns: the list keeps the height of its column for the records. */}
+      {!narrow && (
+        <div className="flex flex-wrap items-center gap-2 lg:col-span-3">
+          <MultiSelect className={BAR_ITEM} ariaLabel={t("viewFilter")} allLabel={t("views.all")} value={views} options={viewOptions} onChange={pickViews} />
+          {fileOptions.length > 1 && <MultiSelect className={BAR_ITEM} ariaLabel={t("fileFilter")} allLabel={t("allFiles")} value={fileIds} options={fileOptions} onChange={pickFiles} />}
+          {!!labelOptions.length && <MultiSelect className={BAR_ITEM} ariaLabel={t("labelFilter")} allLabel={t("allLabels")} value={labelFilter} options={labelOptions} onChange={pickLabels} />}
+          {searchBox("w-full sm:min-w-52 sm:max-w-80 sm:flex-[1.6]")}
+          {sortSelect("sm:min-w-44 sm:max-w-60 sm:flex-1 lg:ml-auto")}
+        </div>
+      )}
+      {/* On a phone (D-74): how far one is, then a strip that stays under the header, to go from
+          a record to the next without deciding and to open the filters. The message of a
+          decision shows over the strip, never over the card. */}
+      {narrow && progress}
+      {narrow && (
+        <div ref={stripRef} className="sticky top-14 z-20 -mx-4 -my-3 flex h-12 items-center justify-between gap-3 bg-background px-3 sm:-mx-6 sm:px-5">
+          <div className="flex items-center text-sm tabular-nums text-muted-foreground">
+            <Button size="icon" variant="ghost" className="size-10" aria-label={c("previous")} onClick={() => { goto(-1); toTop(); }} disabled={offset + index <= 0}><ChevronLeft /></Button>
+            <span className={cn(page.isPlaceholderData && "opacity-60")}>{items.length ? `${offset + index + 1} / ${total || items.length}` : "0"}</span>
+            <Button size="icon" variant="ghost" className="size-10" aria-label={c("next")} onClick={() => { goto(1); toTop(); }} disabled={offset + index >= total - 1}><ChevronRight /></Button>
+          </div>
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="outline" className="h-10 min-w-0 rounded-full" aria-label={t("filters")}>
+                <SlidersHorizontal /><span className="min-w-0 truncate">{views.length ? viewOptions.filter((o) => views.includes(o.value)).map((o) => o.label).join(", ") : t("views.all")}</span>
+                {nFilters > 0 && <span className="shrink-0 rounded-full bg-brand-600 px-1.5 text-[11px] font-semibold tabular-nums leading-[1.125rem] text-white">{nFilters}</span>}
+              </Button>
+            </SheetTrigger>
+            <SheetContent title={t("filters")} closeLabel={c("close")}
+                          footer={(
+                            <>
+                              <Button variant="ghost" className="h-11" onClick={resetFilters}>{t("filtersReset")}</Button>
+                              <SheetClose asChild><Button className="h-11 min-w-0 flex-1">{t("filtersShow", { n: total })}</Button></SheetClose>
+                            </>
+                          )}>
+              <div className="space-y-5">
+                {searchBox()}
+                {pickedKeywords}
+                <Chips label={t("viewFilter")} allLabel={t("views.all")} options={viewOptions} value={views} onChange={pickViews} />
+                {fileOptions.length > 1 && <Chips label={t("fileFilter")} allLabel={t("allFiles")} options={fileOptions} value={fileIds} onChange={pickFiles} />}
+                {!!labelOptions.length && <Chips label={t("labelFilter")} allLabel={t("allLabels")} options={labelOptions} value={labelFilter} onChange={pickLabels} />}
+                <div>
+                  <p className="mb-2 text-xs font-medium text-muted-foreground">{t("sortLabel")}</p>
+                  {sortSelect("h-11")}
+                </div>
+              </div>
+            </SheetContent>
+          </Sheet>
+        </div>
+      )}
+      {/* Queue: as tall as the window allows and never less than about five records, the page
+          scrolling instead when the window is short (zoomed in, small screen). It stays in view
+          under the app header while the page scrolls, when the window is tall enough to hold it.
+          Not on a phone, where it stood between the filters and the record to decide (D-74). */}
+      {!narrow && <aside className="flex max-h-[max(calc(100vh_-_17rem),28rem)] flex-col rounded-lg border border-border bg-card lg:self-start lg:[@media(min-height:34rem)]:sticky lg:[@media(min-height:34rem)]:top-[4.5rem]">
+        <div className="space-y-2 border-b border-border p-3">
+          {pickedKeywords}
+          {progress}
+        </div>
+        {/* relative: the texts for screen readers on the marks (absolutely positioned) scroll
+            with the list. Without it they keep their place in the full list, outside its
+            scrolling box, and the page scrolls far below its content. */}
+        <ol className={cn("scrollbar-thin relative flex-1 overflow-y-auto p-1.5 transition-opacity", page.isPlaceholderData && "opacity-60")}>
+          {offset > 0 && (
+            <li><button type="button" onClick={() => pageTo(Math.max(0, offset - PAGE), true)} className="w-full rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium text-primary hover:bg-muted">{t("pagePrev", { n: Math.min(PAGE, offset) })}</button></li>
+          )}
+          {items.map((r, i) => (
+            <li key={r.id}>
+              <button onClick={() => setCurrent(r.id)} className={cn("w-full rounded-lg px-2.5 py-2 text-left transition-colors", r.id === rec?.id ? "bg-brand-50 dark:bg-brand-950" : "hover:bg-muted")}>
+                <p className="line-clamp-2 text-xs font-medium leading-snug">{r.title ? <Highlight text={r.title} search={search} /> : t("untitled")}</p>
+                <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <span>{offset + i + 1}</span>{r.year && <span>· {r.year}</span>}
+                  {r.ai && (
+                    <span title={t("aiListMark", { decision: c(`decision.${r.ai.decision}` as "decision.include") })}
+                          className={cn("inline-flex", r.ai.decision === "include" && "text-include", r.ai.decision === "maybe" && "text-maybe", r.ai.decision === "exclude" && "text-exclude")}>
+                      <Bot className="size-3" aria-hidden /><span className="sr-only">{t("aiListMark", { decision: c(`decision.${r.ai.decision}` as "decision.include") })}</span>
+                    </span>
+                  )}
+                  {r.learned && !r.my_decision && (
+                    <span title={t("learnedListMark", { decision: c(`decision.${r.learned.decision}` as "decision.include") })}
+                          className={cn("inline-flex", r.learned.decision === "include" && "text-include", r.learned.decision === "maybe" && "text-maybe", r.learned.decision === "exclude" && "text-exclude")}>
+                      <Lightbulb className="size-3" aria-hidden /><span className="sr-only">{t("learnedListMark", { decision: c(`decision.${r.learned.decision}` as "decision.include") })}</span>
+                    </span>
+                  )}
+                  {r.my_decision && <span className={cn("ml-auto size-2 rounded-full", r.my_decision.decision === "include" && "bg-include", r.my_decision.decision === "maybe" && "bg-maybe", r.my_decision.decision === "exclude" && "bg-exclude")} />}
+                  {r.has_pdf && <FileText className="size-3" />}
+                </p>
+              </button>
+            </li>
+          ))}
+          {offset + items.length < total && (
+            <li><button type="button" onClick={() => pageTo(offset + PAGE)} className="w-full rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium text-primary hover:bg-muted">{t("pageNext", { n: Math.min(PAGE, total - offset - items.length) })}</button></li>
+          )}
+          {page.isLoading && <li className="p-3 text-xs text-muted-foreground">{c("loading")}</li>}
+          {!page.isLoading && !items.length && <li className="p-3 text-xs text-muted-foreground">{onlyTodo ? t("allDone") : t("empty")}</li>}
+        </ol>
+        <div className="flex items-center justify-between border-t border-border p-2 text-xs text-muted-foreground">
+          <Button size="xs" variant="ghost" onClick={() => goto(-1)} disabled={offset + index <= 0}><ChevronLeft />{c("previous")}</Button>
+          <span>{items.length ? `${offset + index + 1} / ${total || items.length}` : "0"}</span>
+          <Button size="xs" variant="ghost" onClick={() => goto(1)} disabled={offset + index >= total - 1}>{c("next")}<ChevronRight /></Button>
+        </div>
+      </aside>}
+
+      {/* Reading pane */}
+      <section className="min-w-0 space-y-5">
+        {!rec && page.isLoading ? (
+          <p className="p-6 text-center text-sm text-muted-foreground">{c("loading")}</p>
+        ) : !rec ? (
+          <EmptyState icon={onlyTodo ? <Check /> : <Search />} title={onlyTodo ? t("allDone") : t("empty")} />
+        ) : (
+          <article ref={articleRef} className={cn("rounded-lg border border-border bg-card", narrow ? "scroll-mt-[6.75rem]" : "scroll-mt-20")}>
+            {/* The sheet of the record: what a reviewer drags or swipes to decide (D-68), by
+                anything but its text and its controls, or by the grip at its top, which takes
+                every direction on a touch screen. The decision bar stays outside it. */}
+            <div ref={sheetRef} data-swipe={editable ? "" : undefined}>
+              {editable && (
+                <div data-swipe-grip="" aria-hidden title={t("swipeHint")} className="group flex h-6 items-center justify-center">
+                  <span className="h-1 w-10 rounded-full bg-border transition-colors group-hover:bg-muted-foreground/50" />
+                </div>
+              )}
+              {/* Keyed by the record: the one that takes the place of another settles in (D-67). */}
+              <div key={rec.id} className={cn("record-enter", narrow ? "px-4 pb-5" : "px-6 pb-6", editable ? "pt-0" : narrow ? "pt-4" : "pt-6")}>
+                {/* On a phone, without the list and its marks, the card says what was decided or
+                    is suggested for the record before anything else (D-74). As in the list, the
+                    learned suggestion goes once you have decided. */}
+                {narrow && (rec.my_decision || rec.ai || rec.learned) && (
+                  <div data-suggestions="" className="mb-3 flex flex-wrap gap-1.5">
+                    {rec.my_decision && <DecisionChip decision={rec.my_decision.decision} icon={<UserRound aria-hidden />}>{t("myDecisionChip", { decision: decisionWord(rec.my_decision.decision) })}</DecisionChip>}
+                    {rec.ai && <DecisionChip decision={rec.ai.decision} icon={<Bot aria-hidden />}>{t("aiChip", { decision: decisionWord(rec.ai.decision), n: Math.round(rec.ai.confidence * 100) })}</DecisionChip>}
+                    {rec.learned && !rec.my_decision && <DecisionChip decision={rec.learned.decision} icon={<Lightbulb aria-hidden />}>{t("learnedListMark", { decision: decisionWord(rec.learned.decision) })}</DecisionChip>}
+                  </div>
+                )}
+                {!narrow && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    {rec.year && <Badge variant="brand">{rec.year}</Badge>}
+                    {rec.journal && <Badge variant="secondary">{rec.journal}</Badge>}
+                    {rec.source_db && <Badge variant="secondary">{rec.source_db}</Badge>}
+                    <StatusBadge status={status} label={decisionWord(status)} />
+                    {rec.doi && <a className="ml-auto inline-flex items-center gap-1 text-primary hover:underline" href={`https://doi.org/${rec.doi}`} target="_blank" rel="noreferrer">doi:{rec.doi}<ExternalLink className="size-3" /></a>}
+                  </div>
+                )}
+                <h2 className={cn("font-display font-semibold leading-snug", narrow ? "text-xl" : "mt-3 text-2xl")}><Highlight text={rec.title} include={inc} exclude={exc} search={search} /></h2>
+                <p className="mt-1 text-sm text-muted-foreground"><Highlight text={rec.authors} search={search} /></p>
+                {/* The year and the sources on a line of text: as badges they pushed the title and
+                    the abstract down the screen of a phone. The status shows once there is one. */}
+                {narrow && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                    <span className="min-w-0 break-words">{[rec.year, rec.journal, rec.source_db].filter(Boolean).join(" · ")}</span>
+                    {status !== "pending" && <StatusBadge status={status} label={decisionWord(status)} />}
+                  </div>
+                )}
+                <div data-swipe-text="" className="mt-4 max-w-[92ch] lg:mt-5 text-[15px] leading-relaxed">
+                  {rec.abstract ? <Highlight text={rec.abstract} include={inc} exclude={exc} search={search} /> : <span className="italic text-muted-foreground">{t("noAbstract")}</span>}
+                </div>
+                {rec.keywords && <p className="mt-4 max-w-[92ch] text-xs text-muted-foreground"><span className="font-medium">{t("keywords")}:</span> <Highlight text={rec.keywords} search={search} /></p>}
+                {narrow && rec.doi && <a className="mt-4 flex items-center gap-1 text-xs text-primary hover:underline" href={`https://doi.org/${rec.doi}`} target="_blank" rel="noreferrer"><span className="min-w-0 truncate">doi:{rec.doi}</span><ExternalLink className="size-3 shrink-0" /></a>}
+                {rec.ai && (
+                  <div className={cn("mt-5 flex items-start gap-3 rounded-lg border border-conflict/20 bg-conflict-bg/60 p-3 text-sm", narrow && "flex-wrap")}>
+                    <Bot className="mt-0.5 size-4 shrink-0 text-conflict" />
+                    <div className={cn("min-w-0", narrow && "flex-1 basis-3/4")}>
+                      <p><span className="font-medium text-conflict">{t("aiSuggests")}</span> <b>{decisionWord(rec.ai.decision)}</b> <span className="text-muted-foreground">({Math.round(rec.ai.confidence * 100)}%)</span>{rec.ai.reason && <span className="text-muted-foreground"> · {rec.ai.reason}</span>}</p>
+                      <p className="mt-0.5 text-muted-foreground">{rec.ai.rationale}</p>
+                    </div>
+                    {editable && !rec.my_decision && <Button size={narrow ? "sm" : "xs"} variant="outline" className="ml-auto shrink-0" onClick={() => { setReason(rec.ai?.reason ?? ""); send(rec.ai!.decision); }}>{t("acceptAi")}</Button>}
+                  </div>
+                )}
+                {/* Your suggestion learned from your own decisions (D-54), beside the AI's. */}
+                {rec.learned && (
+                  <div className={cn("flex items-start gap-3 rounded-lg border border-brand-200 bg-brand-50/60 p-3 text-sm dark:border-brand-900 dark:bg-brand-950/40", rec.ai ? "mt-2" : "mt-5")}>
+                    <Lightbulb className="mt-0.5 size-4 shrink-0 text-brand-600" />
+                    <p className="min-w-0"><span className="font-medium text-brand-700 dark:text-brand-300">{t("learnedSuggests")}</span> <b>{decisionWord(rec.learned.decision)}</b> <span className="text-muted-foreground">({t("learnedScore", { n: Math.round(rec.learned.score * 100) })})</span>{rec.learned.reason && <span className="text-muted-foreground"> · {rec.learned.reason}</span>}</p>
+                  </div>
+                )}
+                {(rec.decisions.length > 0 || (required > 1 && review.settings.blind && !admin)) && (
+                  <div className="mt-4 space-y-1 text-xs text-muted-foreground">
+                    {rec.decisions.map((d) => (
+                      <p key={d.reviewer}><span className="font-medium text-foreground">{d.reviewer === me?.id ? t("yourDecision") : d.name}</span>: {c(`decision.${d.decision}` as "decision.include")}{d.reason && ` · ${d.reason}`}{d.note && ` · “${d.note}”`}</p>
+                    ))}
+                    {review.settings.blind && !admin && required > 1 && <p className="italic">{t("others")}: {t("blindHidden")}</p>}
+                  </div>
+                )}
+              </div>
+
+              {stage === "ft" && (
+                <div className="border-t border-border bg-muted/30 p-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium">{t("fullText")}</span>
+                    <input ref={fileInput} type="file" accept="application/pdf" className="hidden"
+                           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pdfUpload.mutate({ id: rec.id, file: f }); }} />
+                    {rec.has_pdf ? (
+                      <>
+                        <Button size="sm" variant="outline" asChild><a href={api.url(`/reviews/${rid}/records/${rec.id}/pdf?v=${pdfVersion}`)} target="_blank" rel="noreferrer"><FileText />{t("openPdf")}</a></Button>
+                        {editable && <Button size="sm" variant="ghost" onClick={() => fileInput.current?.click()} disabled={pdfUpload.isPending}><Upload />{t("replacePdf")}</Button>}
+                        {editable && <Button size="sm" variant="ghost" onClick={() => window.confirm(t("removePdfConfirm")) && pdfRemove.mutate(rec.id)} disabled={pdfRemove.isPending}><XCircle />{t("removePdf")}</Button>}
+                      </>
+                    ) : (
+                      <>
+                        <Button size="sm" variant="outline" onClick={() => fileInput.current?.click()} disabled={pdfUpload.isPending}><Upload />{t("uploadPdf")}</Button>
+                        {rec.doi && <Button size="sm" variant="outline" onClick={() => pdfFetch.mutate(rec.id)} disabled={pdfFetch.isPending}><Search />{t("fetchPdf")}</Button>}
+                        <Button size="sm" variant={rec.pdf_status === "not_retrieved" ? "secondary" : "ghost"} onClick={() => notRetrieved.mutate(rec.id)}><XCircle />{rec.pdf_status === "not_retrieved" ? t("notRetrievedOn") : t("notRetrieved")}</Button>
+                      </>
+                    )}
+                  </div>
+                  {rec.has_pdf && <iframe title="pdf" src={api.url(`/reviews/${rid}/records/${rec.id}/pdf?v=${pdfVersion}`)} className="mt-3 h-[620px] w-full rounded-lg border border-border bg-white" />}
+                  {!rec.has_pdf && rec.pdf_status !== "not_retrieved" && <p className="mt-2 text-xs text-muted-foreground">{t("noPdf")}</p>}
+                </div>
+              )}
+            </div>
+
+            {/* The decision stays in reach: its bar holds to the bottom of the window while the
+                record runs below it, on a window tall enough to leave room for reading. */}
+            {editable && !narrow && (
+              <div ref={barRef} className="z-10 space-y-3 rounded-b-lg border-t border-border bg-card p-4 md:[@media(min-height:36rem)]:sticky md:[@media(min-height:36rem)]:bottom-0">
+                {/* One column below the md width: without it a long exclusion reason widened
+                    the grid, and the page with it. */}
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  {reasonSelect()}
+                  {labelsInput()}
+                  <Textarea className="min-h-9 md:h-9" placeholder={t("addNote")} value={note} onChange={(e) => setNote(e.target.value)} />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="include" onClick={() => send("include")} disabled={sending}>{c("decision.include")}<Kbd>I</Kbd></Button>
+                  <Button variant="maybe" onClick={() => send("maybe")} disabled={sending}>{c("decision.maybe")}<Kbd>M</Kbd></Button>
+                  <Button variant="exclude" onClick={() => send("exclude")} disabled={sending}>{c("decision.exclude")}<Kbd>E</Kbd></Button>
+                  {rec.my_decision && <Button variant="ghost" size="sm" onClick={() => clear.mutate(rec.id)}>{t("clearDecision")}</Button>}
+                  {consensus}
+                </div>
+              </div>
+            )}
+            {/* On a phone (D-74) the bar is the three buttons, where the card goes for each:
+                exclude at the left, include at the right. The line above them says what would go
+                with the decision, the reason suggested included, and opens it. */}
+            {editable && narrow && (
+              <div ref={barRef} className="z-10 space-y-2 rounded-b-lg border-t border-border bg-card p-3 [@media(min-height:36rem)]:sticky [@media(min-height:36rem)]:bottom-[calc(3.5rem+env(safe-area-inset-bottom))]">
+                <div className="flex items-center gap-2">
+                  <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
+                    <SheetTrigger className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md text-left text-[13px] text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      <Pencil className="size-3.5 shrink-0" aria-hidden /><span className={cn("min-w-0 truncate", typedDetails && "text-foreground")}>{typedDetails || t("details")}</span>
+                    </SheetTrigger>
+                    <SheetContent title={t("details")} closeLabel={c("close")} footer={<SheetClose asChild><Button className="h-11 flex-1">{t("detailsDone")}</Button></SheetClose>}>
+                      <div className="space-y-3">
+                        {reasonSelect("h-11 text-base")}
+                        {labelsInput("h-11 text-base")}
+                        <Textarea className="text-base" placeholder={t("addNote")} value={note} onChange={(e) => setNote(e.target.value)} />
+                        <p className="text-xs text-muted-foreground">{t("detailsHint")}</p>
+                      </div>
+                    </SheetContent>
+                  </Sheet>
+                  {rec.my_decision && <Button variant="ghost" size="sm" className="shrink-0" onClick={() => clear.mutate(rec.id)}>{t("clearDecision")}</Button>}
+                </div>
+                {consensus}
+                <div className="grid grid-cols-3 gap-2">
+                  <Button variant="exclude" className="h-12 px-2" onClick={() => send("exclude")} disabled={sending}><X aria-hidden />{c("decision.exclude")}</Button>
+                  <Button variant="maybe" className="h-12 px-2" onClick={() => send("maybe")} disabled={sending}><CircleHelp aria-hidden />{c("decision.maybe")}</Button>
+                  <Button variant="include" className="h-12 px-2" onClick={() => send("include")} disabled={sending}><Check aria-hidden />{c("decision.include")}</Button>
+                </div>
+              </div>
+            )}
+          </article>
+        )}
+        {/* The highlight keywords, under the record they mark and across the width of the
+            column: at the end of the rail they sat far below it. */}
+        {!narrow && keywords}
+      </section>
+
+      {/* Rail: what acts on the list first, the reminders last. On a phone it is folded under
+          the card: always there, so that a run goes on and says when it ends (D-74). */}
+      {narrow ? (
+        <details className="group rounded-lg border border-border bg-card">
+          <summary className="flex h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-medium [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0 flex-1 truncate">{aiRunning && aiProgress.total ? t("aiRunningCount", { ok: aiSaved, total: aiProgress.total }) : t("tools")}</span>
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="space-y-3 border-t border-border p-3">{keywords}{panels}</div>
+        </details>
+      ) : <aside className="space-y-4">{panels}</aside>}
     </div>
   );
 }

@@ -15,6 +15,13 @@ export const L = {
   note: sc.addNote,
   button: fr.common.decision,
   stamp: fr.common.decision,
+  previous: fr.common.previous,
+  next: fr.common.next,
+  filters: sc.filters,
+  views: sc.views,
+  details: sc.details,
+  detailsDone: sc.detailsDone,
+  tabs: fr.review.tabs,
 };
 
 export const TITLES = [

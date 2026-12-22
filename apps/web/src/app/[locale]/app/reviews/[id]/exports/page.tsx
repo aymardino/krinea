@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
-import { Download } from "lucide-react";
+import { ChevronDown, Download } from "lucide-react";
 import { api, type ImportRow, type LabelCount } from "@/lib/api";
 import { useReview } from "@/components/app/review-context";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/ui/misc";
+import { useNarrow } from "@/lib/use-narrow";
 
 const STAGES = ["ta", "ft", "extract"] as const;
 type Stage = (typeof STAGES)[number];
@@ -86,6 +87,19 @@ export default function ExportsPage() {
   const otherParams = new URLSearchParams();
   otherFiles.forEach((f) => otherParams.append("import_id", f));
   const otherQs = otherFiles.length ? `?${otherParams}` : "";
+  // On a phone (D-74) the filters are folded: an export of a whole stage needs none. The line
+  // that opens them says how many hold.
+  const narrow = useNarrow();
+  const set = [stage === "extract" ? [] : status, withReasons ? reason : [], stage === "ft" ? pdf : [], file, label].filter((v) => v.length).length;
+  const fold = (n: number, content: React.ReactNode) => (narrow ? (
+    <details className="group rounded-md border border-border">
+      <summary className="flex h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+        <span className="flex-1">{t("filter")}{n > 0 && <span className="ml-2 rounded-full bg-brand-600 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">{n}</span>}</span>
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="grid gap-4 border-t border-border p-3 sm:grid-cols-2">{content}</div>
+    </details>
+  ) : content);
   const others: [string, string][] = [[t("decisions"), "decisions"], [t("prismaCounts"), "prisma"], [t("allRecords"), "records"]];
 
   return (
@@ -96,15 +110,19 @@ export default function ExportsPage() {
         <CardContent className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Choice label={t("stage")} value={stage} onChange={(v) => setStage(v as Stage)} options={STAGES.map((s): [string, string] => [s, t(`stages.${s}`)])} />
-            {stage === "extract" ? (
-              <Choice label={t("extraction")} value={extraction} onChange={setExtraction} options={[["verified", t("extractionVerified")], ["all", t("extractionAll")]]} />
-            ) : (
-              <Filter label={t("decision")} all={t("allDecisions")} value={status} onChange={setStatus} options={STATUSES.map((s): [string, string] => [s, t(`statuses.${s}`)])} />
-            )}
-            {withReasons && <Filter label={t("reason")} all={t("allReasons")} value={reason} onChange={setReason} options={reasons} />}
-            {stage === "ft" && <Filter label={t("pdf")} all={t("allPdfs")} value={pdf} onChange={setPdf} options={PDFS.map((p): [string, string] => [p, t(`pdfs.${p}`)])} />}
-            <Filter label={t("file")} all={t("allFiles")} value={file} onChange={setFile} options={fileOptions} />
-            <Filter label={t("label")} all={t("allLabels")} value={label} onChange={setLabel} options={(labels.data ?? []).map((l): [string, string] => [l.label, `${l.label} (${l.n})`])} />
+            {fold(set, (
+              <>
+                {stage === "extract" ? (
+                  <Choice label={t("extraction")} value={extraction} onChange={setExtraction} options={[["verified", t("extractionVerified")], ["all", t("extractionAll")]]} />
+                ) : (
+                  <Filter label={t("decision")} all={t("allDecisions")} value={status} onChange={setStatus} options={STATUSES.map((s): [string, string] => [s, t(`statuses.${s}`)])} />
+                )}
+                {withReasons && <Filter label={t("reason")} all={t("allReasons")} value={reason} onChange={setReason} options={reasons} />}
+                {stage === "ft" && <Filter label={t("pdf")} all={t("allPdfs")} value={pdf} onChange={setPdf} options={PDFS.map((p): [string, string] => [p, t(`pdfs.${p}`)])} />}
+                <Filter label={t("file")} all={t("allFiles")} value={file} onChange={setFile} options={fileOptions} />
+                <Filter label={t("label")} all={t("allLabels")} value={label} onChange={setLabel} options={(labels.data ?? []).map((l): [string, string] => [l.label, `${l.label} (${l.n})`])} />
+              </>
+            ))}
           </div>
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
             <p className="mr-auto text-sm text-muted-foreground" aria-live="polite">{n === undefined ? "…" : t(stage === "extract" ? "countStudies" : "countRecords", { n })}</p>
@@ -120,7 +138,7 @@ export default function ExportsPage() {
         <CardHeader><CardTitle>{t("other")}</CardTitle><CardDescription>{t("otherText")}</CardDescription></CardHeader>
         <CardContent className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Filter label={t("file")} all={t("allFiles")} value={otherFiles} onChange={setOtherFiles} options={fileOptions} />
+            {fold(otherFiles.length ? 1 : 0, <Filter label={t("file")} all={t("allFiles")} value={otherFiles} onChange={setOtherFiles} options={fileOptions} />)}
           </div>
           <ul className="divide-y divide-border border-t border-border">
             {others.map(([text, name]) => (
