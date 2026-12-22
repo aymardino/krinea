@@ -1458,17 +1458,18 @@ application is laid out as a phone app. The title of the review is in the blue b
 way back to the reviews, and its tabs are in a bar at the bottom of the window: Overview,
 Screening, Full text and Extraction, the others behind "More". The screening pages lose the
 list of records. What is left is the record to decide, with, at its top, the reviewer's own
-decision if there is one, the AI's suggestion and the one learned from the reviewer's
-decisions (the last two were the marks of the list). A strip above it goes to the record
-before or after without deciding, and opens the views, files, labels, search and order in one
+decision if there is one, the AI's suggestion and the one learned from the reviewer's decisions
+(the last two were the marks of the list). The link of its DOI is above the abstract: below it,
+as first built, the decision bar hid it until one scrolled. A strip above the card goes to the
+record before or after without deciding, and opens the views, files, labels, search and order in one
 sheet, as chips rather than menus. The three buttons hold to the bottom, exclude at the left
 and include at the right as the card goes; a line above them says what the decision would carry
 (the reason suggested included) and opens the reason, the labels and the note. The panels of
-the rail and the keywords are folded under the card. On the Data page the imported files and the
-records become short rows, the records folded; the filters of the Exports page are folded too.
-The table of the duplicates set aside and that of the extraction page stay. A web app manifest
-(`app/manifest.ts`) lets a browser install Krinea; the account menu has "Install the app",
-which opens the browser's dialog where there is one and says where to look elsewhere.
+the rail and the keywords are folded under the card. On the Data page the imported files and
+the records become short rows, the records folded; the filters of the Exports page are folded
+too. The table of the duplicates set aside and that of the extraction page stay. A web app
+manifest (`app/manifest.ts`) lets a browser install Krinea; the account menu has "Install the
+app", which opens the browser's dialog where there is one and says where to look elsewhere.
 
 **Why.** On a phone the list and five menus stood above the record: one scrolled a full screen
 to reach what one swipes. The swipe (D-68) already goes from a record to the next, and the two
