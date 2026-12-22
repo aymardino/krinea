@@ -13,8 +13,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
-      {/* On a phone, above the tabs of the review (D-74). */}
-      <Toaster richColors position="bottom-right" closeButton mobileOffset={{ bottom: "calc(4.25rem + env(safe-area-inset-bottom))" }} />
+      {/* Clear of the bars at the foot of a review on a phone (--toast-bottom, D-74). */}
+      <Toaster richColors position="bottom-right" closeButton offset={{ bottom: "var(--toast-bottom, 24px)" }} mobileOffset={{ bottom: "var(--toast-bottom, 16px)" }} />
     </QueryClientProvider>
   );
 }

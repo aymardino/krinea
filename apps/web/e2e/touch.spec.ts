@@ -124,6 +124,17 @@ test("the filters open in a sheet and show the records decided", async ({ page }
   await expect(page.locator("article [data-suggestions] [data-chip=include]")).toBeVisible();
 });
 
+test("the keys of a keyboard decide nothing while a sheet is open", async ({ page }) => {
+  await page.getByRole("button", { name: L.filters }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("e");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(onScreen(page)).toHaveText(TITLES[0]);
+  expect(await decisionOf(page.request, s.rid, s.ids[0])).toBe("");
+});
+
 test("the tabs of the review are at the bottom, the others behind More", async ({ page }) => {
   const nav = page.getByRole("navigation", { name: L.tabs.nav });
   await nav.getByRole("button", { name: L.tabs.more }).click();

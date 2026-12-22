@@ -63,6 +63,13 @@
 :root:has(.app-ui) { --background: #f6f5f2; --radius: 8px; }
 .dark:has(.app-ui) { --background: #0b1220; }
 
+/* On a phone the messages at the foot of the window stay above the tabs of the review, and above
+   the decision bar where there is one (D-74). */
+@media not all and (min-width: 64rem) {
+  :root:has([data-bottom-nav]) { --toast-bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
+  :root:has([data-decision-bar]) { --toast-bottom: calc(11rem + env(safe-area-inset-bottom)); }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

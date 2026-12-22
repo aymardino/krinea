@@ -88,7 +88,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   // On a phone (D-74) the page is the card to decide, without the list: a strip above it to
   // move and to filter, the decision under the thumb, the rest in sheets.
   const narrow = useNarrow();
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   // Views, files and labels can be picked several at once (none: no filter); a record shows
   // when it matches any view, any file and any label picked.
   const [views, setViews] = useState<string[]>(["todo"]);
@@ -424,6 +424,8 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
     function onKey(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement)?.tagName;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
+      // In a sheet, a dialog or a menu, the keys are its own: the record behind is out of reach.
+      if ((e.target as HTMLElement)?.closest?.('[role="dialog"], [role="menu"], [role="listbox"]')) return;
       const k = (e.key ?? "").toLowerCase();
       // Z, alone or with Ctrl or Cmd, takes back the decision whose message still shows (D-71),
       // also when it was the last record of the list and none is left on screen.
@@ -521,7 +523,9 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
       <SelectTrigger aria-label={t("reason")} className={className}><SelectValue placeholder={t("reason")} /></SelectTrigger>
       <SelectContent>
         <SelectItem value={NO_REASON} className="text-muted-foreground">{t("noReason")}</SelectItem>
-        {review.criteria.exclusion_reasons.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+        {/* A reason since renamed or removed from the review's list is still the one that would
+            be saved: the field shows it rather than nothing. */}
+        {[...new Set([...review.criteria.exclusion_reasons, reason].filter(Boolean))].map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
       </SelectContent>
     </Select>
   );
@@ -596,11 +600,13 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
           <p className="mt-2 text-2xl font-semibold tabular-nums text-conflict">{stageStats.conflict}</p>
           <Tooltip><TooltipTrigger asChild><p className="mt-1 text-muted-foreground">{t("reviewersPerRecord", { n: required })}</p></TooltipTrigger><TooltipContent>{review.settings.blind ? t("blindOn") : t("blindOff")}</TooltipContent></Tooltip>
         </div>
-        <div className="rounded-lg border border-border bg-card p-4">
-          <p className="text-[13px] font-semibold">{t("shortcuts")}</p>
-          {!narrow && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("shortcutList")}</p>}
-          {editable && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("swipeList")}</p>}
-        </div>
+        {(!narrow || editable) && (
+          <div className="rounded-lg border border-border bg-card p-4">
+            <p className="text-[13px] font-semibold">{t("shortcuts")}</p>
+            {!narrow && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("shortcutList")}</p>}
+            {editable && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("swipeList")}</p>}
+          </div>
+        )}
     </>
   );
   // How many filters hold besides the views, whose names are on the button of the filters.
@@ -636,8 +642,8 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
           </div>
           <Sheet>
             <SheetTrigger asChild>
-              <Button variant="outline" className="h-10 min-w-0 rounded-full" aria-label={t("filters")}>
-                <SlidersHorizontal /><span className="min-w-0 truncate">{views.length ? viewOptions.filter((o) => views.includes(o.value)).map((o) => o.label).join(", ") : t("views.all")}</span>
+              <Button variant="outline" className="h-10 min-w-0 rounded-full">
+                <SlidersHorizontal aria-hidden /><span className="sr-only">{t("filters")}: </span><span className="min-w-0 truncate">{views.length ? viewOptions.filter((o) => views.includes(o.value)).map((o) => o.label).join(", ") : t("views.all")}</span>
                 {nFilters > 0 && <span className="shrink-0 rounded-full bg-brand-600 px-1.5 text-[11px] font-semibold tabular-nums leading-[1.125rem] text-white">{nFilters}</span>}
               </Button>
             </SheetTrigger>
@@ -754,7 +760,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
                     {rec.doi && <a className="ml-auto inline-flex items-center gap-1 text-primary hover:underline" href={`https://doi.org/${rec.doi}`} target="_blank" rel="noreferrer">doi:{rec.doi}<ExternalLink className="size-3" /></a>}
                   </div>
                 )}
-                <h2 className={cn("font-display font-semibold leading-snug", narrow ? "text-xl" : "mt-3 text-2xl")}><Highlight text={rec.title} include={inc} exclude={exc} search={search} /></h2>
+                <h2 className={cn("font-display font-semibold", narrow ? "text-xl" : "mt-3 text-2xl", "leading-snug")}><Highlight text={rec.title} include={inc} exclude={exc} search={search} /></h2>
                 <p className="mt-1 text-sm text-muted-foreground"><Highlight text={rec.authors} search={search} /></p>
                 {/* The year and the sources on a line of text: as badges they pushed the title and
                     the abstract down the screen of a phone. The status shows once there is one. */}
@@ -846,9 +852,9 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
                 exclude at the left, include at the right. The line above them says what would go
                 with the decision, the reason suggested included, and opens it. */}
             {editable && narrow && (
-              <div ref={barRef} className="z-10 space-y-2 rounded-b-lg border-t border-border bg-card p-3 [@media(min-height:36rem)]:sticky [@media(min-height:36rem)]:bottom-[calc(3.5rem+env(safe-area-inset-bottom))]">
+              <div ref={barRef} data-decision-bar="" className="z-10 space-y-2 rounded-b-lg border-t border-border bg-card p-3 [@media(min-height:36rem)]:sticky [@media(min-height:36rem)]:bottom-[calc(3.5rem+env(safe-area-inset-bottom))]">
                 <div className="flex items-center gap-2">
-                  <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
+                  <Sheet>
                     <SheetTrigger className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md text-left text-[13px] text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       <Pencil className="size-3.5 shrink-0" aria-hidden /><span className={cn("min-w-0 truncate", typedDetails && "text-foreground")}>{typedDetails || t("details")}</span>
                     </SheetTrigger>
@@ -880,15 +886,21 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
 
       {/* Rail: what acts on the list first, the reminders last. On a phone it is folded under
           the card: always there, so that a run goes on and says when it ends (D-74). */}
-      {narrow ? (
-        <details className="group rounded-lg border border-border bg-card">
-          <summary className="flex h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-medium [&::-webkit-details-marker]:hidden">
+      <aside className={narrow ? "rounded-lg border border-border bg-card" : undefined}>
+        {narrow && (
+          <button type="button" aria-expanded={toolsOpen} aria-controls="screening-tools" onClick={() => setToolsOpen((o) => !o)}
+                  className="flex h-12 w-full items-center gap-2 rounded-lg px-4 text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <span className="min-w-0 flex-1 truncate">{aiRunning && aiProgress.total ? t("aiRunningCount", { ok: aiSaved, total: aiProgress.total }) : t("tools")}</span>
-            <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
-          </summary>
-          <div className="space-y-3 border-t border-border p-3">{keywords}{panels}</div>
-        </details>
-      ) : <aside className="space-y-4">{panels}</aside>}
+            <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", toolsOpen && "rotate-180")} aria-hidden />
+          </button>
+        )}
+        {/* The same elements at every width: a window made narrower, or a tablet turned, keeps
+            what was typed in the panels and the PDFs being matched in their dialog. */}
+        <div id="screening-tools" hidden={narrow && !toolsOpen} className={narrow ? "space-y-3 border-t border-border p-3" : "space-y-4"}>
+          {narrow && keywords}
+          {panels}
+        </div>
+      </aside>
     </div>
   );
 }

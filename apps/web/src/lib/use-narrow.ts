@@ -2,8 +2,9 @@
 
 import { useSyncExternalStore } from "react";
 
-// Below Tailwind's lg width (1024 px) the pages of a review have no room for columns side by side.
-const NARROW = "(max-width: 1023.98px)";
+// Below Tailwind's lg width (64rem, 1024 px) the pages of a review have no room for columns side
+// by side. In rem as Tailwind has it, so that both agree when the browser's text is larger.
+const NARROW = "not all and (min-width: 64rem)";
 
 const subscribe = (changed: () => void) => {
   const query = window.matchMedia(NARROW);

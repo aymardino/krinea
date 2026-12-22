@@ -7,8 +7,10 @@ Zenodo with its own DOI.
 ## [Unreleased]
 
 - **On a phone.** Krinea is laid out as an app: the title of the review in the
-  bar at the top, its tabs at the bottom of the window, and pages without the
-  tables wider than the screen. Computers keep the pages they had.
+  bar at the top and its tabs at the bottom of the window. The files and the
+  records of the Data page are short rows instead of wide tables, and the
+  filters of the exports are folded. Windows at least 1024 px wide keep the
+  pages they had.
 - **Screening on a phone.** The list of references no longer stands above the
   one to decide: the screen is the card you swipe. The suggestion of the AI
   and the one from your decisions show at its top, the three buttons stay
@@ -16,7 +18,10 @@ Zenodo with its own DOI.
   one button.
 - **Install.** Krinea can be installed from the browser, on a phone or a
   computer, and then opens from its own icon in a window of its own: **Install
-  the app** in the account menu, or the menu of the browser.
+  the app** in the account menu, or the menu of the browser. The language
+  chosen is now remembered for a year.
+- **Screening.** An exclusion reason that is no longer in the list of the
+  review shows in its field, instead of leaving it empty.
 - **Screening.** A decision undone now comes back with its own date and time
   spent, so the throughput chart, the time per reviewer and the decisions
   export stay right; undoing a consensus decision puts back the consensus it

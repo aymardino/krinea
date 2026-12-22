@@ -1464,8 +1464,9 @@ before or after without deciding, and opens the views, files, labels, search and
 sheet, as chips rather than menus. The three buttons hold to the bottom, exclude at the left
 and include at the right as the card goes; a line above them says what the decision would carry
 (the reason suggested included) and opens the reason, the labels and the note. The panels of
-the rail and the keywords are folded under the card. On the Data and Exports pages the tables
-become short rows, the list of all records and the filters are folded. A web app manifest
+the rail and the keywords are folded under the card. On the Data page the imported files and the
+records become short rows, the records folded; the filters of the Exports page are folded too.
+The table of the duplicates set aside and that of the extraction page stay. A web app manifest
 (`app/manifest.ts`) lets a browser install Krinea; the account menu has "Install the app",
 which opens the browser's dialog where there is one and says where to look elsewhere.
 
@@ -1481,5 +1482,8 @@ buttons of a phone are in the reverse order of a computer's, which keep theirs. 
 swipes up from the grip has half the way to the top of the window to go at most, as the grip
 is now near it. There is no service worker: the installed app needs a connection, and nothing
 old is ever served from a cache; screening offline would be another decision, as decisions
-would have to wait on the phone and be reconciled. Undo: `useNarrow()` answering false gives
-the former pages back; the manifest and the menu entry go on their own.
+would have to wait on the phone and be reconciled. The app opens on an address without a
+language, so the cookie that remembers it now lasts a year instead of ending with the browser.
+Undo: `useNarrow()` answering false gives the former content back, and the title and tabs of
+the review layout are shown at every width again in place of `BottomNav`; the manifest and the
+menu entry go on their own.

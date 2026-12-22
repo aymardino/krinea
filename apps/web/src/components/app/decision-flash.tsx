@@ -50,7 +50,9 @@ function Pill({ flash, onDone, undo }: { flash: Flash; onDone: () => void; undo?
   const hold = () => { setHeld(true); setLeaving(false); };
   const release = () => setHeld(false);
   return (
-    <div onPointerEnter={hold} onPointerLeave={release} onFocus={hold} onBlur={release}
+    // A tap on it, beside its button, sends it away: on a phone it lies over the strip (D-74).
+    <div onClick={(e) => { if ((e.nativeEvent as PointerEvent).pointerType === "touch" && !(e.target as Element).closest("button")) onDone(); }}
+         onPointerEnter={hold} onPointerLeave={release} onFocus={hold} onBlur={release}
          className={cn("decision-flash flex min-w-0 max-w-xl items-center gap-2 rounded-full py-1.5 pl-1.5 text-sm font-semibold text-white shadow-lg",
                        undo ? "pointer-events-auto pr-1.5" : "pr-4", leaving && "decision-flash-out", LOOK[flash.decision] ?? "bg-[#334155]")}>
       <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-white/20">

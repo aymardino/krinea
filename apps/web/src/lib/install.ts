@@ -30,13 +30,17 @@ export function useInstallable(): boolean {
   return useSyncExternalStore(subscribe, () => !installed && !standalone(), () => false);
 }
 
-/** Opens the browser's own dialog. False when the browser has none to open. */
-export function openInstallDialog(): boolean {
+/** Opens the browser's own dialog. False when the browser has none to open, or refuses. */
+export async function openInstallDialog(): Promise<boolean> {
   if (!offer) return false;
   const e = offer;
   offer = null;                // it opens the dialog once
-  void e.prompt().catch(() => undefined);
-  return true;
+  try {
+    await e.prompt();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export type InstallPlace = "ios" | "android" | "desktop";

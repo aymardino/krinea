@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
-import { BookOpen, ChevronLeft, FileText, LogOut, Settings, ShieldCheck, Smartphone } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { BookOpen, ChevronLeft, FileText, Languages, LogOut, Settings, ShieldCheck, Smartphone } from "lucide-react";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { KrineaWordmark } from "@/components/brand/logo";
 import { LanguageSwitch } from "@/components/marketing/site-header";
@@ -31,6 +31,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const narrow = useNarrow();
   const installable = useInstallable();
   const [installHelp, setInstallHelp] = useState<InstallPlace | null>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const install = async () => { if (!(await openInstallDialog())) setInstallHelp(installPlace()); };
+  const other = useLocale() === "fr" ? ({ locale: "en", name: "English" } as const) : ({ locale: "fr", name: "Français" } as const);
   // The review the page belongs to, if any ("new" is the page that creates one).
   const inside = /^\/app\/reviews\/([^/]+)/.exec(pathname)?.[1];
   const reviewId = inside && inside !== "new" ? inside : "";
@@ -52,7 +55,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* The bar of the product, in the brand's blue. Like the header of the public site, it
           spans the window with the same side padding: the wordmark stays where it was when one
           leads to the other, and sits above the left edge of the pages, which span it too. */}
-      <header className="sticky top-0 z-40 border-b border-brand-700 bg-brand-600 text-white">
+      <header className="sticky top-0 z-40 border-b border-brand-700 bg-brand-600 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-white">
         <div className="flex h-14 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-5">
             {/* On a phone the bar is that of an app (D-74): the way back to the reviews, then the
@@ -73,16 +76,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex shrink-0 items-center gap-3">
             <LanguageSwitch bare onDark className="hidden sm:block" />
             <DropdownMenu>
-              <DropdownMenuTrigger className="rounded-full outline-none ring-offset-2 ring-offset-brand-600 focus-visible:ring-2 focus-visible:ring-white"><Avatar name={me.name || me.email} /></DropdownMenuTrigger>
+              <DropdownMenuTrigger ref={menuRef} className="rounded-full outline-none ring-offset-2 ring-offset-brand-600 focus-visible:ring-2 focus-visible:ring-white"><Avatar name={me.name || me.email} /></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuLabel className="truncate font-normal">{me.name ? <span className="block text-sm font-medium text-foreground">{me.name}</span> : null}<span className="block truncate text-xs">{me.email}</span></DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {/* The links of the bar, which has no room for them on a narrow screen. */}
                 <DropdownMenuItem className="md:hidden" onSelect={() => router.push("/app")}><FileText />{t("reviews")}</DropdownMenuItem>
                 <DropdownMenuItem className="md:hidden" onSelect={() => router.push("/guide")}><BookOpen />{n("docs")}</DropdownMenuItem>
+                <DropdownMenuItem className="sm:hidden" lang={other.locale} onSelect={() => router.replace(pathname, { locale: other.locale })}><Languages />{other.name}</DropdownMenuItem>
                 <DropdownMenuSeparator className="md:hidden" />
                 <DropdownMenuItem onSelect={() => router.push("/app/settings")}><Settings />{t("settings")}</DropdownMenuItem>
-                {installable ? <DropdownMenuItem onSelect={() => { if (!openInstallDialog()) setInstallHelp(installPlace()); }}><Smartphone />{n("install.action")}</DropdownMenuItem> : null}
+                {installable ? <DropdownMenuItem onSelect={() => void install()}><Smartphone />{n("install.action")}</DropdownMenuItem> : null}
                 {me.is_admin ? <DropdownMenuItem onSelect={() => router.push("/app/admin")}><ShieldCheck />{t("admin")}</DropdownMenuItem> : null}
                 <DropdownMenuItem onSelect={async () => { await signOut(); router.push("/"); }}><LogOut />{t("signOut")}</DropdownMenuItem>
               </DropdownMenuContent>
@@ -90,8 +94,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="flex-1">{children}</main>
-      <InstallDialog place={installHelp} onClose={() => setInstallHelp(null)} />
+      <main className="flex-1 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">{children}</main>
+      <InstallDialog place={installHelp} onClose={() => setInstallHelp(null)} back={menuRef} />
     </div>
   );
 }

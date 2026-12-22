@@ -56,7 +56,7 @@
       "action": "Installer l'application",
       "title": "Installer Krinea",
       "text": "Krinea s'ouvre alors depuis sa propre icône, dans sa propre fenêtre, comme une autre application. Une connexion reste nécessaire, et vos revues restent sur le serveur.",
-      "ios": "Dans Safari, touchez le bouton Partager, puis « Sur l'écran d'accueil ».",
+      "ios": "Dans Safari, touchez Partager (derrière le bouton ••• sur les iPhone récents), puis « Sur l'écran d'accueil ».",
       "android": "Ouvrez le menu de votre navigateur (⋮), puis touchez « Installer l'application » ou « Ajouter à l'écran d'accueil ».",
       "desktop": "Dans Chrome ou Edge, cliquez sur l'icône d'installation au bout de la barre d'adresse. Dans Safari sur Mac, choisissez Fichier, puis « Ajouter au Dock »."
     },

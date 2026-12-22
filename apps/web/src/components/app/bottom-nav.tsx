@@ -16,6 +16,8 @@ const ICONS: { [key: string]: LucideIcon } = {
 // The tabs that keep a place of their own in the bar; the others are behind "More".
 const IN_BAR = ["overview", "screening", "fulltext", "extraction"];
 const ITEM = "relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 text-[11px] font-medium leading-none max-[400px]:text-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+// The current one: a line at its top besides the colour, which alone some would not see.
+const ACTIVE = "font-semibold text-brand-700 before:absolute before:inset-x-3 before:top-0 before:h-0.5 before:rounded-full before:bg-brand-600 dark:text-brand-300 dark:before:bg-brand-400";
 
 /** The tabs of a review at the bottom of a phone (D-74), in place of the row under its title:
  *  the stages of the work in the bar, the rest behind "More". */
@@ -28,12 +30,12 @@ export function BottomNav({ tabs }: { tabs: ReviewTab[] }) {
   const more = tabs.filter((tab) => !IN_BAR.includes(tab.key));
   const inMore = more.some((tab) => tab.active);
   return (
-    <nav aria-label={t("nav")} className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <nav aria-label={t("nav")} data-bottom-nav="" className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:hidden">
       {bar.map((tab) => {
         const Icon = ICONS[tab.key];
         return (
           <Link key={tab.key} href={tab.href} aria-current={tab.active ? "page" : undefined}
-                className={cn(ITEM, tab.active ? "text-brand-700 dark:text-brand-300" : "text-muted-foreground")}>
+                className={cn(ITEM, tab.active ? ACTIVE : "text-muted-foreground")}>
             <span className="relative">
               <Icon className="size-5" aria-hidden />
               {/* What is left to do at this stage. */}
@@ -46,7 +48,7 @@ export function BottomNav({ tabs }: { tabs: ReviewTab[] }) {
         );
       })}
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetTrigger className={cn(ITEM, inMore ? "text-brand-700 dark:text-brand-300" : "text-muted-foreground")}>
+        <SheetTrigger aria-current={inMore ? "true" : undefined} className={cn(ITEM, inMore ? ACTIVE : "text-muted-foreground")}>
           <Ellipsis className="size-5" aria-hidden />
           <span className="max-w-full truncate leading-tight">{t("more")}</span>
         </SheetTrigger>

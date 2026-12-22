@@ -90,7 +90,7 @@ export default function ExportsPage() {
   // On a phone (D-74) the filters are folded: an export of a whole stage needs none. The line
   // that opens them says how many hold.
   const narrow = useNarrow();
-  const set = [stage === "extract" ? [] : status, withReasons ? reason : [], stage === "ft" ? pdf : [], file, label].filter((v) => v.length).length;
+  const held = [stage === "extract" ? [] : status, withReasons ? reason : [], stage === "ft" ? pdf : [], file, label].filter((v) => v.length).length;
   const fold = (n: number, content: React.ReactNode) => (narrow ? (
     <details className="group rounded-md border border-border">
       <summary className="flex h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
@@ -110,13 +110,11 @@ export default function ExportsPage() {
         <CardContent className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Choice label={t("stage")} value={stage} onChange={(v) => setStage(v as Stage)} options={STAGES.map((s): [string, string] => [s, t(`stages.${s}`)])} />
-            {fold(set, (
+            {/* Out of the fold: it holds from the start ("verified" alone). */}
+            {stage === "extract" && <Choice label={t("extraction")} value={extraction} onChange={setExtraction} options={[["verified", t("extractionVerified")], ["all", t("extractionAll")]]} />}
+            {fold(held, (
               <>
-                {stage === "extract" ? (
-                  <Choice label={t("extraction")} value={extraction} onChange={setExtraction} options={[["verified", t("extractionVerified")], ["all", t("extractionAll")]]} />
-                ) : (
-                  <Filter label={t("decision")} all={t("allDecisions")} value={status} onChange={setStatus} options={STATUSES.map((s): [string, string] => [s, t(`statuses.${s}`)])} />
-                )}
+                {stage !== "extract" && <Filter label={t("decision")} all={t("allDecisions")} value={status} onChange={setStatus} options={STATUSES.map((s): [string, string] => [s, t(`statuses.${s}`)])} />}
                 {withReasons && <Filter label={t("reason")} all={t("allReasons")} value={reason} onChange={setReason} options={reasons} />}
                 {stage === "ft" && <Filter label={t("pdf")} all={t("allPdfs")} value={pdf} onChange={setPdf} options={PDFS.map((p): [string, string] => [p, t(`pdfs.${p}`)])} />}
                 <Filter label={t("file")} all={t("allFiles")} value={file} onChange={setFile} options={fileOptions} />
