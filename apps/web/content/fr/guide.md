@@ -50,29 +50,38 @@ La notice gardée voit ses champs vides complétés par les autres, et chaque so
 
 ## 3. Tri sur titre et résumé (onglet Tri)
 
-La page a trois colonnes : la liste à gauche, la référence au centre, les panneaux à droite. Les vues, les filtres et l'ordre de la liste sont dans une barre au-dessus des colonnes, ce qui laisse la colonne de gauche aux références. Les boutons de décision restent en bas de la fenêtre pendant que vous lisez un long résumé ou un PDF.
+La page a trois colonnes : la liste à gauche, la référence au centre, et à droite les **critères d'éligibilité** puis les panneaux qui aident à décider. Les vues, les filtres et l'ordre de la liste sont dans une barre au-dessus des colonnes. Les boutons de décision restent en bas de la fenêtre pendant que vous lisez un long résumé ou un PDF.
 
-**Sur téléphone**, il n'y a pas de liste : la page est la référence à décider. En haut de sa carte figurent la suggestion de l'IA et celle tirée de vos décisions, quand il y en a, puis, avant le résumé, le DOI, à toucher pour ouvrir l'article. Balayez la carte, ou utilisez les trois boutons en dessous. La ligne au-dessus des boutons ouvre le motif d'exclusion, les étiquettes et la note. Les flèches au-dessus de la carte passent à une autre référence sans décider, et le bouton à côté ouvre les vues, les filtres, la recherche et l'ordre décrits plus bas. L'IA, les mots-clés et les autres panneaux sont repliés sous la carte.
+**Sur téléphone**, il n'y a pas de liste : la page est la référence à décider. En haut de sa carte figurent la suggestion de l'IA et celle tirée de vos décisions, quand il y en a, puis, avant le résumé, le DOI, à toucher pour ouvrir l'article. Balayez la carte, ou utilisez les trois boutons en dessous. La ligne au-dessus des boutons ouvre le motif d'exclusion, les étiquettes et la note. Au-dessus de la carte, les flèches passent à une autre référence sans décider, **Critères** rappelle ce qu'il faut inclure et exclure, et le dernier bouton ouvre les vues, les filtres, la recherche et l'ordre décrits plus bas. L'IA, les mots-clés et les autres panneaux sont repliés sous la carte.
 
 **La liste.**
 
-- **Vues** : À trier, Incluses par moi, Peut-être, Exclues par moi, Conflits, Incluses, Exclues, Toutes. Cochez-en plusieurs pour voir les références de l'une ou l'autre, par exemple *Incluses par moi* et *Peut-être*.
-- **Filtres** : fichier importé, étiquette, et une zone de recherche. Fichiers et étiquettes se cochent aussi à plusieurs. Une référence s'affiche si elle correspond à l'une des vues, à l'un des fichiers et à l'une des étiquettes cochés, ainsi qu'à la recherche.
-- **Ordre de la liste** : ordre d'import, titre, année, premier auteur, revue, *IA : à inclure d'abord* ou *IA : à exclure d'abord*, et *Vos suggestions : à inclure d'abord* ou *à exclure d'abord* (plus bas).
+- **Vues** : *À trier*, *Incluses par moi*, *Peut-être, par moi* et *Exclues par moi*, puis celles de l'équipe : *Conflits*, *Peut-être, à trancher*, *Incluses par l'équipe* et *Exclues par l'équipe*. Chacune dit combien de références elle contient. Cochez-en plusieurs pour voir les références de l'une ou l'autre.
+- **Filtres** : fichier importé, étiquette, et une zone de recherche. Fichiers et étiquettes se cochent aussi à plusieurs. Une référence s'affiche si elle correspond à l'une des vues, à l'un des fichiers et à l'une des étiquettes cochés, ainsi qu'à la recherche.
+- **Ordre de la liste** : ordre d'import, vos dernières décisions, titre, année, premier auteur, périodique, *IA : à inclure d'abord* ou *IA : à exclure d'abord*, et *Vos suggestions : à inclure d'abord* ou *à exclure d'abord* (plus bas).
+- La vue, les filtres et la référence affichée sont dans l'adresse de la page : vous pouvez la garder en favori, l'envoyer à un collègue ou recharger la page sans perdre votre place.
 - La liste charge 200 références à la fois. Les liens aux deux bouts de la liste, ainsi que **Suivant** et **Précédent**, passent aux suivantes.
 
 **Décider.**
 
-- **Inclure**, **Peut-être** ou **Exclure**. Une fois la décision enregistrée, elle s'affiche quelques secondes en haut de la fenêtre, dans sa couleur, avec le titre de la référence décidée. La référence elle-même part du côté de la décision : à droite pour inclure, à gauche pour exclure, vers le haut pour « peut-être ». Vous pouvez aussi décider ainsi, en la faisant glisser à la souris (par ses marges ou par la poignée en haut, son texte restant sélectionnable) ou en la balayant sur un écran tactile ; relâchée trop tôt, elle revient à sa place et rien n'est décidé.
-- Quand vous excluez, choisissez un **motif d'exclusion**. *Aucun motif* vide le champ ; un motif ne compte que pour une exclusion.
-- Les **étiquettes** (séparées par des virgules) sont partagées avec l'équipe et servent de filtre. Une **note** reste attachée à votre décision.
-- Une décision prise par erreur s'annule. Pendant six secondes, le message en haut de la fenêtre porte un bouton **Annuler** (touche **Z**) : la référence revient à l'écran telle qu'elle était, avec le motif et la note que vous aviez saisis pour elle, et la décision qu'elle avait remplacée revient avec sa propre date. Seule la dernière décision s'annule ainsi.
-- Pour une décision plus ancienne, ouvrez la vue de vos décisions (*Incluses par moi*, *Peut-être*, *Exclues par moi*) et décidez de nouveau, ou utilisez **Effacer ma décision**, qui la retire.
-- Clavier : **I** inclure, **M** peut-être, **E** exclure, **Z** pour annuler la dernière décision, **←** **→** (ou **J** **K**) pour naviguer, **P** pour ouvrir le PDF.
+- **Inclure**, **Peut-être** ou **Exclure**. La référence part du côté de la décision (à droite pour inclure, à gauche pour exclure, vers le haut pour « peut-être ») et la suivante arrive aussitôt. Vous pouvez aussi décider ainsi, en la faisant glisser à la souris (par ses marges ou par la poignée en haut, son texte restant sélectionnable) ou en la balayant sur un écran tactile ; relâchée trop tôt, elle revient à sa place et rien n'est décidé.
+- **Motif, étiquettes, note**, à côté des boutons, ouvre ce qui accompagne une décision. Le motif ne compte que pour une exclusion, et la note reste attachée à votre décision. Les étiquettes (séparées par des virgules) sont partagées avec l'équipe et servent de filtre. Ce que vous avez tapé sans décider vous attend quand vous revenez à la référence.
+- Une décision prise par erreur s'annule. Le message en haut de la fenêtre porte un bouton **Annuler**, et le même bouton reste ensuite à côté des décisions (touche **Z**) : la référence revient à l'écran avec le motif et la note que vous aviez saisis, et la décision qu'elle avait remplacée revient avec sa propre date. Seule la dernière décision s'annule ainsi.
+- Pour une décision plus ancienne, ouvrez la vue de vos décisions (*Incluses par moi*, *Peut-être, par moi*, *Exclues par moi*) et décidez de nouveau, ou utilisez **Effacer ma décision**, qui la retire.
+- Si la connexion tombe, continuez : vos décisions attendent dans la page et partent quand elle revient. Gardez la page ouverte jusque-là ; un message dit combien attendent.
+- Clavier : **I** inclure, **M** peut-être, **E** exclure, **1** à **9** exclure avec le motif de ce rang dans la liste, **A** accepter la suggestion de l'IA, **Z** annuler la dernière décision, **←** **→** (ou **J** **K**) naviguer, **P** ouvrir le PDF, **?** afficher cette liste. Les raccourcis à une touche se désactivent dans cette même fenêtre, par exemple si vous dictez vos textes.
 
-**Les mots-clés.** Les surlignages en vert et en rouge aident à lire ; leur liste est sous la référence. La revue a les siens, et chaque requête peut ajouter les siens quand un fichier est sélectionné. Cliquez sur un mot-clé pour ne montrer que les références qui le contiennent ; avec plusieurs mots-clés, choisissez *Tous* ou *Au moins un*. Les mots-clés ne sont qu'une aide visuelle : l'IA ne les lit jamais.
+**Les mots-clés.** Les mots qui parlent en faveur de l'inclusion sont surlignés en vert et soulignés d'un trait, ceux qui parlent en faveur de l'exclusion en rouge et soulignés de tirets ; leur liste est sous la référence. La revue a les siens, et chaque recherche importée peut ajouter les siens quand son fichier est sélectionné. Cliquez sur un mot-clé pour ne montrer que les références qui le contiennent ; avec plusieurs mots-clés, choisissez *Tous* ou *Au moins un*. Les mots-clés ne sont qu'une aide visuelle : l'IA ne les lit jamais.
 
-**Travailler en équipe.** Avec deux relecteurs ou plus par notice (**Paramètres**, **Équipe**), une notice est décidée quand les décisions requises concordent ; sinon elle passe dans **Conflits**, où un admin la règle avec **Résoudre en consensus**. En mode aveugle, les relecteurs ne voient pas les décisions des autres ; les admins, si.
+**Travailler à plusieurs.** Avec deux relecteurs ou plus par référence (**Paramètres**, **Équipe**), une référence attend que chacun ait décidé. Ensuite :
+
+- tous disent la même chose : c'est la décision de l'équipe ;
+- l'un inclut et l'autre exclut : la référence passe dans **Conflits** ;
+- l'un dit « peut-être » : elle passe dans **Peut-être, à trancher**.
+
+Un admin ouvre alors l'une de ces vues. Les décisions de chacun s'affichent avec leurs motifs et leurs notes, au-dessus des boutons, et **Inclure** ou **Exclure** tranche pour l'équipe. Les décisions de chacun restent telles quelles, et un arbitrage peut être annulé.
+
+**Le mode aveugle.** Rien ne dit à un relecteur ce que les autres ont décidé, ni même qu'il y a un conflit. Un admin, qui décide aussi, ne voit les décisions des autres sur une référence qu'après avoir donné la sienne ; la page dit seulement combien de personnes ont décidé.
 
 **Suggestions d'après vos décisions.** Dès que vous avez fait 50 inclusions ou exclusions, dont au moins 5 de chaque (*Peut-être* ne compte pas), le panneau **D'après vos décisions** peut suggérer une décision pour chaque référence, apprise de vos propres décisions dans cette revue. Il n'utilise aucun service d'IA et ne coûte rien : un petit modèle statistique (TF-IDF et régression logistique, comme en proposent d'autres outils de tri) lit les titres, mots-clés et résumés sur le serveur.
 

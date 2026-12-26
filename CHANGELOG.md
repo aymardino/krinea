@@ -6,6 +6,29 @@ Zenodo with its own DOI.
 
 ## [Unreleased]
 
+- **Screening.** The eligibility criteria stand beside the reference, the
+  sections of a structured abstract each have their line, and the PDF takes
+  the height of the window. The three buttons, the reason, the labels and the
+  note are in one bar that never moves, and the end of the list says what
+  comes next: conflicts to settle, "maybe" to read again, the next stage.
+- **Screening.** The next reference comes at once, and a decision is no longer
+  lost when the connection drops: it waits in the page and leaves when the
+  connection is back. A note typed without deciding is still there after a
+  reload, and the views, the filters and the reference on screen are in the
+  address of the page.
+- **Screening.** An admin settles a conflict with the same buttons, under the
+  votes of the team. References that a "maybe" keeps undecided have their own
+  view.
+- **Blind mode.** A reviewer is no longer told that a reference is in
+  conflict, which said what the other had decided. An admin sees the
+  decisions of the others only after giving their own.
+- **Screening.** New keys: **1** to **9** exclude with a reason, **A** accepts
+  the AI's suggestion, **?** shows them all, with a switch to turn the
+  single-key shortcuts off. At full text, an exclusion asks for its reason.
+- **Everywhere.** The errors of the server are shown in the reader's language.
+  When a session expires, the page stays open with what was being written, and
+  picks up where it was once signed in again.
+- **Fixed.** Signing up from the home page led back to an empty sign-in form.
 - **On a phone.** Krinea is laid out as an app: the title of the review in the
   bar at the top and its tabs at the bottom of the window. The files and the
   records of the Data page are short rows instead of wide tables, and the

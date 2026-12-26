@@ -1488,3 +1488,65 @@ language, so the cookie that remembers it now lasts a year instead of ending wit
 Undo: `useNarrow()` answering false gives the former content back, and the title and tabs of
 the review layout are shown at every width again in place of `BottomNav`; the manifest and the
 menu entry go on their own.
+
+## D-75 · 2026-12-26 · decided · Screening decisions are sent behind the page, and wait for the network
+
+**Decision.** Deciding no longer waits for the server. The next record comes at once, and the
+decision joins a queue (`lib/decision-queue.ts`) that sends them one at a time, in the order they
+were taken, each with its own reason, note and time spent. When the network is away, the server
+restarts or the session has expired, the first in line stays and is tried again, and the decision
+bar says how many are waiting. A decision the server refuses comes back with its record, its
+reason and its note, and an alert offers to send it again or to drop it. The browser asks before
+the page closes with decisions that have not left. What is typed before deciding (reason, note,
+labels) is kept by record in the storage of the window; the views, the filters, the order and the
+record on screen are in the address of the page. The server keeps a single decision when the same
+one arrives twice within two minutes, as after an answer lost on the way.
+
+**Why.** Each decision froze the page for the time of a round trip, several hundred times a day,
+and a cut connection lost the decision with the note typed for it. The page also forgot its
+filters and its place on every reload.
+
+**Consequences.** The number under "To screen" follows the server, so it lags behind the page by
+the decisions still waiting. The queue lives in the memory of the window: closing it anyway loses
+what has not left, which the question of the browser says. Decisions are only sent in the name of
+the person who took them: if somebody else signs in meanwhile, they are refused and shown. A
+decision is not taken within 0.4 s of the record coming on screen after another one, so that a
+double press does not decide a record nobody has read. Undo: call the decision route directly from
+`send()` in `screening-workbench.tsx`.
+
+## D-76 · 2026-12-26 · decided · In blind mode nothing gives away what a colleague decided
+
+**Decision.** With the blind mode on, a reviewer reads their own decisions and nothing else: the
+status shown, the views, the counts and what is left to do are computed from their own votes, and
+a conflict is told to nobody but the admins. An admin, who screens too, sees the votes of the
+others on a record once their own is given, or once the record has all its votes. In both cases
+the page says how many people have decided, without who or what (`hidden_decisions` in the
+answer of the API).
+
+**Why.** The names were hidden, but the status "conflict" was not: a reviewer whose record turned
+to "conflict" knew that the other had said the opposite, and could change their vote. The admins
+saw the votes before deciding themselves. Two decisions are only worth two if they are independent.
+
+**Consequences.** A reviewer in blind mode cannot follow the conflicts; the admins settle them. The
+rule is applied by the server (`services/screening.py`, `sight()`), so it holds for every page
+that reads records. Reviews without the blind mode are unchanged. Undo: `sight()` answering "all"
+to everybody.
+
+## D-77 · 2026-12-26 · decided · A conflict is settled where one decides
+
+**Decision.** On a record where the votes differ, the decision bar of an admin becomes that of the
+team: the votes stand above the buttons with their reasons and notes, and Include or Exclude
+settles the record. "Maybe" is not offered, as it would settle nothing. The same bar serves the
+records that a "maybe" keeps from being decided, which have a view of their own ("Maybe, to
+settle") since they were in none. The admin's own vote is kept beside the settlement, and a link
+changes it. A settlement can be taken back. At full text, an exclusion without a reason opens the
+list of reasons, each with its digit; "Exclude without a reason" is the last of them (D-39).
+
+**Why.** Settling was a second row of small buttons lower on the page, easy to take for the usual
+ones: an admin on a conflict changed their own vote and left the conflict as it was. PRISMA counts
+the full texts excluded by reason, and nothing asked for it at the time it is known.
+
+**Consequences.** The keys I and E, the swipe and Undo settle too on such a record, with their own
+words in the message ("Settled: included"). The digits 1 to 9 exclude with a reason in one key,
+**A** accepts the AI's suggestion and **?** lists them; single-key shortcuts can be turned off for
+those who dictate (WCAG 2.1.4). Undo: `toSettle` answering false in `screening-workbench.tsx`.

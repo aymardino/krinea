@@ -50,29 +50,38 @@ The record kept gets its empty fields filled from the others, and every source t
 
 ## 3. Title and abstract screening (Screening tab)
 
-The page has three columns: the list on the left, the reference in the middle, panels on the right. The views, the filters and the order of the list are in a bar above the columns, which leaves the left column to the references. The decision buttons stay at the bottom of the window while you read a long abstract or a PDF.
+The page has three columns: the list on the left, the reference in the middle, and on the right the **eligibility criteria**, then the panels that help you decide. The views, the filters and the order of the list are in a bar above the columns. The decision buttons stay at the bottom of the window while you read a long abstract or a PDF.
 
-**On a phone**, there is no list: the page is the reference to decide. At its top are the suggestion of the AI and the one from your decisions, when there are any, then, before the abstract, the DOI, to touch to open the article. Swipe the card, or use the three buttons under it. The line above the buttons opens the exclusion reason, the labels and the note. The arrows above the card go to another reference without deciding, and the button beside them opens the views, the filters, the search and the order described below. The AI, the keywords and the other panels are folded under the card.
+**On a phone**, there is no list: the page is the reference to decide. At its top are the suggestion of the AI and the one from your decisions, when there are any, then, before the abstract, the DOI, to touch to open the article. Swipe the card, or use the three buttons under it. The line above the buttons opens the exclusion reason, the labels and the note. Above the card, the arrows go to another reference without deciding, **Criteria** recalls what to include and exclude, and the last button opens the views, the filters, the search and the order described below. The AI, the keywords and the other panels are folded under the card.
 
 **The list.**
 
-- **Views**: To screen, Included by me, Maybe, Excluded by me, Conflicts, Included, Excluded, All. Tick several to see the references of any of them, for example *Included by me* and *Maybe*.
+- **Views**: *To screen*, *Included by me*, *Maybe, by me* and *Excluded by me*, then those of the team: *Conflicts*, *Maybe, to settle*, *Included by the team* and *Excluded by the team*. Each says how many references it holds. Tick several to see the references of any of them.
 - **Filters**: imported file, label, and a search box. Files and labels can be ticked several at once too. A reference shows when it matches one of the views, one of the files and one of the labels ticked, and the search.
-- **List order**: import order, title, year, first author, journal, *AI: include first* or *AI: exclude first*, and *Your suggestions: include first* or *exclude first* (below).
+- **List order**: import order, your latest decisions, title, year, first author, journal, *AI: include first* or *AI: exclude first*, and *Your suggestions: include first* or *exclude first* (below).
+- The view, the filters and the reference on screen are in the address of the page: you can bookmark it, send it to a colleague or reload the page without losing your place.
 - The list loads 200 references at a time. The links at both ends, and **Next** and **Previous**, go on to the following ones.
 
 **Deciding.**
 
-- **Include**, **Maybe** or **Exclude**. Once the decision is recorded, it shows for a few seconds at the top of the window, in its colour, with the title of the reference decided. The reference itself goes the way of the decision: right for include, left for exclude, up for maybe. You can take the decision that way too, by dragging the reference with the mouse (by its margins or by the handle at its top, as its text stays selectable) or by swiping it on a touch screen; released too early, it comes back to its place and nothing is decided.
-- When you exclude, choose an **exclusion reason**. *No reason* empties the field; a reason only counts for an exclusion.
-- **Labels** (comma-separated) are shared with the team and can be filtered. A **note** stays with your decision.
-- A decision taken by mistake can be undone. For six seconds, the message at the top of the window carries an **Undo** button (key **Z**): the reference comes back on screen as it was before, with the reason and the note you had typed for it, and the decision it had replaced comes back with its own date. Only the last decision is undone this way.
-- For an older decision, open the view of your decisions (*Included by me*, *Maybe*, *Excluded by me*) and decide again, or use **Clear my decision**, which takes it back.
-- Keyboard: **I** include, **M** maybe, **E** exclude, **Z** undoes the last decision, **←** **→** (or **J** **K**) move, **P** opens the PDF.
+- **Include**, **Maybe** or **Exclude**. The reference goes the way of the decision (right for include, left for exclude, up for maybe) and the next one comes at once. You can take the decision that way too, by dragging the reference with the mouse (by its margins or by the handle at its top, as its text stays selectable) or by swiping it on a touch screen; released too early, it comes back to its place and nothing is decided.
+- **Reason, labels, note**, beside the buttons, opens what goes with a decision. The reason only counts for an exclusion, and the note stays with your decision. Labels (comma-separated) are shared with the team and can be filtered. What you typed without deciding is there when you come back to the reference.
+- A decision taken by mistake can be undone. The message at the top of the window carries an **Undo** button, and the same button then stays beside the decisions (key **Z**): the reference comes back on screen with the reason and the note you had typed, and the decision it had replaced comes back with its own date. Only the last decision is undone this way.
+- For an older decision, open the view of your decisions (*Included by me*, *Maybe, by me*, *Excluded by me*) and decide again, or use **Clear my decision**, which takes it back.
+- If the connection drops, carry on: your decisions wait in the page and leave when it is back. Keep the page open until then; a message says how many are waiting.
+- Keyboard: **I** include, **M** maybe, **E** exclude, **1** to **9** exclude with the reason of that rank in the list, **A** accept the AI's suggestion, **Z** undo the last decision, **←** **→** (or **J** **K**) move, **P** open the PDF, **?** show this list. The single-key shortcuts can be turned off in that same window, for example if you dictate your text.
 
-**Keywords.** Green and red highlights help you read; their list is under the reference. The review has its own, and each search can add its own when a file is selected. Click a keyword to show only the references that mention it; with several keywords, choose *All of them* or *At least one*. Keywords are a visual aid only: the AI never reads them.
+**Keywords.** The words that speak for inclusion are highlighted in green with a plain underline, those that speak for exclusion in red with a dashed one; their list is under the reference. The review has its own, and each imported search can add its own when its file is selected. Click a keyword to show only the references that mention it; with several keywords, choose *All of them* or *At least one*. Keywords are a visual aid only: the AI never reads them.
 
-**Working as a team.** With two reviewers or more per record (**Settings**, **Team**), a record is decided when the required decisions agree; otherwise it goes to **Conflicts**, where an admin settles it with **Resolve as consensus**. In blind mode, reviewers do not see each other's decisions; admins do.
+**Working together.** With two reviewers or more per reference (**Settings**, **Team**), a reference waits until each has decided. Then:
+
+- all say the same: that is the decision of the team;
+- one includes and another excludes: the reference goes to **Conflicts**;
+- one says "maybe": it goes to **Maybe, to settle**.
+
+An admin then opens one of these views. The decisions of each show with their reasons and notes, above the buttons, and **Include** or **Exclude** settles it for the team. The decisions of each stay as they are, and a settlement can be taken back.
+
+**Blind mode.** Nothing tells a reviewer what the others decided, nor even that there is a conflict. An admin, who decides too, sees the decisions of the others on a reference only after giving their own; the page only says how many people have decided.
 
 **Suggestions from your decisions.** Once you have made 50 inclusions or exclusions, at least 5 of each (*Maybe* does not count), the **From your decisions** panel can suggest a decision for every reference, learned from your own decisions in this review. It uses no AI service and costs nothing: a small statistical model (TF-IDF and logistic regression, as some other screening tools offer) reads the titles, keywords and abstracts on the server.
 

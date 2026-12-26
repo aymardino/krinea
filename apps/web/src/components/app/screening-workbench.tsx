@@ -89,7 +89,7 @@ function SearchBox({ value, onChange, className, big }: { value: string; onChang
   return (
     <div className={cn("relative", className)}>
       <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-      <Input type="search" aria-label={t("searchLabel")} className={cn("px-8 [&::-webkit-search-cancel-button]:hidden", big && "h-11 text-base")} placeholder={t("search")} value={text} onChange={(e) => setText(e.target.value)} />
+      <Input type="search" aria-label={t("searchLabel")} className={cn("text-ellipsis px-8 [&::-webkit-search-cancel-button]:hidden", big && "h-11 text-base")} placeholder={t("search")} value={text} onChange={(e) => setText(e.target.value)} />
       {text && (
         <button type="button" aria-label={t("clearSearch")} title={t("clearSearch")} onClick={() => { setText(""); onChange(""); }}
                 className="absolute right-1 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -543,7 +543,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   );
   const sortSelect = (className?: string) => (
     <Select value={list.sort} onValueChange={(v: string) => changeList({ sort: v })}>
-      <SelectTrigger aria-label={t("sortLabel")} title={t("sortLabel")} className={cn("justify-start gap-2 [&>span]:flex-1 [&>span]:text-left", className)}>
+      <SelectTrigger aria-label={t("sortLabel")} title={t("sortLabel")} className={cn("justify-start gap-2 [&>span]:block [&>span]:flex-1 [&>span]:truncate [&>span]:text-left", className)}>
         <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /><SelectValue />
       </SelectTrigger>
       <SelectContent>{SORTS[stage].map((s) => <SelectItem key={s} value={s}>{t(`sort.${s}` as "sort.import")}</SelectItem>)}</SelectContent>
@@ -676,7 +676,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
       )}
       {!narrow && (
         <Queue items={items} total={total} offset={offset} pageSize={PAGE} currentId={recId} index={index} search={list.search}
-               stale={page.isPlaceholderData} loading={page.isLoading} empty={failedToLoad ? "" : onlyTodo && !filtered ? t("listDone") : t("empty")}
+               stale={page.isPlaceholderData} loading={page.isLoading} empty={failedToLoad ? "" : onlyTodo && !filtered && stats.pool > 0 ? t("listDone") : t("empty")}
                drafted={(id) => !!drafts[String(id)]?.note?.trim()}
                onOpen={(i) => { show(i); toTop(); }} onPage={toPage} onStep={goto}
                head={(
@@ -767,7 +767,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
                     <p className="min-w-0"><span className="font-medium text-brand-700">{t("learnedSuggests")}</span> <b>{word(rec.learned.decision)}</b> <span className="text-muted-foreground">({t("learnedScore", { n: Math.round(rec.learned.score * 100) })})</span>{rec.learned.reason && <span className="text-muted-foreground"> · {rec.learned.reason}</span>}</p>
                   </div>
                 )}
-                {votes.length > 0 && !settling && <div className="mt-4"><Votes votes={votes} me={me?.id} /></div>}
+                {others.length > 0 && !settling && <div className="mt-4"><Votes votes={votes} me={me?.id} /></div>}
                 {!!rec.hidden_decisions && <p className="mt-4 text-xs text-muted-foreground">{t(blind ? "hiddenForever" : "hiddenVotes", { n: rec.hidden_decisions })}</p>}
               </div>
               {stage === "ft" && (
