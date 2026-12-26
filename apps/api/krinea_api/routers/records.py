@@ -1,6 +1,7 @@
 """Records of a review: imports, listing with screening views, decisions, PDFs, duplicates."""
 from __future__ import annotations
 
+import datetime as dt
 import io
 import re
 import unicodedata
@@ -10,6 +11,7 @@ import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from sqlalchemy import delete, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DBSession
 
 from krinea_api import models, schemas
@@ -30,9 +32,10 @@ router = APIRouter(prefix="/reviews/{review_id}", tags=["records"])
 VIEWS = ("todo", "mine_include", "mine_maybe", "mine_exclude", "include", "maybe", "exclude",
          "conflict", "pending", "all", "no_pdf", "not_retrieved")
 # Orders of the record lists (`sort`): "import" is the order of the imported files; "learned"
-# and "learned_exclude" follow your suggestions learned from your decisions (D-54).
+# and "learned_exclude" follow your suggestions learned from your decisions (D-54); "recent"
+# puts first the records you decided last.
 SORTS = ("import", "title", "title_desc", "year_desc", "year", "author", "journal", "ai", "ai_exclude",
-         "learned", "learned_exclude")
+         "learned", "learned_exclude", "recent")
 
 
 # ── Imports ──────────────────────────────────────────────────────────────────────
@@ -131,7 +134,7 @@ def set_search_keywords(import_id: str, body: schemas.SearchKeywordsIn, access=D
 
 
 # ── Listing ──────────────────────────────────────────────────────────────────────
-_blind = scr.is_blind
+_sight = scr.sight
 
 
 def _decision_dict(d: models.Decision, names: dict[str, str]) -> dict:
@@ -139,15 +142,21 @@ def _decision_dict(d: models.Decision, names: dict[str, str]) -> dict:
             "decision": d.decision, "reason": d.reason, "note": d.note, "decided_at": d.decided_at.isoformat()}
 
 
-def record_out(rec: models.Record, computed: dict, user_id: str, blind: bool, names: dict[str, str],
+def record_out(rec: models.Record, computed: dict, user_id: str, sight: str, names: dict[str, str],
                ai: dict | None, stage: str = "ta", merged_from: list[str] | None = None,
                learned: dict | None = None) -> schemas.RecordOut:
+    """A record as this member may see it (`sight`, services/screening.py). To a blind reviewer
+    the status of a record is their own decision on it: that of the team would tell what a
+    colleague decided."""
     decs = computed["decisions"]
     ta = computed["ta_status"].get(rec.id, "pending")
     ft = computed["ft_status"].get(rec.id, "pending")
     mine = decs[stage].get(rec.id, {}).get(user_id)
     others = [d for r, d in decs[stage].get(rec.id, {}).items() if r != user_id]
-    visible = [] if blind else [_decision_dict(d, names) for d in others]
+    hidden = sight == "own" or (sight == "after" and mine is None and (ft if stage == "ft" else ta) == "pending")
+    visible = [] if hidden else [_decision_dict(d, names) for d in others]
+    if sight == "own":
+        ta, ft = (_own_status(decs[s].get(rec.id, {}), user_id) for s in ("ta", "ft"))
     if mine:
         visible = [_decision_dict(mine, names)] + visible
     return schemas.RecordOut(
@@ -158,8 +167,13 @@ def record_out(rec: models.Record, computed: dict, user_id: str, blind: bool, na
         dup_score=rec.dup_score, dup_reason=rec.dup_reason, pdf_status=rec.pdf_status,
         has_pdf=bool(rec.pdf_key), labels=rec.labels, notes=rec.notes, ta_status=ta, ft_status=ft,
         my_decision=_decision_dict(mine, names) if mine else None, decisions=visible, ai=ai,
+        hidden_decisions=sum(1 for d in others if d.reviewer != "consensus") if hidden else 0,
         learned=learned if stage == "ta" else None,
         found_in=list(dict.fromkeys([i for i in [rec.import_id, *(merged_from or [])] if i])))
+
+
+def _own_status(decs: dict[str, models.Decision], user_id: str) -> str:
+    return decs[user_id].decision if user_id in decs else "pending"
 
 
 def _merged_from(db: DBSession, review: models.Review, ids: list[int]) -> dict[int, list[str]]:
@@ -232,6 +246,11 @@ def _sorted(db: DBSession, review_id: str, stage: str, rows: list[models.Record]
         sign = 1 if sort == "learned_exclude" else -1
         learned = learned_service.scores(db, review_id, user_id) if stage == "ta" else {}
         return sorted(rows, key=lambda r: (0, sign * learned[r.id]["score"]) if r.id in learned else (1, 0.0))
+    if sort == "recent":
+        at = dict(db.execute(select(models.Decision.record_id, models.Decision.decided_at)
+                             .where(models.Decision.review_id == review_id, models.Decision.stage == stage,
+                                    models.Decision.reviewer == user_id)).all())
+        return sorted((r for r in rows if r.id in at), key=lambda r: at[r.id], reverse=True) + [r for r in rows if r.id not in at]
     if sort in ("ai", "ai_exclude"):
         ranks = _ai_rank(db, review_id, stage, exclude_first=sort == "ai_exclude")
         return sorted(rows, key=lambda r: ranks.get(r.id, (3, 0.0)))
@@ -278,16 +297,21 @@ def queue_records(db: DBSession, review: models.Review, user_id: str, stage: str
     st_stage = "ft" if stage in ("ft", "extract") else "ta"
     status = c["ft_status"] if st_stage == "ft" else c["ta_status"]
     decs = c["decisions"][st_stage]
+    # A blind reviewer has no view of what the team decided: it would tell the vote of a colleague.
+    role = db.scalar(select(models.Membership.role).where(models.Membership.review_id == review.id,
+                                                          models.Membership.user_id == user_id))
+    own_only = scr.sight(review, role or "viewer") == "own"
 
     def shown(rec: models.Record) -> bool:
         """Whether the record is in any of the views. A report flagged not retrievable cannot be
         assessed: at full text it leaves the records to screen, and "no PDF" means a PDF still
-        to find (D-46)."""
-        mine = decs.get(rec.id, {}).get(user_id)
-        s = status.get(rec.id, "pending")
+        to find (D-46). What a consensus has settled is nobody's to screen any more."""
+        given = decs.get(rec.id, {})
+        mine = given.get(user_id)
+        s = _own_status(given, user_id) if own_only else status.get(rec.id, "pending")
         retrievable = rec.pdf_status != "not_retrieved"
         return any(v == "all"
-                   or (v == "todo" and mine is None and (retrievable or st_stage != "ft"))
+                   or (v == "todo" and mine is None and "consensus" not in given and (retrievable or st_stage != "ft"))
                    or (v.startswith("mine_") and mine is not None and mine.decision == v[5:])
                    or (v in ("include", "maybe", "exclude", "conflict", "pending") and s == v)
                    or (v == "no_pdf" and not rec.pdf_key and retrievable)
@@ -342,7 +366,7 @@ def list_records(stage: str = "ta", view: list[str] = Query(default=["all"]), se
     review, m = access
     rows, c, st_stage = queue_records(db, review, user.id, stage, view, search, source, label, import_id,
                                       year_from, year_to, kw, kw_mode, sort)
-    blind = _blind(review, m.role)
+    sight = _sight(review, m.role)
     total = len(rows)
     if offset:
         page = rows[offset:offset + limit]
@@ -359,7 +383,7 @@ def list_records(stage: str = "ta", view: list[str] = Query(default=["all"]), se
     ai = _ai_map(db, review.id, st_stage, [r.id for r in page])
     merged = _merged_from(db, review, [r.id for r in page])
     learned = learned_service.scores(db, review.id, user.id, [r.id for r in page]) if st_stage == "ta" else {}
-    items = [record_out(r, c, user.id, blind, names, ai.get(r.id), st_stage, merged.get(r.id), learned.get(r.id))
+    items = [record_out(r, c, user.id, sight, names, ai.get(r.id), st_stage, merged.get(r.id), learned.get(r.id))
              for r in page]
     next_cursor = page[-1].id if len(page) == limit and page[-1].id != rows[-1].id else None
     return schemas.RecordPage(items=items, total=total, next_cursor=next_cursor)
@@ -379,7 +403,7 @@ def get_record(record_id: int, stage: str = "ta", access=Depends(ReviewAccess("v
     rec = _one(db, review, record_id)
     c = scr.compute(db, review, only=rec)
     st = "ft" if stage == "ft" else "ta"
-    return record_out(rec, c, user.id, _blind(review, m.role), _names(db, review.id),
+    return record_out(rec, c, user.id, _sight(review, m.role), _names(db, review.id),
                       _ai_map(db, review.id, st, [rec.id]).get(rec.id), st, _merged_from(db, review, [rec.id]).get(rec.id),
                       learned_service.scores(db, review.id, user.id, [rec.id]).get(rec.id))
 
@@ -411,7 +435,7 @@ def update_record(record_id: int, body: schemas.RecordUpdate, access=Depends(Rev
     if body.title is not None or body.abstract is not None:
         scr.forget_keyword_counts(review.id)      # a text edited to the same length looks unchanged
     c = scr.compute(db, review, only=rec)
-    return record_out(rec, c, user.id, _blind(review, m.role), _names(db, review.id), None)
+    return record_out(rec, c, user.id, _sight(review, m.role), _names(db, review.id), None)
 
 
 @router.post("/records/delete")
@@ -441,6 +465,9 @@ def labels(access=Depends(ReviewAccess("viewer")), db: DBSession = Depends(get_d
 
 
 # ── Decisions ────────────────────────────────────────────────────────────────────
+SENT_AGAIN = dt.timedelta(minutes=2)
+
+
 def _find_decision(db: DBSession, rec: models.Record, stage: str, reviewer: str) -> models.Decision | None:
     return db.scalar(select(models.Decision).where(models.Decision.record_id == rec.id, models.Decision.stage == stage,
                                                    models.Decision.reviewer == reviewer))
@@ -474,11 +501,17 @@ def _set_decision(db: DBSession, review: models.Review, user: models.User, rec: 
                   reviewer: str, action: str = "set") -> None:
     d = _find_decision(db, rec, stage, reviewer)
     before = _snapshot(d)
+    reason = (reason if decision == "exclude" else "")[:200]
+    # The same decision sent again within moments is one whose answer was lost on the way
+    # (a phone in a train): it is kept once, so that undoing it still brings back what it replaced.
+    if (d is not None and action == "set" and d.user_id == user.id and (d.decision, d.reason, d.note) == (decision, reason, note)
+            and models.now() - d.decided_at < SENT_AGAIN):
+        return
     if not d:
         d = models.Decision(review_id=review.id, record_id=rec.id, stage=stage, reviewer=reviewer,
                             user_id=user.id, decision=decision)
         db.add(d)
-    d.decision, d.reason, d.note = decision, (reason if decision == "exclude" else "")[:200], note
+    d.decision, d.reason, d.note = decision, reason, note
     d.seconds, d.decided_at, d.user_id = seconds, models.now(), user.id
     _event(db, rec, stage, reviewer, user, action, before, d)
 
@@ -493,10 +526,17 @@ def decide(record_id: int, body: schemas.DecisionIn, access=Depends(ReviewAccess
         if ROLE_RANK[m.role] < ROLE_RANK["admin"]:
             raise Refusal(403, "consensus_admins", "Only admins resolve conflicts")
         reviewer = "consensus"
-    _set_decision(db, review, user, rec, body.stage, body.decision, body.reason, body.note, body.seconds, reviewer)
-    db.commit()
+    given = (body.stage, body.decision, body.reason, body.note, body.seconds, reviewer)
+    try:
+        _set_decision(db, review, user, rec, *given)
+        db.commit()
+    except IntegrityError:                    # sent twice at the same time: the other one has just been kept
+        db.rollback()
+        _set_decision(db, review, user, _one(db, review, record_id), *given)
+        db.commit()
+        rec = _one(db, review, record_id)
     c = scr.compute(db, review, only=rec)
-    return record_out(rec, c, user.id, _blind(review, m.role), _names(db, review.id),
+    return record_out(rec, c, user.id, _sight(review, m.role), _names(db, review.id),
                       _ai_map(db, review.id, body.stage, [rec.id]).get(rec.id), body.stage,
                       learned=learned_service.scores(db, review.id, user.id, [rec.id]).get(rec.id))
 
@@ -513,7 +553,7 @@ def undecide(record_id: int, stage: str = "ta", consensus: bool = False, access=
         db.delete(d)
     db.commit()
     c = scr.compute(db, review, only=rec)
-    return record_out(rec, c, user.id, _blind(review, m.role), _names(db, review.id), None, stage)
+    return record_out(rec, c, user.id, _sight(review, m.role), _names(db, review.id), None, stage)
 
 
 @router.post("/records/{record_id}/decision/undo", response_model=schemas.RecordOut)
@@ -553,7 +593,7 @@ def undo_decision(record_id: int, stage: str = "ta", consensus: bool = False,
     _event(db, rec, stage, reviewer, user, "undo", before, after, undoes=last.id)
     db.commit()
     c = scr.compute(db, review, only=rec)
-    return record_out(rec, c, user.id, _blind(review, m.role), _names(db, review.id),
+    return record_out(rec, c, user.id, _sight(review, m.role), _names(db, review.id),
                       _ai_map(db, review.id, stage, [rec.id]).get(rec.id), stage,
                       learned=learned_service.scores(db, review.id, user.id, [rec.id]).get(rec.id))
 
@@ -589,7 +629,7 @@ def upload_pdf(record_id: int, file: UploadFile = File(...), access=Depends(Revi
     rec.pdf_key = storage.save_pdf(review.id, rec.id, data, file.filename or "paper.pdf")
     rec.pdf_status = "available"
     db.commit()
-    return record_out(rec, scr.compute(db, review, only=rec), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
+    return record_out(rec, scr.compute(db, review, only=rec), user.id, _sight(review, m.role), _names(db, review.id), None, "ft")
 
 
 @router.post("/pdfs/match")
@@ -658,7 +698,7 @@ def delete_pdf(record_id: int, access=Depends(ReviewAccess("reviewer")), user: m
     storage.delete_pdf(rec.pdf_key)
     rec.pdf_key, rec.pdf_status = "", ""
     db.commit()
-    return record_out(rec, scr.compute(db, review, only=rec), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
+    return record_out(rec, scr.compute(db, review, only=rec), user.id, _sight(review, m.role), _names(db, review.id), None, "ft")
 
 
 @router.post("/records/{record_id}/pdf/not-retrieved", response_model=schemas.RecordOut)
@@ -668,7 +708,7 @@ def toggle_not_retrieved(record_id: int, access=Depends(ReviewAccess("reviewer")
     rec = _one(db, review, record_id)
     rec.pdf_status = "" if rec.pdf_status == "not_retrieved" else "not_retrieved"
     db.commit()
-    return record_out(rec, scr.compute(db, review, only=rec), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
+    return record_out(rec, scr.compute(db, review, only=rec), user.id, _sight(review, m.role), _names(db, review.id), None, "ft")
 
 
 def fetch_open_access(doi: str, email: str) -> bytes:
@@ -709,7 +749,7 @@ def fetch_pdf(record_id: int, access=Depends(ReviewAccess("reviewer")), user: mo
     rec.pdf_key = storage.save_pdf(review.id, rec.id, data, f"{rec.doi.replace('/', '_')}.pdf")
     rec.pdf_status = "available"
     db.commit()
-    return record_out(rec, scr.compute(db, review, only=rec), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
+    return record_out(rec, scr.compute(db, review, only=rec), user.id, _sight(review, m.role), _names(db, review.id), None, "ft")
 
 
 # ── Suggestions learned from your decisions (D-54) ───────────────────────────────

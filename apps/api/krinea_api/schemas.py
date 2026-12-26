@@ -179,6 +179,7 @@ class RecordOut(BaseModel):
     ft_status: str = "pending"
     my_decision: dict[str, Any] | None = None
     decisions: list[dict[str, Any]] = []
+    hidden_decisions: int = 0        # how many others have decided, when what they decided is not shown
     ai: dict[str, Any] | None = None
     learned: dict[str, Any] | None = None   # your suggestion learned from your decisions (D-54)
 

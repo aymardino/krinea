@@ -125,9 +125,10 @@ def test_full_flow(client, client2, pdf_bytes, monkeypatch):
     client2.post(f"/reviews/{rid}/records/{europe}/decision", json={"stage": "ta", "decision": "exclude", "reason": "Wrong population / setting"})
     client.post(f"/reviews/{rid}/records/{nigeria}/decision", json={"stage": "ta", "decision": "include"})
     client2.post(f"/reviews/{rid}/records/{nigeria}/decision", json={"stage": "ta", "decision": "exclude", "reason": "Wrong outcome"})
-    # Blind mode: Bob sees only his decision, Alice (owner) sees both
+    # Blind mode: Bob sees only his decision, and nothing says that Alice (owner) disagrees; she sees both
     rec_bob = client2.get(f"/reviews/{rid}/records/{nigeria}").json()
-    assert rec_bob["ta_status"] == "conflict" and len(rec_bob["decisions"]) == 1
+    assert rec_bob["ta_status"] == "exclude" and len(rec_bob["decisions"]) == 1
+    assert client.get(f"/reviews/{rid}/records/{nigeria}").json()["ta_status"] == "conflict"
     rec_alice = client.get(f"/reviews/{rid}/records/{nigeria}").json()
     assert len(rec_alice["decisions"]) == 2
     assert client2.post(f"/reviews/{rid}/records/{nigeria}/decision",

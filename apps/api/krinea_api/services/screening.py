@@ -24,6 +24,16 @@ def is_blind(review: models.Review, role: str) -> bool:
     return bool((review.settings or {}).get("blind", True)) and ROLE_RANK[role] < ROLE_RANK["admin"]
 
 
+def sight(review: models.Review, role: str) -> str:
+    """Whose decisions a member with this role sees. In a blind review, "own" below admin: their
+    own and nothing else, not even that a colleague disagrees; "after" for the admins, who
+    settle the disagreements: the others' once they have decided themselves, or once the record
+    has all the decisions it needs. "all" when the review is not blind."""
+    if not (review.settings or {}).get("blind", True):
+        return "all"
+    return "own" if is_blind(review, role) else "after"
+
+
 def labels_of(text: str) -> set[str]:
     """The labels of a record, lower-cased ("SQ1; costs" gives {"sq1", "costs"})."""
     return {x.strip().lower() for x in re.split(r"[;,]", text or "") if x.strip()}
@@ -108,6 +118,9 @@ def summary(db: Session, review: models.Review, user: models.User | None) -> dic
     # the full-text pool, its progress and what is left to screen (D-46).
     not_retrieved = set(db.scalars(select(models.Record.id).where(models.Record.review_id == review.id,
                                                                   models.Record.pdf_status == "not_retrieved")))
+    # A blind reviewer is not told how many conflicts there are either: the number going up just
+    # after a decision of theirs would say what the other one was. They count as pending.
+    own_only = user is not None and user.id in members and sight(review, members[user.id].role) == "own"
     for stage in STAGES:
         pool = pool_ids(c, stage)
         if stage == "ft":
@@ -115,7 +128,7 @@ def summary(db: Session, review: models.Review, user: models.User | None) -> dic
         status = c["ta_status"] if stage == "ta" else c["ft_status"]
         counts = defaultdict(int)
         for rid in pool:
-            counts[status[rid]] += 1
+            counts["pending" if own_only and status[rid] == "conflict" else status[rid]] += 1
         per_reviewer = defaultdict(lambda: {"include": 0, "maybe": 0, "exclude": 0, "seconds": 0.0})
         for rid in pool:
             for reviewer, d in c["decisions"][stage].get(rid, {}).items():
@@ -131,11 +144,14 @@ def summary(db: Session, review: models.Review, user: models.User | None) -> dic
                               "email": users[uid].email if uid in users else "", "role": m.role,
                               "done": done, "left": max(0, len(pool) - done), "seconds": round(r["seconds"]),
                               **{k: r[k] for k in ("include", "maybe", "exclude")}})
+        # What a consensus has settled needs nobody's decision any more.
+        spared = sum(1 for rid in pool if "consensus" in (d := c["decisions"][stage].get(rid, {}))
+                     and user is not None and user.id not in d)
         mine = per_reviewer.get(user.id) if user else None
         my_done = (mine["include"] + mine["maybe"] + mine["exclude"]) if mine else 0
         out["stages"][stage] = {
             "pool": len(pool), **{k: counts.get(k, 0) for k in ("pending", "include", "maybe", "exclude", "conflict")},
-            "my_done": my_done, "my_left": max(0, len(pool) - my_done),
+            "my_done": my_done, "my_left": max(0, len(pool) - my_done - spared),
             "my_seconds": round(mine["seconds"]) if mine else 0, "reviewers": reviewers,
             "not_retrieved": sum(1 for rid in pool_ids(c, stage) if rid in not_retrieved) if stage == "ft" else 0,
         }
