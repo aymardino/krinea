@@ -8,12 +8,17 @@ import { Bot, ChevronDown, KeyRound } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { api, type Job, type Review, type Usage } from "@/lib/api";
 import { useErrorToast } from "@/lib/errors";
-import { formatNumber } from "@/lib/utils";
+import { cn, formatNumber } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export const PROVIDER_NAMES: { [k: string]: string } = { claude: "Anthropic Claude", gemini: "Google Gemini", deepseek: "DeepSeek" };
+/** Where each provider explains how to get a key. */
+export const KEY_HELP: { [k: string]: string } = {
+  claude: "https://platform.claude.com/docs/en/get-api-key", gemini: "https://ai.google.dev/gemini-api/docs/api-key", deepseek: "https://api-docs.deepseek.com/",
+};
 /** The provider of a review whose settings name none (krinea_core.llm.DEFAULT_PROVIDER). */
 export const DEFAULT_PROVIDER = "gemini";
 type KeyRow = { provider: string; masked: string; created_at: string };
@@ -83,6 +88,7 @@ export function AiCard({ review, onRun, running, label, hint, options, status }:
   const qc = useQueryClient();
   const onError = useErrorToast();
   const { provider, name, mine, creditsLeft, known, ready } = useAiAccess(review);
+  const ask = useConfirm();
   const [draft, setDraft] = useState("");
   const [adding, setAdding] = useState(false);
   const saveKey = useMutation({
@@ -103,14 +109,19 @@ export function AiCard({ review, onRun, running, label, hint, options, status }:
       <p className="mt-1 text-xs text-muted-foreground">
         {name}{known && <> · {mine ? t("aiKeyOn") : creditsLeft > 0 ? t("aiCredits", { n: formatNumber(creditsLeft, locale) }) : t("aiKeyOff")}</>}
       </p>
+      {known && !ready && !adding && <p className="mt-2 text-xs text-muted-foreground">{t("aiWhat")}</p>}
       {known && !ready && !adding && <Button variant="outline" size="sm" className="mt-3 w-full" onClick={() => setAdding(true)}><KeyRound aria-hidden />{t("aiKeyAdd")}</Button>}
       {known && !ready && adding && (
         <form className="mt-3 space-y-2" onSubmit={(e) => { e.preventDefault(); if (draft.trim().length >= 8) saveKey.mutate(); }}>
-          <p className="text-xs text-muted-foreground">{t("aiNoKey", { provider: name })}</p>
+          <p className="text-xs text-muted-foreground">
+            {t("aiNoKey", { provider: name })}
+            {KEY_HELP[provider] && <> <a href={KEY_HELP[provider]} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">{t("aiKeyGet")}</a></>}
+          </p>
           <Label htmlFor="ai-key" className="text-xs">{t("aiKeyPlaceholder")}</Label>
           <Input id="ai-key" type="password" autoComplete="off" autoFocus className="h-8 text-xs" value={draft} onChange={(e) => setDraft(e.target.value)} />
           <Button type="submit" size="sm" className="w-full" disabled={draft.trim().length < 8 || saveKey.isPending}>{t("aiKeySave")}</Button>
           <p className="text-xs text-muted-foreground">{t("aiKeyStored")} <Link href="/security" target="_blank" className="underline underline-offset-2 hover:text-foreground">{t("aiKeyMore")}</Link></p>
+          <Link href={`/app/reviews/${review.id}/settings`} className={cn(text, "inline-flex min-h-6 items-center text-xs text-muted-foreground")}>{t("aiChange")}</Link>
         </form>
       )}
       {ready && <Button className="mt-3 h-auto min-h-8 w-full whitespace-normal py-1.5" size="sm" variant="outline" onClick={onRun} disabled={running}>{label}</Button>}
@@ -125,11 +136,12 @@ export function AiCard({ review, onRun, running, label, hint, options, status }:
           {options}
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {mine && <span className="inline-flex items-center gap-1.5"><KeyRound className="size-3.5 text-include" aria-hidden /><code className="rounded bg-muted px-1.5 py-0.5">{mine.masked}</code></span>}
-            {mine && <button type="button" className={text} onClick={() => removeKey.mutate()} disabled={removeKey.isPending}>{t("aiRemoveKey")}</button>}
+            {mine && <button type="button" className={text} onClick={() => ask.open({ title: t("aiRemoveTitle", { provider: name }), description: t("aiRemoveText"), action: t("aiRemoveKey"), onConfirm: () => removeKey.mutateAsync() })} disabled={removeKey.isPending}>{t("aiRemoveKey")}</button>}
             <Link href={`/app/reviews/${review.id}/settings`} className={text}>{t("aiChange")}</Link>
           </div>
         </details>
       )}
+      {ask.dialog}
     </section>
   );
 }

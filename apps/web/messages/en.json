@@ -597,7 +597,7 @@
       "keywordHint": "Enter adds the word. Paste a list, or separate the words with commas, to add several. * stands for any ending. Click a word to filter the references.",
       "filterBy": "Show only the references that mention “{keyword}”",
       "aiChange": "Change the provider",
-      "aiNoKey": "No {provider} key on file yet. Paste yours to get suggestions in this review and all your others.",
+      "aiNoKey": "Paste your {provider} key: it serves this review and all your others.",
       "aiKeyPlaceholder": "API key",
       "aiKeySave": "Save key",
       "aiKeySaved": "Key saved. It is encrypted and never shown again.",
@@ -814,7 +814,11 @@
       "aiConfirmGo": "Ask about {n, number} references",
       "learnedDetails": "How it is worked out",
       "kwDelete": "Delete the keyword {keyword}",
-      "timeSpent": "{t} spent"
+      "timeSpent": "{t} spent",
+      "aiWhat": "Suggests a decision and its reasons for each reference; you decide. Optional: it takes your own API key.",
+      "aiKeyGet": "How to get one",
+      "aiRemoveTitle": "Remove your {provider} key?",
+      "aiRemoveText": "The suggestions stay. To ask for new ones, you will have to paste a key again."
     },
     "extraction": {
       "title": "Data extraction",

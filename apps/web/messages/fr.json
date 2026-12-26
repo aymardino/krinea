@@ -597,7 +597,7 @@
       "keywordHint": "Entrée ajoute le mot. Collez une liste, ou séparez les mots par des virgules, pour en ajouter plusieurs. * remplace n'importe quelle fin. Cliquez sur un mot pour filtrer les références.",
       "filterBy": "N'afficher que les références qui mentionnent « {keyword} »",
       "aiChange": "Changer de fournisseur",
-      "aiNoKey": "Aucune clé {provider} enregistrée. Collez la vôtre pour obtenir des suggestions dans cette revue et toutes les autres.",
+      "aiNoKey": "Collez votre clé {provider} : elle sert dans cette revue et toutes les autres.",
       "aiKeyPlaceholder": "Clé API",
       "aiKeySave": "Enregistrer la clé",
       "aiKeySaved": "Clé enregistrée. Elle est chiffrée et ne sera plus affichée.",
@@ -814,7 +814,11 @@
       "aiConfirmGo": "Lancer sur {n, number} références",
       "learnedDetails": "Comment c'est calculé",
       "kwDelete": "Supprimer le mot-clé {keyword}",
-      "timeSpent": "{t} de tri"
+      "timeSpent": "{t} de tri",
+      "aiWhat": "Suggère une décision et ses raisons pour chaque référence ; vous décidez. Facultatif : il faut votre propre clé d'API.",
+      "aiKeyGet": "Comment en obtenir une",
+      "aiRemoveTitle": "Retirer votre clé {provider} ?",
+      "aiRemoveText": "Les suggestions restent. Pour en demander d'autres, il faudra coller une clé de nouveau."
     },
     "extraction": {
       "title": "Extraction des données",
