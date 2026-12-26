@@ -52,7 +52,7 @@ La notice gardée voit ses champs vides complétés par les autres, et chaque so
 
 La page a trois colonnes : la liste à gauche, la référence au centre, les panneaux à droite. Les vues, les filtres et l'ordre de la liste sont dans une barre au-dessus des colonnes, ce qui laisse la colonne de gauche aux références. Les boutons de décision restent en bas de la fenêtre pendant que vous lisez un long résumé ou un PDF.
 
-**Sur téléphone**, il n'y a pas de liste : la page est la référence à décider. En haut de sa carte figurent la suggestion de l'IA et celle tirée de vos décisions, quand il y en a. Balayez la carte, ou utilisez les trois boutons en dessous. La ligne au-dessus des boutons ouvre le motif d'exclusion, les étiquettes et la note. Les flèches au-dessus de la carte passent à une autre référence sans décider, et le bouton à côté ouvre les vues, les filtres, la recherche et l'ordre décrits plus bas. L'IA, les mots-clés et les autres panneaux sont repliés sous la carte.
+**Sur téléphone**, il n'y a pas de liste : la page est la référence à décider. En haut de sa carte figurent la suggestion de l'IA et celle tirée de vos décisions, quand il y en a, puis, avant le résumé, le DOI, à toucher pour ouvrir l'article. Balayez la carte, ou utilisez les trois boutons en dessous. La ligne au-dessus des boutons ouvre le motif d'exclusion, les étiquettes et la note. Les flèches au-dessus de la carte passent à une autre référence sans décider, et le bouton à côté ouvre les vues, les filtres, la recherche et l'ordre décrits plus bas. L'IA, les mots-clés et les autres panneaux sont repliés sous la carte.
 
 **La liste.**
 

@@ -91,6 +91,23 @@ test("the card comes without the list, with the suggestions at its top", async (
   await expect(chips.nth(1)).toBeInViewport();
 });
 
+test("the DOI is above the abstract, on screen without scrolling however long the abstract is", async ({ page }) => {
+  await page.route(/\/api\/reviews\/[^/]+\/records\?/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.items[0].doi = "10.1016/j.example.2024.123456";
+    body.items[0].abstract = "A sentence of a long abstract, as most of them are. ".repeat(60);
+    await route.fulfill({ response, json: body });
+  });
+  await page.reload();
+  const doi = page.locator("article").getByRole("link", { name: "doi:10.1016/j.example.2024.123456" });
+  await expect(doi).toHaveCount(1);
+  await expect(doi).toHaveAttribute("href", "https://doi.org/10.1016/j.example.2024.123456");
+  const [link, bar] = [await doi.boundingBox(), await page.locator("[data-decision-bar]").boundingBox()];
+  expect(link!.y).toBeGreaterThan(0);
+  expect(link!.y + link!.height).toBeLessThan(bar!.y);
+});
+
 test("the arrows go from a record to the next and decide nothing", async ({ page }) => {
   await page.getByRole("button", { name: L.next, exact: true }).click();
   await expect(onScreen(page)).toHaveText(TITLES[1]);

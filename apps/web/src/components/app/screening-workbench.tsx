@@ -770,11 +770,12 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
                     {status !== "pending" && <StatusBadge status={status} label={decisionWord(status)} />}
                   </div>
                 )}
+                {/* Above the abstract: under it, the decision bar hid the way to the article. */}
+                {narrow && rec.doi && <a data-doi="" className="-mb-2 mt-1 inline-flex min-h-10 max-w-full items-center gap-1.5 text-sm text-primary hover:underline" href={`https://doi.org/${rec.doi}`} target="_blank" rel="noreferrer"><span className="min-w-0 truncate">doi:{rec.doi}</span><ExternalLink aria-hidden className="size-3.5 shrink-0" /></a>}
                 <div data-swipe-text="" className="mt-4 max-w-[92ch] lg:mt-5 text-[15px] leading-relaxed">
                   {rec.abstract ? <Highlight text={rec.abstract} include={inc} exclude={exc} search={search} /> : <span className="italic text-muted-foreground">{t("noAbstract")}</span>}
                 </div>
                 {rec.keywords && <p className="mt-4 max-w-[92ch] text-xs text-muted-foreground"><span className="font-medium">{t("keywords")}:</span> <Highlight text={rec.keywords} search={search} /></p>}
-                {narrow && rec.doi && <a className="mt-4 flex items-center gap-1 text-xs text-primary hover:underline" href={`https://doi.org/${rec.doi}`} target="_blank" rel="noreferrer"><span className="min-w-0 truncate">doi:{rec.doi}</span><ExternalLink className="size-3 shrink-0" /></a>}
                 {rec.ai && (
                   <div className={cn("mt-5 flex items-start gap-3 rounded-lg border border-conflict/20 bg-conflict-bg/60 p-3 text-sm", narrow && "flex-wrap")}>
                     <Bot className="mt-0.5 size-4 shrink-0 text-conflict" />

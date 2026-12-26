@@ -13,9 +13,9 @@ Zenodo with its own DOI.
   pages they had.
 - **Screening on a phone.** The list of references no longer stands above the
   one to decide: the screen is the card you swipe. The suggestion of the AI
-  and the one from your decisions show at its top, the three buttons stay
-  under the thumb, and the views, files, labels, search and order are behind
-  one button.
+  and the one from your decisions show at its top, then the DOI above the
+  abstract, the three buttons stay under the thumb, and the views, files,
+  labels, search and order are behind one button.
 - **Install.** Krinea can be installed from the browser, on a phone or a
   computer, and then opens from its own icon in a window of its own: **Install
   the app** in the account menu, or the menu of the browser. The language

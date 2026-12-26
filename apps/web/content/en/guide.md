@@ -52,7 +52,7 @@ The record kept gets its empty fields filled from the others, and every source t
 
 The page has three columns: the list on the left, the reference in the middle, panels on the right. The views, the filters and the order of the list are in a bar above the columns, which leaves the left column to the references. The decision buttons stay at the bottom of the window while you read a long abstract or a PDF.
 
-**On a phone**, there is no list: the page is the reference to decide. At its top are the suggestion of the AI and the one from your decisions, when there are any. Swipe the card, or use the three buttons under it. The line above the buttons opens the exclusion reason, the labels and the note. The arrows above the card go to another reference without deciding, and the button beside them opens the views, the filters, the search and the order described below. The AI, the keywords and the other panels are folded under the card.
+**On a phone**, there is no list: the page is the reference to decide. At its top are the suggestion of the AI and the one from your decisions, when there are any, then, before the abstract, the DOI, to touch to open the article. Swipe the card, or use the three buttons under it. The line above the buttons opens the exclusion reason, the labels and the note. The arrows above the card go to another reference without deciding, and the button beside them opens the views, the filters, the search and the order described below. The AI, the keywords and the other panels are folded under the card.
 
 **The list.**
 
