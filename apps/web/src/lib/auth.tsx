@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, type User } from "@/lib/api";
-import { setSessionExpired } from "@/lib/session";
+import { setSessionExpired, signedIn } from "@/lib/session";
 
 /** The user signed in, or null. A session that ends while a page is open does not turn into null,
  *  which would send the page away with what is written in it: SessionExpired takes over. */
@@ -35,7 +35,7 @@ export function useSignedIn() {
   const qc = useQueryClient();
   return useCallback((user: User) => {
     qc.clear();
-    setSessionExpired(false);
+    signedIn(user.id);
     qc.setQueryData(["me"], user);
   }, [qc]);
 }

@@ -17,9 +17,9 @@ export type SwipeOptions = {
   label: (decision: SwipeDecision) => string;
   /** Whether a drag may start now. */
   canDrag: () => boolean;
-  /** Whether the record leaves the list once decided: the card flies away, or only leans the
-   *  way of the decision and comes back. */
-  leaves: () => boolean;
+  /** Whether the record leaves the list with this decision: the card flies away, or only leans
+   *  the way of it and comes back. */
+  leaves: (decision: SwipeDecision) => boolean;
   /** The band of the window where the sheet shows, between what covers its top and what
    *  covers its bottom, in px from the top of the window. */
   band: () => SwipeBand;
@@ -312,7 +312,7 @@ export function attachSwipe(sheet: HTMLElement, options: SwipeOptions): SwipeHan
       const travel = a.decision === "maybe" ? -d.dy : Math.abs(d.dx);
       if ((a.reach >= 1 && speed > -BACK_SPEED) || (speed >= FLICK_SPEED && travel >= FLICK_TRAVEL)) decision = a.decision;
     }
-    const leaves = options.leaves();
+    const leaves = decision ? options.leaves(decision) : true;
     if (decision && options.onDecide(decision)) {
       if (d.touch && typeof navigator.vibrate === "function") navigator.vibrate(8);
       depart(g, decision, d.dx, d.dy, speed, leaves);

@@ -4,78 +4,104 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowUpDown, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, ExternalLink, FileText, Lightbulb, Pencil, Search, SlidersHorizontal, Tag, Upload, UserRound, X, XCircle } from "lucide-react";
-import { api, ApiError, type ImportRow, type Job, type KeywordCounts, type LabelCount, type StudyRecord, type RecordPage } from "@/lib/api";
+import { ArrowUpDown, Bot, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FileText, Lightbulb, ListChecks, Search, SlidersHorizontal, UserRound, WifiOff, X } from "lucide-react";
+import { api, type ImportRow, type KeywordCounts, type LabelCount, type RecordPage, type StudyRecord } from "@/lib/api";
 import { useMe } from "@/lib/auth";
-import { cn, formatDuration } from "@/lib/utils";
-import { canEdit, canReview, useReview } from "@/components/app/review-context";
-import { Highlight } from "@/components/app/highlight";
-import { DecisionFlash, type Flash } from "@/components/app/decision-flash";
-import { AiCard, AiRunSummary, aiErrorKind, DEFAULT_PROVIDER, type AiRunResult } from "@/components/app/ai-card";
-import { JobProgress } from "@/components/app/job-progress";
-import { isLive, useJob } from "@/lib/use-job";
+import { dropWaiting, forgetFailed, forgetSaved, onDecided, retryFailed, takeDecision, useDecisions, type Decided } from "@/lib/decision-queue";
+import { useErrorText, useErrorToast } from "@/lib/errors";
+import { useBackCloses } from "@/lib/use-back-closes";
 import { useNarrow } from "@/lib/use-narrow";
+import { useStored } from "@/lib/use-stored";
 import { attachSwipe, type SwipeDecision, type SwipeHandle } from "@/lib/swipe-card";
+import { cn, formatDuration, formatNumber } from "@/lib/utils";
+import { Abstract } from "@/components/app/abstract";
+import { Authors } from "@/components/app/authors";
+import { BulkPdfDialog } from "@/components/app/bulk-pdf-dialog";
+import { DecisionFlash, type Flash } from "@/components/app/decision-flash";
+import { Highlight } from "@/components/app/highlight";
 import { KeywordsCard } from "@/components/app/keywords-card";
 import { LearnedCard } from "@/components/app/learned-card";
-import { BulkPdfDialog } from "@/components/app/bulk-pdf-dialog";
+import { canEdit, canReview, useReview } from "@/components/app/review-context";
+import { useAiScreening } from "@/components/app/screening/ai-panel";
+import { CriteriaCard, CriteriaText } from "@/components/app/screening/criteria-card";
+import { DecisionBar, Votes } from "@/components/app/screening/decision-bar";
+import { EndOfList } from "@/components/app/screening/end-of-list";
+import { FullText, pdfUrl } from "@/components/app/screening/full-text";
+import { ShortcutsDialog, useOneKey } from "@/components/app/screening/help";
+import { Queue } from "@/components/app/screening/queue";
+import { countOf, isChoice, settlement, SORTS, statusOf, staysWith, viewsOf, withDecision, type Choice, type Stage } from "@/components/app/screening/shared";
+import { useDrafts } from "@/components/app/screening/use-drafts";
+import { useList, type ListState } from "@/components/app/screening/use-list";
+import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input, Textarea } from "@/components/ui/input";
-import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Chips } from "@/components/ui/chips";
-import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Input } from "@/components/ui/input";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
+import { Progress, Skeleton } from "@/components/ui/misc";
 import { MultiSelect } from "@/components/ui/multi-select";
-import { EmptyState, Kbd, Progress } from "@/components/ui/misc";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
-type Stage = "ta" | "ft";
-const VIEWS: { [k in Stage]: string[] } = {
-  ta: ["todo", "mine_include", "mine_maybe", "mine_exclude", "conflict", "include", "exclude", "all"],
-  ft: ["todo", "mine_include", "mine_maybe", "mine_exclude", "conflict", "include", "exclude", "no_pdf", "not_retrieved", "all"],
-};
-// Orders of the queue (GET /records?sort=...); "import" is the order of the imported files.
-// Title/abstract screening also follows your suggestions learned from your decisions (D-54).
-const BASE_SORTS = ["import", "title", "title_desc", "year_desc", "year", "author", "journal", "ai", "ai_exclude"];
-const SORTS: { [k in Stage]: string[] } = { ta: [...BASE_SORTS, "learned", "learned_exclude"], ft: BASE_SORTS };
 // A control of the bar above the columns: they share its width up to a size of their own, on
 // one row from the lg width up.
 const BAR_ITEM = "sm:min-w-36 sm:max-w-52 sm:flex-1";
-// The "No reason" choice of the exclusion reason (a select item cannot have an empty value).
-const NO_REASON = "__none__";
 // The queue is read this many records at a time (GET /records?offset=...).
 const PAGE = 200;
-// How many records an AI run takes (D-40, D-43): any number from the record on screen, at most
-// AI_ALL (AI_MAX_RUN in the API). A full text is a long prompt, so a full-text run starts at
-// one record. A run bigger than AI_CONFIRM asks first, as each record is a call billed to the
-// key used.
-const AI_DEFAULT_COUNT: { [k in Stage]: number } = { ta: 50, ft: 1 };
-const AI_ALL = 20000;
-const AI_CONFIRM = 500;
-// Longest instructions typed for an AI run (AI_INSTRUCTIONS_MAX in krinea_core).
-const AI_NOTE_MAX = 4000;
-// The decisions a card is thrown or swiped to (D-68).
-const isSwipeDecision = (d: string): d is SwipeDecision => d === "include" || d === "maybe" || d === "exclude";
+// A record that has just taken the place of a decided one cannot be decided before this long (ms):
+// the second tap of a double tap, or a key pressed twice, falls on nothing.
+const SETTLE_MS = 400;
+// The longest time counted for one record, in seconds. Reading a full text takes longer, and often
+// happens in another tab: it is counted there too.
+const LONGEST: { [k in Stage]: number } = { ta: 300, ft: 3600 };
+
 // What the swipe of the card asks the page, as it is when a pointer comes down or lets go.
-type SwipeLive = { can: boolean; leaves: boolean; label: (d: SwipeDecision) => string; send: (d: SwipeDecision) => boolean };
-// What takes a decision back (D-71): the record and whether the decision was a consensus, the
-// list and the page it stood on, and the reason and the note typed for it. What the decision
-// had replaced is kept by the server, which puts it back with its own date (D-73).
-type Undo = { id: number; consensus: boolean; key: string; offset: number; reason: string; note: string };
+type SwipeLive = { can: boolean; leaves: (d: SwipeDecision) => boolean; label: (d: SwipeDecision) => string; send: (d: SwipeDecision) => boolean };
+// A decision to take back (D-71). What it had replaced is kept by the server, which puts it back
+// with its own date (D-73).
+type Last = { decided: Decided; label: string };
 
 const CHIP: { [decision: string]: string } = {
-  include: "bg-include-bg text-include", exclude: "bg-exclude-bg text-exclude",
-  maybe: "bg-maybe-bg text-amber-700 dark:text-maybe",
+  include: "bg-include-bg text-include", exclude: "bg-exclude-bg text-exclude", maybe: "bg-maybe-bg text-maybe-ink",
 };
 
 /** A decision at the top of the card on a phone (D-74), in its colour: whose it is, and which. */
 function DecisionChip({ decision, icon, children }: { decision: string; icon: React.ReactNode; children: React.ReactNode }) {
   return (
-    <span data-chip={decision} className={cn("inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold leading-tight [&_svg]:size-3.5 [&_svg]:shrink-0", CHIP[decision] ?? "bg-muted")}>
+    <span data-chip={decision} className={cn("inline-flex min-h-6 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold leading-tight [&_svg]:size-3.5 [&_svg]:shrink-0", CHIP[decision] ?? "bg-muted")}>
       {icon}<span>{children}</span>
     </span>
   );
 }
+
+/** The search of the list. It follows the typing a moment later: each list is read from the whole
+ *  review. */
+function SearchBox({ value, onChange, className, big }: { value: string; onChange: (text: string) => void; className?: string; big?: boolean }) {
+  const t = useTranslations("review.screening");
+  const [text, setText] = useState(value);
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) { setSeen(value); setText(value); }
+  useEffect(() => {
+    if (text === value) return undefined;
+    const timer = window.setTimeout(() => onChange(text), 250);
+    return () => window.clearTimeout(timer);
+  }, [text, value, onChange]);
+  return (
+    <div className={cn("relative", className)}>
+      <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+      <Input type="search" aria-label={t("searchLabel")} className={cn("px-8 [&::-webkit-search-cancel-button]:hidden", big && "h-11 text-base")} placeholder={t("search")} value={text} onChange={(e) => setText(e.target.value)} />
+      {text && (
+        <button type="button" aria-label={t("clearSearch")} title={t("clearSearch")} onClick={() => { setText(""); onChange(""); }}
+                className="absolute right-1 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <X className="size-3.5" aria-hidden />
+        </button>
+      )}
+    </div>
+  );
+}
+
+const samekw = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const webAddress = (url: string) => (/^https?:\/\//i.test(url) ? url : "");
 
 export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const locale = useLocale();
@@ -85,71 +111,86 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const { review, refresh } = useReview();
   const { data: me } = useMe();
   const qc = useQueryClient();
+  const errorText = useErrorText();
+  const onError = useErrorToast();
+  const ask = useConfirm();
   const rid = review.id;
+  const admin = canEdit(review.my_role);
+  const editable = canReview(review.my_role);
+  const blind = review.settings.blind && !admin;
+  const stats = review.counts.stages[stage];
+  const required = review.counts.required_reviewers;
   // On a phone (D-74) the page is the card to decide, without the list: a strip above it to
   // move and to filter, the decision under the thumb, the rest in sheets.
   const narrow = useNarrow();
   const [toolsOpen, setToolsOpen] = useState(false);
-  // Views, files and labels can be picked several at once (none: no filter); a record shows
-  // when it matches any view, any file and any label picked.
-  const [views, setViews] = useState<string[]>(["todo"]);
-  const [search, setSearch] = useState("");
-  const [fileIds, setFileIds] = useState<string[]>([]);
-  const [labelFilter, setLabelFilter] = useState<string[]>([]);
-  const [sort, setSort] = useState("import");
-  // Keywords clicked in the rail: the queue shows the records that mention all of them (or any).
-  const [kwFilter, setKwFilter] = useState<string[]>([]);
-  const [kwMode, setKwMode] = useState<"all" | "any">("all");
-  const [current, setCurrent] = useState<number | null>(null);
-  const [reason, setReason] = useState("");
-  const [note, setNote] = useState("");
-  const [labels, setLabels] = useState("");
-  const [aiCount, setAiCount] = useState(String(AI_DEFAULT_COUNT[stage]));
-  const [aiRedo, setAiRedo] = useState(false);
-  // The decision just recorded, shown for a moment (D-67) with the way to take it back (D-71).
-  const [flash, setFlash] = useState<(Flash & { undo?: Undo }) | null>(null);
-  const clearFlash = useCallback(() => setFlash(null), []);
-  // What the reviewer tells the AI for the next run only (D-66), on top of the question and
-  // the criteria of the review: sent with the run, emptied once it has started, kept nowhere.
-  const [aiNote, setAiNote] = useState("");
-  // The queue is read PAGE records at a time, from the first page again whenever the list
-  // changes; `last` lands on the last record of the page reached (going back with Previous).
-  const listKey = JSON.stringify([views, search, fileIds, labelFilter, sort, kwFilter, kwMode]);
-  const [paging, setPaging] = useState({ key: "", offset: 0, last: false });
-  const offset = paging.key === listKey ? paging.offset : 0;
-  const landOnLast = paging.key === listKey && paging.last;
-  const openedAt = useRef<number>(Date.now());
-  const onError = (e: unknown) => toast.error(e instanceof ApiError && e.status === 402 ? t("aiNeedKey") : e instanceof ApiError ? e.message : c("error"));
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [criteriaOpen, setCriteriaOpen] = useState(false);
+  useBackCloses(filtersOpen, () => setFiltersOpen(false));
+  useBackCloses(criteriaOpen, () => setCriteriaOpen(false));
 
+  // ── The list ───────────────────────────────────────────────────────────────────
+  const names = useMemo(() => viewsOf(stage, blind), [stage, blind]);
+  const { list, change, move, reset, filtered, key: listKey } = useList(rid, stage, names);
+  const { offset, current, at } = list;
+  // Going back with Previous lands on the last record of the page before.
+  const landOnLast = useRef(false);
   const params = new URLSearchParams({
-    stage, search, limit: String(PAGE),
+    stage, search: list.search, limit: String(PAGE),
     ...(offset ? { offset: String(offset) } : {}),
-    ...(sort !== "import" ? { sort } : {}),
+    ...(list.sort !== "import" ? { sort: list.sort } : {}),
   });
-  const viewList = views.length ? views : ["all"];
-  viewList.forEach((v) => params.append("view", v));
-  fileIds.forEach((f) => params.append("import_id", f));
-  labelFilter.forEach((l) => params.append("label", l));
-  kwFilter.forEach((k) => params.append("kw", k));
-  if (kwFilter.length > 1) params.set("kw_mode", kwMode);
+  (list.views.length ? list.views : ["all"]).forEach((v) => params.append("view", v));
+  list.files.forEach((f) => params.append("import_id", f));
+  list.labels.forEach((l) => params.append("label", l));
+  list.kw.forEach((k) => params.append("kw", k));
+  if (list.kw.length > 1) params.set("kw_mode", list.kwMode);
   const qs = params.toString();
   // The list on screen stays (dimmed) while the next one loads.
-  const page = useQuery<RecordPage>({ queryKey: ["records", rid, stage, views, search, fileIds, labelFilter, kwFilter, kwMode, sort, offset], queryFn: () => api.get(`/reviews/${rid}/records?${qs}`), placeholderData: keepPreviousData });
-  const samekw = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-  const togglePick = (k: string) => {
-    setKwFilter((f) => (f.some((x) => samekw(x, k)) ? f.filter((x) => !samekw(x, k)) : [...f, k]));
-    setCurrent(null);
-  };
-  const showAll = () => { setKwFilter([]); setSearch(""); setCurrent(null); };
-  // A search's own keywords and criteria are edited with its file alone in the list.
-  const oneFile = fileIds.length === 1 ? fileIds[0] : "";
-  const onlyTodo = views.length === 1 && views[0] === "todo";
-  // Whether a record decided or flagged here leaves the list: every view picked drops it.
-  const leavesList = (dropping: string[]) => views.length > 0 && views.every((v) => dropping.includes(v));
+  const page = useQuery<RecordPage>({ queryKey: ["records", rid, stage, listKey, offset], queryFn: () => api.get(`/reviews/${rid}/records?${qs}`), placeholderData: keepPreviousData });
+  // The decisions taken since the list was read (sent or on their way): the records that they take
+  // out of it are gone at once, the others show them.
+  const queue = useDecisions();
+  const mine = (d: Decided) => d.rid === rid && d.stage === stage && (!me || d.by === me.id);
+  const waiting = queue.waiting.filter(mine);
+  const failed = queue.failed.filter(mine);
+  const readAt = page.dataUpdatedAt;
+  const items = useMemo(() => {
+    const fresh = new Map<number, Decided[]>();
+    for (const d of [...queue.saved.filter((s) => readAt <= s.at), ...queue.waiting]) {
+      if (d.rid === rid && d.stage === stage) fresh.set(d.id, [...(fresh.get(d.id) ?? []), d]);
+    }
+    const all = page.data?.items ?? [];
+    if (!fresh.size) return all;
+    return all.flatMap((r) => {
+      let rec = r;
+      for (const d of fresh.get(r.id) ?? []) {
+        if (!staysWith(list.views, rec, d.decision, d.consensus)) return [];
+        rec = withDecision(rec, d, me ?? undefined, stage, required <= 1);
+      }
+      return [rec];
+    });
+  }, [page.data, readAt, queue, rid, stage, list.views, me, required]);
+  const total = Math.max(0, (page.data?.total ?? 0) - ((page.data?.items.length ?? 0) - items.length));
+  const found = items.findIndex((r) => r.id === current);
+  const index = found >= 0 ? found : Math.min(at, Math.max(0, items.length - 1));
+  const rec: StudyRecord | undefined = items[index];
+  const recId = rec?.id;
+  const onlyTodo = list.views.length === 1 && list.views[0] === "todo";
+  const toPage = useCallback((o: number, last = false) => { landOnLast.current = last; move({ offset: o, current: null, at: 0 }); }, [move]);
+  const changeList = useCallback((patch: Partial<ListState>) => { landOnLast.current = false; change(patch); }, [change]);
+  const setViews = (views: string[]) => changeList({ views });
+  const search = useCallback((text: string) => changeList({ search: text }), [changeList]);
+  const togglePick = (k: string) => changeList({ kw: list.kw.some((x) => samekw(x, k)) ? list.kw.filter((x) => !samekw(x, k)) : [...list.kw, k] });
+  const resetList = reset;
+
   // What fills the filters, the keywords and the AI panel waits for the first page of records.
   // Each of these requests reads the whole review on the server, as the list does: sent
   // together, they held up the list, which is what the reviewer came for.
   const listReady = !page.isPending;
+  // A search's own keywords and criteria are edited with its file alone in the list.
+  const oneFile = list.files.length === 1 ? list.files[0] : "";
   const imports = useQuery<ImportRow[]>({ queryKey: ["imports", rid], queryFn: () => api.get(`/reviews/${rid}/imports`), enabled: listReady });
   const labelList = useQuery<LabelCount[]>({ queryKey: ["labels", rid], queryFn: () => api.get(`/reviews/${rid}/labels`), enabled: listReady });
   const kw = useQuery<KeywordCounts>({
@@ -157,154 +198,216 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
     queryFn: () => api.get(`/reviews/${rid}/keywords${oneFile ? `?import_id=${oneFile}` : ""}`),
     enabled: listReady,
   });
-  const items = useMemo(() => page.data?.items ?? [], [page.data]);
-  const total = page.data?.total ?? 0;
-  const index = Math.max(0, items.findIndex((r) => r.id === current));
-  const rec: StudyRecord | undefined = items[index] ?? items[0];
-  const pageTo = useCallback((o: number, last = false) => { setPaging({ key: listKey, offset: o, last }); setCurrent(null); }, [listKey]);
-  // A decision taken back (D-71). `back` is the record to show again once the list has been
-  // read after `at`, the time its decision was taken back; `typed` is what its reviewer had
-  // typed for it, which comes back with it.
-  const back = useRef<{ id: number; key: string; at: number; reason: string; note: string } | null>(null);
-  const typed = useRef<{ id: number; reason: string; note: string } | null>(null);
 
+  // ── What is typed for the record ───────────────────────────────────────────────
+  const { drafts, write, drop } = useDrafts(rid, stage);
+  // An admin who asked to change their own vote on a record whose votes differ.
+  const [ownOn, setOwnOn] = useState<number | null>(null);
+  const status = rec ? statusOf(rec, stage) : "pending";
+  const settled = rec && settlement(rec);
+  const votes = (rec?.decisions ?? []).filter((d) => d.reviewer !== "consensus");
+  const others = votes.filter((d) => d.reviewer !== me?.id);
+  // Where an admin settles the record rather than votes on it (D-77): the votes differ, one of them
+  // is a "maybe", which leads nowhere by itself, or it was settled before.
+  const toSettle = admin && !!rec && (status === "conflict" || !!settled || (status === "maybe" && others.length > 0));
+  const settling = toSettle && ownOn !== recId;
+  const reasons = review.criteria.exclusion_reasons;
+  // The words typed for the team's decision are not those of one's own.
+  const draftKey = rec ? `${rec.id}${settling ? "!" : ""}` : "";
+  const draft = drafts[draftKey] ?? {};
+  // The reason starts from the decision there is, else from a suggestion.
+  const given = settling ? settled : rec?.my_decision;
+  const suggested = (rec?.ai?.decision === "exclude" && rec.ai.reason) || (rec?.learned?.decision === "exclude" && rec.learned.reason) || "";
+  const voted = votes.find((d) => d.decision === "exclude" && d.reason)?.reason ?? "";
+  const fields = {
+    reason: draft.reason ?? given?.reason ?? (settling ? voted : suggested),
+    note: draft.note ?? given?.note ?? "",
+    labels: (rec && drafts[String(rec.id)]?.labels) ?? rec?.labels ?? "",
+  };
+  const onField = (patch: { reason?: string; note?: string; labels?: string }) => {
+    if (!rec) return;
+    if (patch.labels !== undefined) write(String(rec.id), { labels: patch.labels });
+    else write(draftKey, patch);
+  };
+  // The labels belong to the record, not to the decision: they are saved once typed.
+  const putLabels = useMutation({
+    mutationFn: ({ id, labels }: { id: number; labels: string }) => api.patch<StudyRecord>(`/reviews/${rid}/records/${id}`, { labels }),
+    onSuccess: (r, { id, labels }) => {
+      qc.setQueriesData<RecordPage>({ queryKey: ["records", rid, stage] }, (p) => (p?.items ? { ...p, items: p.items.map((x) => (x.id === id ? { ...x, labels: r.labels } : x)) } : p));
+      if (drafts[String(id)]?.labels === undefined || drafts[String(id)]?.labels === labels) drop(String(id), "labels");
+      qc.invalidateQueries({ queryKey: ["labels", rid] });
+    },
+    onError,
+  });
+  const saveLabels = () => { if (rec && fields.labels.trim() !== (rec.labels ?? "").trim()) putLabels.mutate({ id: rec.id, labels: fields.labels.trim() }); };
+
+  // ── Moving through the list ────────────────────────────────────────────────────
+  // A decision taken back: its record shows once a list read since has it again.
+  const back = useRef<{ id: number; key: string; at: number } | null>(null);
   useEffect(() => {
     if (page.isPlaceholderData || !page.data) return;
     const b = back.current;
     if (b) {
-      // The list from before the decision was taken back: the record is not in it yet.
       if (b.key === listKey && page.dataUpdatedAt <= b.at) return;
       back.current = null;
-      if (b.key === listKey && items.some((r) => r.id === b.id)) {
-        typed.current = { id: b.id, reason: b.reason, note: b.note };
-        setCurrent(b.id);
-        return;
-      }
+      if (b.key === listKey && items.some((r) => r.id === b.id)) { move({ current: b.id }); return; }
     }
     if (!items.length) {                     // a page emptied by decisions: back to the one before
-      if (offset > 0) setPaging({ key: listKey, offset: Math.max(0, offset - PAGE), last: false });
+      if (offset > 0 && !page.isFetching) toPage(Math.max(0, offset - PAGE), true);
       return;
     }
-    if (current === null || !items.some((r) => r.id === current)) {
-      setCurrent(landOnLast ? items[items.length - 1].id : items[0].id);
-      if (landOnLast) setPaging((p) => ({ ...p, last: false }));
-    }
-  }, [items, current, landOnLast, offset, listKey, page.isPlaceholderData, page.data, page.dataUpdatedAt]);
-  useEffect(() => {
-    openedAt.current = Date.now();
-    setNote(rec?.my_decision?.note ?? "");
-    setLabels(rec?.labels ?? "");
-  }, [rec?.id, rec?.my_decision, rec?.labels]);
-  // The exclusion reason starts from your decision, else from the AI's suggestion, else from
-  // the one learned from your decisions, also when a suggestion arrives while the record is
-  // open (without touching the note or the timer).
-  useEffect(() => {
-    const learnedReason = rec?.learned && rec.learned.decision === "exclude" ? rec.learned.reason : "";
-    setReason(rec?.my_decision?.reason ?? (rec?.ai?.reason || learnedReason || ""));
-  }, [rec?.id, rec?.my_decision, rec?.ai, rec?.learned]);
-  // The record of a decision taken back shows with the reason and the note typed for it (D-71).
-  // This comes after the two effects above, which have just filled both from the record.
-  useEffect(() => {
-    const kept = typed.current;
-    if (!kept || kept.id !== rec?.id) return;
-    typed.current = null;
-    setReason(kept.reason);
-    setNote(kept.note);
-  }, [rec?.id, rec?.my_decision]);
-
-  const stageStats = review.counts.stages[stage];
-  const required = review.counts.required_reviewers;
-  const editable = canReview(review.my_role);
-  const admin = canEdit(review.my_role);
+    if (items.some((r) => r.id === current)) return;
+    const next = landOnLast.current ? items.length - 1 : Math.min(at, items.length - 1);
+    landOnLast.current = false;
+    move({ current: items[next].id, at: next });
+  }, [items, current, at, offset, listKey, page.isPlaceholderData, page.data, page.dataUpdatedAt, page.isFetching, move, toPage]);
 
   // The record that follows is read from its top: the window comes back to it when it was
   // scrolled further down (a long abstract, a PDF, the buttons on a phone).
   const articleRef = useRef<HTMLElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const toTop = useCallback(() => {
     const el = articleRef.current;
     const covered = stripRef.current?.getBoundingClientRect().bottom ?? 56;
     if (el && el.getBoundingClientRect().top < covered) el.scrollIntoView({ block: "start" });
   }, []);
-
+  const show = (i: number) => move({ current: items[i].id, at: i });
   // Next and Previous go on to the next or previous page at the ends of the one loaded.
-  const goto = useCallback((delta: number) => {
+  const goto = (delta: number) => {
     if (!items.length) return;
     const i = index + delta;
-    if (i >= items.length && offset + items.length < total) pageTo(offset + PAGE);
-    else if (i < 0 && offset > 0) pageTo(Math.max(0, offset - PAGE), true);
-    else setCurrent(items[Math.min(items.length - 1, Math.max(0, i))].id);
-  }, [items, index, offset, total, pageTo]);
+    if (i >= items.length && offset + items.length < total) toPage(offset + PAGE);
+    else if (i < 0 && offset > 0) toPage(Math.max(0, offset - PAGE), true);
+    else show(Math.min(items.length - 1, Math.max(0, i)));
+    toTop();
+  };
 
-  // The record on screen: its frame, the sheet a reviewer drags or swipes to decide (D-68)
-  // and the decision bar under it. `away` is set while the card of the record on screen is
-  // out of the window: the time of the list it was thrown from.
+  // ── Deciding ───────────────────────────────────────────────────────────────────
+  // The time spent on the record. A title and abstract are read here: the time the page is hidden
+  // (a phone in a pocket) does not count.
+  const openedAt = useRef(0);
+  const arrivedAt = useRef(-SETTLE_MS);
+  const decidedJustNow = useRef(false);
+  useEffect(() => {
+    openedAt.current = Date.now();
+    if (decidedJustNow.current) { arrivedAt.current = performance.now(); decidedJustNow.current = false; }
+  }, [recId]);
+  useEffect(() => {
+    if (stage !== "ta") return undefined;
+    let hiddenAt = 0;
+    const onChange = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt) { openedAt.current += Date.now() - hiddenAt; hiddenAt = 0; }
+    };
+    document.addEventListener("visibilitychange", onChange);
+    return () => document.removeEventListener("visibilitychange", onChange);
+  }, [stage]);
+
+  // The sheet a reviewer drags or swipes to decide (D-68) and the decision bar under it.
   const sheetRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const swipe = useRef<SwipeHandle | null>(null);
   const swipeLive = useRef<SwipeLive | null>(null);
-  const away = useRef<number | null>(null);
-  const decide = useMutation({
-    mutationFn: ({ id, decision, consensus }: { id: number; decision: string; consensus?: boolean; undo: Undo }) =>
-      api.post<StudyRecord>(`/reviews/${rid}/records/${id}/decision`, {
-        stage, decision, reason: decision === "exclude" ? reason : "", note,
-        seconds: Math.min(3600, (Date.now() - openedAt.current) / 1000), as_consensus: !!consensus,
-      }),
-    onSuccess: (r, vars) => {
-      setFlash({ n: Date.now(), decision: vars.decision, label: t(`decided.${vars.decision}` as "decided.include"), title: r.title || t("untitled"), undo: vars.undo });
-      if (labels !== (rec?.labels ?? "")) api.patch(`/reviews/${rid}/records/${vars.id}`, { labels }).then(() => qc.invalidateQueries({ queryKey: ["labels", rid] })).catch(() => undefined);
-      const next = items[index + 1]?.id ?? items[index - 1]?.id ?? null;
-      if (leavesList(["todo", "conflict"])) {
-        setCurrent(next);
-        if (next !== null) toTop();
-      }
-      // refresh() asks again for the review and for everything under its records, once: a
-      // second invalidation here restarted each of those requests, and the server answered
-      // the list twice for one decision.
-      refresh();
-    },
-    onError,
-  });
-  const clear = useMutation({ mutationFn: (id: number) => api.delete(`/reviews/${rid}/records/${id}/decision?stage=${stage}`), onSuccess: () => refresh(), onError });
-  // Takes back the decision whose message shows (D-71): the server puts back what it had
-  // replaced, with its date and its time spent, or clears it when there was nothing (D-73).
-  // The list is then read again, from the page the record stood on, and the record shows
-  // once it is there.
+  // The decision just recorded, shown for a moment (D-67); the last one stays in the bar, to be
+  // taken back until the next (D-71).
+  const [flash, setFlash] = useState<Flash | null>(null);
+  const [last, setLast] = useState<Last | null>(null);
+  const clearFlash = useCallback(() => setFlash(null), []);
+  const [asking, setAsking] = useState(false);
+  const [askedFor, setAskedFor] = useState(recId);
+  if (askedFor !== recId) { setAskedFor(recId); setAsking(false); }
+  const wordOf = useCallback((d: { decision: string; consensus: boolean }) =>
+    t(d.consensus && d.decision !== "maybe" ? `decided.settled_${d.decision}` as "decided.settled_include" : `decided.${d.decision}` as "decided.include"), [t]);
+
+  // A decision taken back while it was on its way: it is undone as soon as it has arrived.
+  const backOnArrival = useRef<number | null>(null);
+  const undoOnArrival = useRef<(d: Decided) => void>(() => undefined);
+  useEffect(() => onDecided((said) => {
+    const d = said.decided;
+    if (d.rid !== rid || d.stage !== stage) return;
+    const wanted = backOnArrival.current === d.key;
+    if (wanted) backOnArrival.current = null;
+    if (said.kind === "saved" && wanted) undoOnArrival.current(d);
+    else if (said.kind === "saved") {
+      if (!said.more) setLast({ decided: d, label: wordOf(d) });
+      setFlash({ n: d.key, decision: d.decision, label: wordOf(d), title: d.title || t("untitled") });
+    } else {
+      // Refused: the record comes back with what had been typed for it, and the bar says why.
+      write(`${d.id}${d.consensus ? "!" : ""}`, { reason: d.reason, note: d.note });
+      setLast(null);
+      if (d.list === listKey) move({ offset: d.offset, current: d.id });
+    }
+  }), [rid, stage, listKey, t, wordOf, write, move]);
+
+  // Takes back the last decision (D-71): the server puts back what it had replaced, with its date
+  // and its time spent, or clears it when there was nothing (D-73). The list is then read again,
+  // from the page the record stood on, and the record shows once it is there.
   const undo = useMutation({
-    mutationFn: (u: Undo) =>
-      api.post<StudyRecord>(`/reviews/${rid}/records/${u.id}/decision/undo?stage=${stage}${u.consensus ? "&consensus=true" : ""}`),
-    onSuccess: (r, u) => {
-      back.current = { id: u.id, key: u.key, at: Date.now(), reason: u.reason, note: u.note };
-      if (u.key === listKey) setPaging({ key: listKey, offset: u.offset, last: false });
-      setFlash({ n: Date.now(), decision: "undone", label: t("decided.undone"), title: r.title || t("untitled") });
+    mutationFn: (d: Decided) => api.post<StudyRecord>(`/reviews/${rid}/records/${d.id}/decision/undo?stage=${stage}${d.consensus ? "&consensus=true" : ""}`),
+    onSuccess: (r, d) => {
+      back.current = { id: d.id, key: d.list, at: Date.now() };
+      forgetSaved(rid, stage, d.id);
+      write(`${d.id}${d.consensus ? "!" : ""}`, { reason: d.reason, note: d.note });
+      if (d.list === listKey && offset !== d.offset) move({ offset: d.offset });
+      setLast(null);
+      setFlash({ n: -d.key, decision: "undone", label: t("decided.undone"), title: r.title || t("untitled") });
       refresh();
     },
     onError,
   });
   const undoing = undo.isPending;
-  const takeBack = () => { if (flash?.undo && !undoing) undo.mutate(flash.undo); };
-  // Every way of deciding goes through here, one decision at a time: the buttons, the keys, a
-  // suggestion accepted, the card dragged or swiped (D-68). The card goes the way of the
-  // decision (right include, left exclude, up maybe) unless it was swiped there already: it
-  // flies off when the record leaves the list, and leans that way and comes back when it stays.
-  // Nothing is decided while a decision is being taken back (D-71).
-  const sending = decide.isPending;
-  const decided = decide.isSuccess;
-  const listAt = page.dataUpdatedAt;
-  const leavesOnDecision = leavesList(["todo", "conflict"]);
-  const send = (decision: string, how?: { consensus?: boolean; swiped?: boolean }): boolean => {
-    if (!rec || !editable || sending || undoing) return false;
-    away.current = leavesOnDecision ? listAt : null;
-    if (!how?.swiped && isSwipeDecision(decision)) swipe.current?.throwCard(decision, leavesOnDecision);
-    decide.mutate({
-      id: rec.id, decision, consensus: how?.consensus,
-      undo: { id: rec.id, consensus: !!how?.consensus, key: listKey, offset, reason, note },
+  useEffect(() => { undoOnArrival.current = (d) => undo.mutate(d); });
+  // While the network is away, the last decision taken is still here: taking it back drops it.
+  const newest = waiting.length ? waiting[waiting.length - 1] : null;
+  const held = queue.held ? newest : null;
+  const takeBack = () => {
+    if (newest && !dropWaiting(newest.key)) backOnArrival.current = newest.key;
+    else if (newest) {
+      write(`${newest.id}${newest.consensus ? "!" : ""}`, { reason: newest.reason, note: newest.note });
+      if (newest.list === listKey) move({ offset: newest.offset, current: newest.id });
+    } else if (last && !undoing) undo.mutate(last.decided);
+  };
+
+  // Every way of deciding goes through here: the buttons, the keys, a suggestion accepted, the card
+  // dragged or swiped (D-68). The card goes the way of the decision (right include, left exclude,
+  // up maybe) unless it was swiped there already: it flies off when the record leaves the list,
+  // and leans that way and comes back when it stays. The next record comes at once, and the
+  // decision is sent behind it (D-75).
+  const send = (decision: Choice, how: { swiped?: boolean; reason?: string } = {}): boolean => {
+    if (!rec || !me || !editable || undoing) return false;
+    if (performance.now() - arrivedAt.current < SETTLE_MS) return false;
+    if (settling && decision === "maybe") { toast.info(t("settle.choose")); return false; }
+    const why = decision === "exclude" ? how.reason ?? fields.reason : "";
+    // PRISMA counts the full texts excluded by reason: without one, it is asked for (D-39 keeps the
+    // choice to give none).
+    if (stage === "ft" && decision === "exclude" && !why && how.reason === undefined) { setAsking(true); return false; }
+    const leaves = !staysWith(list.views, rec, decision, settling);
+    if (!how.swiped) swipe.current?.throwCard(decision, leaves);
+    saveLabels();
+    takeDecision({
+      by: me.id, rid, stage, id: rec.id, title: rec.title, decision, consensus: settling, reason: why, note: fields.note.trim(),
+      seconds: Math.min(LONGEST[stage], Math.max(0, (Date.now() - openedAt.current) / 1000)), list: listKey, offset,
     });
+    drop(draftKey, "reason", "note");
+    setAsking(false);
+    setLast(null);
+    setOwnOn(null);
+    if (leaves) {
+      decidedJustNow.current = true;
+      move({ current: items[index + 1]?.id ?? items[index - 1]?.id ?? null, at: index });
+      toTop();
+    } else arrivedAt.current = performance.now();
     return true;
   };
+  const clearDecision = useMutation({
+    mutationFn: ({ id, consensus }: { id: number; consensus: boolean }) => api.delete(`/reviews/${rid}/records/${id}/decision?stage=${stage}${consensus ? "&consensus=true" : ""}`),
+    onSuccess: (_r, { id }) => { forgetSaved(rid, stage, id); setLast(null); refresh(); },
+    onError,
+  });
   useEffect(() => {
     swipeLive.current = {
-      can: !!rec && editable && !sending && !undoing, leaves: leavesOnDecision,
+      can: !!rec && editable && !undoing, leaves: (d) => !rec || !staysWith(list.views, rec, d, settling),
       label: (d) => c(`decision.${d}` as "decision.include"),
       send: (d) => send(d, { swiped: true }),
     };
@@ -316,7 +419,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
     const handle = attachSwipe(sheet, {
       label: (d) => swipeLive.current?.label(d) ?? "",
       canDrag: () => swipeLive.current?.can ?? false,
-      leaves: () => swipeLive.current?.leaves ?? true,
+      leaves: (d) => swipeLive.current?.leaves(d) ?? true,
       // The sheet shows between the header of the application (on a phone, the strip under it)
       // and the decision bar, where that bar holds to the bottom of the window.
       band: () => ({
@@ -330,554 +433,366 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   }, [hasRecord, editable]);
   // The sheet hidden behind a card thrown away shows again with the record that follows. A
   // record that changes under a drag drops it: the card held showed the one before.
-  useEffect(() => {
-    away.current = null;
-    swipe.current?.reveal();
-  }, [rec?.id]);
-  // With the same record still on screen, the sheet shows again when the decision was refused.
-  // Decided, the last record of a list waits hidden for the list to be read again, rather
-  // than show once more before it leaves.
-  useEffect(() => {
-    const gone = away.current;
-    if (sending || gone === null || (decided && gone === listAt)) return;
-    away.current = null;
-    swipe.current?.reveal();
-  }, [sending, decided, listAt]);
-  // AI suggestions run in the background. Each one shows as soon as it is saved (below); the
-  // end of the run is announced here, and how it went stays in the AI panel.
-  const aiJob = useJob(rid, ["ai_screen"], (job) => {
-    const r = job.result as AiRunResult;
-    const ok = Number(r.ok ?? 0);
-    const kind = aiErrorKind(job);
-    if (job.status === "failed") toast.error(t("aiFailed"), { description: job.error });
-    else if (!kind && r.total === 0) toast.info(t("aiNothing"));
-    else if (!kind) toast.success(t("aiDone", { ok }));
-    else if (ok > 0) toast.warning(t("aiPartial", { ok, failed: Number(r.failed ?? 0) }), { description: t("aiSeePanel") });
-    else toast.error(t("aiNone"), { description: t("aiSeePanel") });
-    qc.invalidateQueries({ queryKey: ["records", rid] });
-  });
-  // The AI follows the list as shown (views, files, labels, keywords, search and order), from the
-  // record on screen round to the top, and takes the records without your decision and (unless
-  // redone) without a suggestion, as many as typed (1 = the record on screen, if it has neither).
-  // The server reads them from the whole list, not only from the page loaded here (D-40).
-  const aiLimit = Math.min(AI_ALL, Math.max(1, Math.floor(Number(aiCount)) || 1));
-  const aiList = {
-    stage, redo: aiRedo,
-    queue: { view: viewList, search, sort, label: labelFilter, import_id: fileIds, kw: kwFilter, kw_mode: kwMode },
-  };
-  const aiRun = useMutation({
-    mutationFn: () => api.post<Job>(`/reviews/${rid}/ai/screen`, { ...aiList, limit: aiLimit, start_id: rec?.id ?? null, instructions: aiNote.trim() }),
-    onSuccess: (job) => { setAiNote(""); aiJob.follow(job); },
-    onError,
-  });
-  const aiRunning = aiRun.isPending || aiJob.running;
-  // How many records of the list a run can take; asked again whenever the list or the
-  // decisions change (its key starts like the list's), but not while a run goes on, nor at
-  // each digit typed in the number (the next run takes the smaller of the two).
-  const aiPreview = useQuery<{ available: number; next: number; no_pdf?: number }>({
-    queryKey: ["records", rid, "ai-preview", JSON.stringify(aiList)],
-    queryFn: () => api.post(`/reviews/${rid}/ai/screen/preview`, { ...aiList, limit: AI_ALL }),
-    enabled: editable && !aiRunning && listReady,
-  });
-  const aiAvailable = aiPreview.data?.available ?? 0;
-  const aiNext = Math.min(aiAvailable, aiLimit);
-  // In full-text screening the records without a PDF are left out (D-44), and the panel says so.
-  const aiNoPdf = aiPreview.data?.no_pdf ? t("aiNoPdf", { n: aiPreview.data.no_pdf }) : "";
-  const aiNothing = aiNoPdf || t(aiRedo ? "aiNothingRedo" : "aiNothing");
-  const runAi = () => {
-    if (!aiNext) toast.info(aiNothing);
-    else if (aiNext <= AI_CONFIRM || window.confirm(t("aiConfirm", { n: aiNext }))) aiRun.mutate();
-  };
-  const aiHint = !aiPreview.data ? undefined
-    : aiAvailable ? [t(aiRedo ? "aiScopeRedo" : "aiScope", { n: aiAvailable, k: aiNext }), aiNoPdf].filter(Boolean).join(" ")
-    : aiNothing;
-  // While a run goes on, the queue is fetched again each time it saves one more suggestion
-  // (a fetch already under way is let finish rather than restarted).
-  const aiProgress = (aiJob.job?.result ?? {}) as AiRunResult;
-  const aiSaved = Number(aiProgress.ok ?? 0);
-  useEffect(() => {
-    if (aiSaved > 0) qc.invalidateQueries({ queryKey: ["records", rid] }, { cancelRefetch: false });
-  }, [aiSaved, qc, rid]);
-  // How your last run on this stage went (runs from before the stage was recorded count for both).
-  const lastAiRun = aiJob.jobs.find((j) => j.kind === "ai_screen" && !isLive(j) && !!me && j.user_id === me.id
-    && ((j.result as { stage?: string }).stage ?? stage) === stage);
+  useEffect(() => { swipe.current?.reveal(); }, [recId]);
+
+  // ── The panels ─────────────────────────────────────────────────────────────────
+  const ai = useAiScreening({ review, stage, list, currentId: recId, enabled: editable && listReady });
   // A new PDF changes the viewer's address, so the browser shows it instead of the old one.
   const [pdfVersion, setPdfVersion] = useState(0);
-  const pdfChanged = () => { setPdfVersion((v) => v + 1); qc.invalidateQueries({ queryKey: ["records", rid] }); };
+  const pdfChanged = () => { setPdfVersion((v) => v + 1); refresh(); };
   const pdfUpload = useMutation({
     mutationFn: async ({ id, file }: { id: number; file: File }) => { const f = new FormData(); f.append("file", file); return api.upload<StudyRecord>(`/reviews/${rid}/records/${id}/pdf`, f); },
     onSuccess: pdfChanged, onError,
   });
   const pdfFetch = useMutation({ mutationFn: (id: number) => api.post<StudyRecord>(`/reviews/${rid}/records/${id}/pdf/fetch`), onSuccess: pdfChanged, onError });
-  const pdfRemove = useMutation({ mutationFn: (id: number) => api.delete<StudyRecord>(`/reviews/${rid}/records/${id}/pdf`), onSuccess: () => { setPdfVersion((v) => v + 1); refresh(); }, onError });
-  // Flagged not retrievable, a report leaves "To screen" and "No PDF" (D-46): go on to the next.
-  const notRetrieved = useMutation({
-    mutationFn: (id: number) => api.post<StudyRecord>(`/reviews/${rid}/records/${id}/pdf/not-retrieved`),
-    onSuccess: (r) => {
-      if (r.pdf_status === "not_retrieved" && leavesList(["todo", "no_pdf"])) setCurrent(items[index + 1]?.id ?? items[index - 1]?.id ?? null);
-      refresh();
-    },
-    onError,
-  });
+  const pdfRemove = useMutation({ mutationFn: (id: number) => api.delete<StudyRecord>(`/reviews/${rid}/records/${id}/pdf`), onSuccess: pdfChanged, onError });
+  // Flagged not retrievable, a report leaves "To screen" and "No PDF" (D-46): on to the next one.
+  const notRetrieved = useMutation({ mutationFn: (id: number) => api.post<StudyRecord>(`/reviews/${rid}/records/${id}/pdf/not-retrieved`), onSuccess: () => refresh(), onError });
+  const [inPdf, setInPdf] = useState(false);
+  const [abstractOpen, setAbstractOpen] = useStored<"yes" | "no">("ft-abstract", "no");
+  const [swipeSeen, setSwipeSeen] = useStored<"yes" | "no">("swipe-hint", "no");
+  const [oneKey] = useOneKey();
 
-  // Keyboard shortcuts
+  // ── The keyboard ───────────────────────────────────────────────────────────────
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
-      // In a sheet, a dialog or a menu, the keys are its own: the record behind is out of reach.
-      if ((e.target as HTMLElement)?.closest?.('[role="dialog"], [role="menu"], [role="listbox"]')) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable)) return;
+      // In a sheet, a dialog, a menu or a list of choices, the keys are its own.
+      if (target?.closest?.('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"]')) return;
       const k = (e.key ?? "").toLowerCase();
-      // Z, alone or with Ctrl or Cmd, takes back the decision whose message still shows (D-71),
-      // also when it was the last record of the list and none is left on screen.
-      if (k === "z" && !e.altKey && !e.shiftKey) {
-        if (flash?.undo && !e.repeat) { takeBack(); e.preventDefault(); }
+      const command = e.metaKey || e.ctrlKey;
+      // Z, alone or with Ctrl or Cmd, takes back the last decision (D-71), also when it was that of
+      // the last record of the list and none is left on screen.
+      if (k === "z" && !e.altKey && !e.shiftKey && (command || oneKey === "on")) {
+        if (!e.repeat && (last || newest)) { takeBack(); e.preventDefault(); }
         return;
       }
-      if (e.metaKey || e.ctrlKey || !rec || !editable) return;
+      if (command || e.altKey) return;
+      if (e.key === "ArrowRight") goto(1);
+      else if (e.key === "ArrowLeft") goto(-1);
+      else if (oneKey === "off") return;
+      else if (k === "?") setHelpOpen(true);
+      else if (k === "j") goto(1);
+      else if (k === "k") goto(-1);
+      else if (!rec) return;
+      else if (k === "p" && rec.has_pdf) window.open(pdfUrl(rid, rec.id), "_blank");
+      else if (!editable) return;
       // A key held down decides once: its repeats would decide the records that follow.
-      if (k === "i" || k === "m" || k === "e") { if (!e.repeat) send(k === "i" ? "include" : k === "m" ? "maybe" : "exclude"); }
-      else if (e.key === "ArrowRight" || k === "j") goto(1);
-      else if (e.key === "ArrowLeft" || k === "k") goto(-1);
-      else if (k === "p" && rec.has_pdf) window.open(api.url(`/reviews/${rid}/records/${rec.id}/pdf`), "_blank");
+      else if (k === "i" || k === "m" || k === "e") { if (!e.repeat) send(k === "i" ? "include" : k === "m" ? "maybe" : "exclude"); }
+      else if (/^[1-9]$/.test(k) && reasons[Number(k) - 1]) { if (!e.repeat) send("exclude", { reason: reasons[Number(k) - 1] }); }
+      else if (k === "a" && rec.ai && isChoice(rec.ai.decision) && !rec.my_decision) { if (!e.repeat) send(rec.ai.decision, rec.ai.reason ? { reason: rec.ai.reason } : {}); }
       else return;
       e.preventDefault();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [rec, editable, send, goto, rid, flash, takeBack]);
+  });
 
+  // ── The page ───────────────────────────────────────────────────────────────────
   // The review's keywords, plus those of every search (imported file) that found this record.
   // The text typed in the search box is marked too, in the list and in the record (D-64).
-  const ownSets = (rec?.found_in ?? []).map((i) => review.criteria.search_keywords?.[i]).filter((x) => !!x);
-  const inc = Array.from(new Set([...review.criteria.highlight_include, ...ownSets.flatMap((x) => x.include)]));
-  const exc = Array.from(new Set([...review.criteria.highlight_exclude, ...ownSets.flatMap((x) => x.exclude)]));
+  const { inc, exc } = useMemo(() => {
+    const own = (rec?.found_in ?? []).map((i) => review.criteria.search_keywords?.[i]).filter((x) => !!x);
+    return {
+      inc: Array.from(new Set([...review.criteria.highlight_include, ...own.flatMap((x) => x.include)])),
+      exc: Array.from(new Set([...review.criteria.highlight_exclude, ...own.flatMap((x) => x.exclude)])),
+    };
+  }, [rec?.found_in, review.criteria]);
   const fileLabel = imports.data?.find((i) => i.id === oneFile)?.filename;
-  const fileInput = useRef<HTMLInputElement>(null);
-
-  const decisionWord = (d: string) => c(`decision.${d}` as "decision.include");
-  const viewOptions = VIEWS[stage].filter((v) => v !== "all").map((v) => ({ value: v, label: t(`views.${v}`) }));
+  const word = (d: string) => c(`decision.${d}` as "decision.include");
+  // What the team made of a record is a state ("Included"), where a vote is an action ("Include").
+  const statusWord = (d: string) => (d === "include" || d === "exclude" ? t(`decided.${d}`) : word(d));
+  const viewName = (v: string) => t(`views.${v}` as "views.todo");
+  const viewOptions = names.map((v) => ({ value: v, label: viewName(v), count: countOf(v, stage, review.counts, me?.id) }));
   const fileOptions = (imports.data ?? []).map((i) => ({ value: i.id, label: `${i.filename}${i.source_db ? ` · ${i.source_db}` : ""}` }));
-  const labelOptions = (labelList.data ?? []).map((l) => ({ value: l.label, label: `${l.label} (${l.n})` }));
-  const pickViews = (v: string[]) => { setViews(v); setCurrent(null); };
-  const pickFiles = (v: string[]) => { setFileIds(v); setCurrent(null); };
-  const pickLabels = (v: string[]) => { setLabelFilter(v); setCurrent(null); };
-  const progress = (
-    <div>
-      <Progress className={cn(narrow && "h-1.5")} value={stageStats.pool ? Math.round((stageStats.my_done / stageStats.pool) * 100) : 0} />
-      <p className="mt-1 text-xs text-muted-foreground">{t("progress", { done: stageStats.my_done, total: stageStats.pool })}{stageStats.my_seconds ? ` · ${formatDuration(stageStats.my_seconds, locale)}` : ""}{stageStats.not_retrieved ? ` · ${t("progressNotRetrieved", { n: stageStats.not_retrieved })}` : ""}</p>
-    </div>
-  );
+  const labelOptions = (labelList.data ?? []).map((l) => ({ value: l.label, label: l.label, count: l.n }));
+  const place1 = offset + index + 1;
+  const percent = stats.pool ? Math.round((stats.my_done / stats.pool) * 100) : 0;
+  const progressText = [
+    t("progress", { done: stats.my_done, total: stats.pool }), stats.my_seconds > 0 && t("timeSpent", { t: formatDuration(stats.my_seconds, locale) }),
+    stats.not_retrieved ? t("progressNotRetrieved", { n: stats.not_retrieved }) : "",
+  ].filter(Boolean).join(" · ");
   // The keywords the list is filtered by: at the head of the list, or in the filters on a phone.
-  const pickedKeywords = !!kwFilter.length && (
+  const pickedKeywords = !!list.kw.length && (
     <div className="rounded-lg border border-border bg-muted/40 p-2 text-xs">
-      <p className="text-[11px] text-muted-foreground">{t("kwFilterTitle")}</p>
+      <p className="text-muted-foreground">{t("kwFilterTitle")}</p>
       <ul className="mt-1.5 flex flex-wrap gap-1.5">
-        {kwFilter.map((k) => (
-          <li key={k} className="inline-flex max-w-full items-center gap-1 rounded-md bg-brand-50 pl-1.5 text-brand-800 dark:bg-brand-950 dark:text-brand-200">
+        {list.kw.map((k) => (
+          <li key={k} className="inline-flex max-w-full items-center gap-1 rounded-md bg-brand-50 pl-1.5 text-brand-800">
             <span className="truncate">{k}</span>
             <button type="button" aria-label={t("kwRemove", { keyword: k })} title={t("kwRemove", { keyword: k })} onClick={() => togglePick(k)}
-                    className="rounded-r-md px-1 py-0.5 hover:bg-black/10"><X className="size-3" /></button>
+                    className="inline-flex size-6 items-center justify-center rounded-md hover:bg-black/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-9"><X className="size-3" aria-hidden /></button>
           </li>
         ))}
       </ul>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        {kwFilter.length > 1 ? (
+        {list.kw.length > 1 ? (
           <div role="group" aria-label={t("kwModeLabel")} className="inline-flex rounded-md border border-border bg-card p-0.5">
             {(["all", "any"] as const).map((m) => (
-              <button key={m} type="button" aria-pressed={kwMode === m} onClick={() => { setKwMode(m); setCurrent(null); }}
-                      className={cn("rounded px-2 py-0.5", kwMode === m ? "bg-brand-600 text-white" : "text-muted-foreground hover:text-foreground")}>
+              <button key={m} type="button" aria-pressed={list.kwMode === m} onClick={() => changeList({ kwMode: m })}
+                      className={cn("min-h-6 rounded px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-9", list.kwMode === m ? "bg-brand-600 text-white" : "text-muted-foreground hover:text-foreground")}>
                 {t(m === "all" ? "kwModeAll" : "kwModeAny")}
               </button>
             ))}
           </div>
         ) : <span className="text-muted-foreground">{t("kwFilterMore")}</span>}
-        <button type="button" onClick={showAll} className="font-medium text-primary underline-offset-4 hover:underline">{t("showAll")}</button>
+        <button type="button" onClick={() => changeList({ kw: [], search: "" })} className="min-h-6 rounded font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t("showAll")}</button>
       </div>
     </div>
   );
-  const searchBox = (className?: string) => (
-    <div className={cn("relative", className)}>
-      <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input className={cn("px-8", narrow && "h-11 text-base")} placeholder={t("search")} value={search} onChange={(e) => { setSearch(e.target.value); setCurrent(null); }} />
-      {search && (
-        <button type="button" aria-label={t("clearSearch")} title={t("clearSearch")} onClick={() => { setSearch(""); setCurrent(null); }}
-                className="absolute right-1.5 top-1/2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
-          <X className="size-3.5" />
-        </button>
-      )}
-    </div>
-  );
   const sortSelect = (className?: string) => (
-    <Select value={sort} onValueChange={(v: string) => { setSort(v); setCurrent(null); }}>
+    <Select value={list.sort} onValueChange={(v: string) => changeList({ sort: v })}>
       <SelectTrigger aria-label={t("sortLabel")} title={t("sortLabel")} className={cn("justify-start gap-2 [&>span]:flex-1 [&>span]:text-left", className)}>
         <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /><SelectValue />
       </SelectTrigger>
-      <SelectContent>{SORTS[stage].map((s) => <SelectItem key={s} value={s}>{t(`sort.${s}`)}</SelectItem>)}</SelectContent>
+      <SelectContent>{SORTS[stage].map((s) => <SelectItem key={s} value={s}>{t(`sort.${s}` as "sort.import")}</SelectItem>)}</SelectContent>
     </Select>
   );
-  // What goes with a decision, typed before it: beside the buttons, or in a sheet on a phone.
-  const reasonSelect = (className?: string) => (
-    // "No reason" empties the field, so an exclusion can go without one (even when the AI had
-    // proposed one).
-    <Select value={reason} onValueChange={(v) => setReason(v === NO_REASON ? "" : v)}>
-      <SelectTrigger aria-label={t("reason")} className={className}><SelectValue placeholder={t("reason")} /></SelectTrigger>
-      <SelectContent>
-        <SelectItem value={NO_REASON} className="text-muted-foreground">{t("noReason")}</SelectItem>
-        {/* A reason since renamed or removed from the review's list is still the one that would
-            be saved: the field shows it rather than nothing. */}
-        {[...new Set([...review.criteria.exclusion_reasons, reason].filter(Boolean))].map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
-      </SelectContent>
-    </Select>
-  );
-  const labelsInput = (className?: string) => (
-    <div className="relative"><Tag className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input className={cn("pl-8", className)} placeholder={`${t("labels")} (${t("labelsHint")})`} value={labels} onChange={(e) => setLabels(e.target.value)} /></div>
-  );
-  const status = (stage === "ta" ? rec?.ta_status : rec?.ft_status) ?? "pending";
-  const consensus = admin && status === "conflict" && (
-    <div className={cn("flex items-center gap-1 text-xs", narrow ? "flex-wrap" : "ml-auto")}><span className="text-muted-foreground">{t("consensus")}:</span>
-      {["include", "maybe", "exclude"].map((d) => <Button key={d} size={narrow ? "sm" : "xs"} variant="outline" onClick={() => send(d, { consensus: true })}>{decisionWord(d)}</Button>)}
-    </div>
+  const criteriaButton = (className?: string) => (
+    <Sheet open={criteriaOpen} onOpenChange={setCriteriaOpen}>
+      <SheetTrigger asChild><Button variant="outline" className={className}><ListChecks aria-hidden />{t("criteria.short")}</Button></SheetTrigger>
+      <SheetContent title={t("criteria.title")} closeLabel={c("close")}><CriteriaText review={review} /></SheetContent>
+    </Sheet>
   );
   const keywords = (
-    <KeywordsCard review={review} counts={kw.data} editable={admin} picked={kwFilter} onPick={togglePick} onChanged={refresh}
+    <KeywordsCard review={review} counts={kw.data} editable={admin} picked={list.kw} onPick={togglePick} onChanged={refresh}
                   search={oneFile && fileLabel ? { importId: oneFile, label: fileLabel } : undefined} />
   );
   const panels = (
     <>
-        {/* The PDFs of many studies at once, each sent to the study it belongs to (D-55). */}
-        {editable && stage === "ft" && (
-          <div className="rounded-lg border border-border bg-card p-4">
-            <p className="flex items-center gap-2 text-[13px] font-semibold"><FileText className="size-3.5 text-muted-foreground" />{tb("cardTitle")}</p>
-            <p className="mt-2 text-[11px] leading-snug text-muted-foreground">{tb("cardText")}</p>
-            <BulkPdfDialog reviewId={rid} className="mt-3 w-full" onDone={() => { setPdfVersion((v) => v + 1); refresh(); }} />
-          </div>
-        )}
-        {editable && (
-          <AiCard review={review} onRun={runAi} running={aiRunning} label={t("runAi")} hint={aiRunning ? undefined : aiHint}
-                  options={(
-                    <div className="mt-3 space-y-2">
-                      <div className="space-y-1 text-[11px] text-muted-foreground">
-                        <label htmlFor="ai-note" className="block">{t("aiNote")}</label>
-                        <Textarea id="ai-note" className="min-h-[72px] px-2 py-1.5 text-xs" maxLength={AI_NOTE_MAX} placeholder={t("aiNotePlaceholder")}
-                                  value={aiNote} disabled={aiRunning} onChange={(e) => setAiNote(e.target.value)} />
-                        <p className="leading-snug">{t("aiNoteHint")}</p>
-                      </div>
-                      <div className="space-y-1 text-[11px] text-muted-foreground">
-                        <label htmlFor="ai-count" className="block">{t("aiBatch")}</label>
-                        <div className="flex items-center gap-2">
-                          <Input id="ai-count" type="number" inputMode="numeric" min={1} max={AI_ALL} className="h-7 w-20 px-2 text-xs tabular-nums"
-                                 value={aiCount} disabled={aiRunning} onChange={(e) => setAiCount(e.target.value)}
-                                 onBlur={() => setAiCount(String(aiLimit))} />
-                          {aiAvailable > 1 && (
-                            <button type="button" className="font-medium text-primary underline-offset-2 hover:underline disabled:opacity-50" disabled={aiRunning}
-                                    onClick={() => setAiCount(String(aiAvailable))}>{t("aiBatchAll")}</button>
-                          )}
-                        </div>
-                      </div>
-                      <label className="flex items-start gap-2 text-[11px] leading-snug text-muted-foreground">
-                        <input type="checkbox" className="mt-0.5 accent-brand-600" checked={aiRedo} disabled={aiRunning} onChange={(e) => setAiRedo(e.target.checked)} />
-                        {t("aiRedo")}
-                      </label>
-                    </div>
-                  )}
-                  status={aiRunning
-                    ? (
-                      <>
-                        <JobProgress job={aiJob.job} label={aiProgress.total ? t("aiRunningCount", { ok: aiSaved, total: aiProgress.total }) : t("aiRunning")} />
-                        {aiProgress.instructions && (
-                          <div className="mt-2 text-[11px] leading-snug text-muted-foreground">
-                            <p>{t("aiNoteNow")}</p>
-                            <p className="mt-0.5 line-clamp-4 whitespace-pre-wrap break-words italic" title={aiProgress.instructions}>{aiProgress.instructions}</p>
-                          </div>
-                        )}
-                      </>
-                    )
-                    : lastAiRun && <AiRunSummary job={lastAiRun} provider={review.settings.ai_provider || DEFAULT_PROVIDER} onReuse={setAiNote} />} />
-        )}
-        {editable && stage === "ta" && <LearnedCard reviewId={rid} onReady={() => { setSort("learned"); setCurrent(null); }} />}
-        <div className="rounded-lg border border-border bg-card p-4 text-xs">
-          <p className="text-[13px] font-semibold">{c("decision.conflict")}</p>
-          <p className="mt-2 text-2xl font-semibold tabular-nums text-conflict">{stageStats.conflict}</p>
-          <Tooltip><TooltipTrigger asChild><p className="mt-1 text-muted-foreground">{t("reviewersPerRecord", { n: required })}</p></TooltipTrigger><TooltipContent>{review.settings.blind ? t("blindOn") : t("blindOff")}</TooltipContent></Tooltip>
-        </div>
-        {(!narrow || editable) && (
-          <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-[13px] font-semibold">{t("shortcuts")}</p>
-            {!narrow && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("shortcutList")}</p>}
-            {editable && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("swipeList")}</p>}
-          </div>
-        )}
+      {/* The PDFs of many studies at once, each sent to the study it belongs to (D-55). */}
+      {editable && stage === "ft" && (
+        <section className="rounded-lg border border-border bg-card p-4" aria-labelledby="pdfs-title">
+          <h2 id="pdfs-title" className="flex items-center gap-2 text-[13px] font-semibold"><FileText className="size-3.5 text-muted-foreground" aria-hidden />{tb("cardTitle")}</h2>
+          <p className="mt-2 text-xs leading-snug text-muted-foreground">{tb("cardText")}</p>
+          <BulkPdfDialog reviewId={rid} className="mt-3 w-full" onDone={pdfChanged} />
+        </section>
+      )}
+      {editable && stage === "ta" && <LearnedCard reviewId={rid} onReady={() => changeList({ sort: "learned" })} />}
+      {editable && ai.card}
     </>
   );
   // How many filters hold besides the views, whose names are on the button of the filters.
-  const nFilters = [fileIds.length, labelFilter.length, kwFilter.length, search.trim().length].filter(Boolean).length;
-  const resetFilters = () => { setViews(["todo"]); setFileIds([]); setLabelFilter([]); setKwFilter([]); setSearch(""); setSort("import"); setCurrent(null); };
-  const typedDetails = [reason && t("reasonShort", { reason }), labels.trim(), note.trim() && `“${note.trim()}”`].filter(Boolean).join(" · ");
+  const nFilters = [list.files.length, list.labels.length, list.kw.length, list.search.trim().length].filter(Boolean).length;
+  // What a decision on its way, or one the server refused, has to say: in the bar, which is always
+  // on screen, or in place of the record when none is left.
+  const notice = (held || failed.length > 0) && (
+    <div className="space-y-2 text-sm">
+      {held && (
+        <p role="status" className="flex items-start gap-2 rounded-md bg-maybe-bg px-3 py-2 text-maybe-ink">
+          <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden />{t(queue.held === "session" ? "waitingSession" : "waitingNetwork", { n: waiting.length })}
+        </p>
+      )}
+      {failed.map((f) => (
+        <div key={f.key} role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-exclude-bg px-3 py-2">
+          <p className="min-w-0 flex-1 basis-60 break-words"><b className="font-semibold text-exclude">{t("notSaved", { decision: word(f.decision), title: f.title || t("untitled") })}</b> {errorText(f.error)}</p>
+          <Button size="sm" variant="outline" onClick={() => retryFailed(f)}>{c("loadError.retry")}</Button>
+          <Button size="sm" variant="ghost" onClick={() => forgetFailed(f.key)}>{t("notSavedDrop")}</Button>
+        </div>
+      ))}
+    </div>
+  );
+  const link = rec && (rec.doi
+    ? { href: `https://doi.org/${rec.doi}`, text: `doi:${rec.doi}` }
+    : webAddress(rec.url) ? { href: rec.url, text: t("openArticle") }
+    : rec.title ? { href: `https://scholar.google.com/scholar?q=${encodeURIComponent(rec.title)}`, text: t("findTitle") } : null);
+  const articleLink = link && (
+    <a data-doi="" href={link.href} target="_blank" rel="noreferrer"
+       className={cn("inline-flex max-w-full items-center gap-1 rounded text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", narrow ? "-my-1 min-h-10 text-sm" : "min-h-6 text-xs")}>
+      <span className="min-w-0 truncate">{link.text}</span><ExternalLink aria-hidden className="size-3.5 shrink-0" />
+    </a>
+  );
+  const abstract = rec && (rec.abstract
+    ? <Abstract text={rec.abstract} include={inc} exclude={exc} search={list.search} />
+    : <p data-swipe-text="" className="max-w-[66ch] text-[15px] text-muted-foreground">{t("noAbstract")}</p>);
+  const failedToLoad = loadFailed(page);
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_minmax(0,1fr)_240px] 2xl:grid-cols-[320px_minmax(0,1fr)_280px]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_260px] xl:gap-5 2xl:grid-cols-[320px_minmax(0,1fr)_300px]">
+      {ask.dialog}
+      <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} stage={stage} />
       <DecisionFlash flash={flash} onDone={clearFlash}
-                     undo={flash?.undo ? { label: t("undo"), hint: t("undoHint"), busy: undoing, run: takeBack } : undefined} />
+                     undo={last && flash?.n === last.decided.key ? { label: t("undo"), hint: t("undoHint"), busy: undoing, run: takeBack } : undefined} />
+      {/* The record that has taken the place of the one decided, for who does not see it come. */}
+      <p role="status" className="sr-only">{rec ? t("nowShown", { title: rec.title || t("untitled"), n: place1, total }) : ""}</p>
       {/* The views, the filters and the search of the list, then its order at the far end, in a
           bar above the columns: the list keeps the height of its column for the records. */}
       {!narrow && (
-        <div className="flex flex-wrap items-center gap-2 lg:col-span-3">
-          <MultiSelect className={BAR_ITEM} ariaLabel={t("viewFilter")} allLabel={t("views.all")} value={views} options={viewOptions} onChange={pickViews} />
-          {fileOptions.length > 1 && <MultiSelect className={BAR_ITEM} ariaLabel={t("fileFilter")} allLabel={t("allFiles")} value={fileIds} options={fileOptions} onChange={pickFiles} />}
-          {!!labelOptions.length && <MultiSelect className={BAR_ITEM} ariaLabel={t("labelFilter")} allLabel={t("allLabels")} value={labelFilter} options={labelOptions} onChange={pickLabels} />}
-          {searchBox("w-full sm:min-w-52 sm:max-w-80 sm:flex-[1.6]")}
-          {sortSelect("sm:min-w-44 sm:max-w-60 sm:flex-1 lg:ml-auto")}
+        <div className="flex flex-wrap items-center gap-2 lg:col-span-full">
+          <a href="#record" className="sr-only rounded-md bg-card px-3 py-2 text-sm font-medium focus:not-sr-only focus:outline-none focus:ring-2 focus:ring-ring">{t("skipToRecord")}</a>
+          <MultiSelect className={BAR_ITEM} ariaLabel={t("viewFilter")} allLabel={t("views.all")} value={list.views} options={viewOptions} onChange={setViews} />
+          {fileOptions.length > 1 && <MultiSelect className={BAR_ITEM} ariaLabel={t("fileFilter")} allLabel={t("allFiles")} value={list.files} options={fileOptions} onChange={(files) => changeList({ files })} />}
+          {!!labelOptions.length && <MultiSelect className={BAR_ITEM} ariaLabel={t("labelFilter")} allLabel={t("allLabels")} value={list.labels} options={labelOptions} onChange={(labels) => changeList({ labels })} />}
+          <SearchBox value={list.search} onChange={search} className="w-full sm:min-w-44 sm:max-w-80 sm:flex-[1.6]" />
+          {sortSelect("sm:min-w-40 sm:max-w-60 sm:flex-1 lg:ml-auto")}
+          {criteriaButton("xl:hidden")}
         </div>
       )}
-      {/* On a phone (D-74): how far one is, then a strip that stays under the header, to go from
-          a record to the next without deciding and to open the filters. The message of a
-          decision shows over the strip, never over the card. */}
-      {narrow && progress}
+      {/* On a phone (D-74): a strip that stays under the header, with how far one is on its edge, to
+          go from a record to the next without deciding, to read the criteria and to open the
+          filters. The message of a decision shows over the strip, never over the card. */}
       {narrow && (
-        <div ref={stripRef} className="sticky top-14 z-20 -mx-4 -my-3 flex h-12 items-center justify-between gap-3 bg-background px-3 sm:-mx-6 sm:px-5">
-          <div className="flex items-center text-sm tabular-nums text-muted-foreground">
-            <Button size="icon" variant="ghost" className="size-10" aria-label={c("previous")} onClick={() => { goto(-1); toTop(); }} disabled={offset + index <= 0}><ChevronLeft /></Button>
-            <span className={cn(page.isPlaceholderData && "opacity-60")}>{items.length ? `${offset + index + 1} / ${total || items.length}` : "0"}</span>
-            <Button size="icon" variant="ghost" className="size-10" aria-label={c("next")} onClick={() => { goto(1); toTop(); }} disabled={offset + index >= total - 1}><ChevronRight /></Button>
+        <div ref={stripRef} className="sticky top-14 z-20 -mx-4 -mb-1 -mt-3 bg-background px-3 sm:-mx-6 sm:px-5">
+          <div className="flex h-12 items-center justify-between gap-2">
+            <div className="flex items-center text-sm tabular-nums text-muted-foreground">
+              <Button size="icon" variant="ghost" className="size-11" aria-label={c("previous")} onClick={() => goto(-1)} disabled={offset + index <= 0}><ChevronLeft aria-hidden /></Button>
+              <span className={cn("whitespace-nowrap", page.isPlaceholderData && "opacity-60")}>{items.length ? `${place1} / ${total || items.length}` : "0"}</span>
+              <Button size="icon" variant="ghost" className="size-11" aria-label={c("next")} onClick={() => goto(1)} disabled={offset + index >= total - 1}><ChevronRight aria-hidden /></Button>
+            </div>
+            <div className="flex min-w-0 items-center gap-2">
+              {criteriaButton("h-11 shrink-0 rounded-full px-3 text-[13px] max-[359px]:hidden")}
+              <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+                <SheetTrigger asChild>
+                  <Button variant="outline" className="h-11 min-w-0 rounded-full px-3 text-[13px]">
+                    <SlidersHorizontal aria-hidden /><span className="sr-only">{t("filters")}: </span><span className="min-w-0 truncate">{list.views.length ? list.views.map(viewName).join(", ") : t("views.all")}</span>
+                    {nFilters > 0 && <span className="shrink-0 rounded-full bg-brand-600 px-1.5 text-xs font-semibold tabular-nums leading-[1.125rem] text-white">{nFilters}</span>}
+                  </Button>
+                </SheetTrigger>
+                <SheetContent title={t("filters")} closeLabel={c("close")}
+                              footer={(
+                                <>
+                                  <Button variant="ghost" className="h-11" onClick={resetList}>{t("filtersReset")}</Button>
+                                  <SheetClose asChild><Button className="h-11 min-w-0 flex-1">{t("filtersShow", { n: total })}</Button></SheetClose>
+                                </>
+                              )}>
+                  <div className="space-y-5">
+                    <SearchBox big value={list.search} onChange={search} />
+                    {pickedKeywords}
+                    <Chips label={t("viewFilter")} allLabel={t("views.all")} options={viewOptions} value={list.views} onChange={setViews} />
+                    {fileOptions.length > 1 && <Chips label={t("fileFilter")} allLabel={t("allFiles")} options={fileOptions} value={list.files} onChange={(files) => changeList({ files })} />}
+                    {!!labelOptions.length && <Chips label={t("labelFilter")} allLabel={t("allLabels")} options={labelOptions} value={list.labels} onChange={(labels) => changeList({ labels })} />}
+                    <div>
+                      <p className="mb-2 text-xs font-medium text-muted-foreground">{t("sortLabel")}</p>
+                      {sortSelect("h-11")}
+                    </div>
+                  </div>
+                </SheetContent>
+              </Sheet>
+            </div>
           </div>
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="outline" className="h-10 min-w-0 rounded-full">
-                <SlidersHorizontal aria-hidden /><span className="sr-only">{t("filters")}: </span><span className="min-w-0 truncate">{views.length ? viewOptions.filter((o) => views.includes(o.value)).map((o) => o.label).join(", ") : t("views.all")}</span>
-                {nFilters > 0 && <span className="shrink-0 rounded-full bg-brand-600 px-1.5 text-[11px] font-semibold tabular-nums leading-[1.125rem] text-white">{nFilters}</span>}
-              </Button>
-            </SheetTrigger>
-            <SheetContent title={t("filters")} closeLabel={c("close")}
-                          footer={(
-                            <>
-                              <Button variant="ghost" className="h-11" onClick={resetFilters}>{t("filtersReset")}</Button>
-                              <SheetClose asChild><Button className="h-11 min-w-0 flex-1">{t("filtersShow", { n: total })}</Button></SheetClose>
-                            </>
-                          )}>
-              <div className="space-y-5">
-                {searchBox()}
-                {pickedKeywords}
-                <Chips label={t("viewFilter")} allLabel={t("views.all")} options={viewOptions} value={views} onChange={pickViews} />
-                {fileOptions.length > 1 && <Chips label={t("fileFilter")} allLabel={t("allFiles")} options={fileOptions} value={fileIds} onChange={pickFiles} />}
-                {!!labelOptions.length && <Chips label={t("labelFilter")} allLabel={t("allLabels")} options={labelOptions} value={labelFilter} onChange={pickLabels} />}
-                <div>
-                  <p className="mb-2 text-xs font-medium text-muted-foreground">{t("sortLabel")}</p>
-                  {sortSelect("h-11")}
-                </div>
-              </div>
-            </SheetContent>
-          </Sheet>
+          <Progress className="h-[3px] rounded-none bg-ink-200" value={percent} aria-label={progressText} />
         </div>
       )}
-      {/* Queue: as tall as the window allows and never less than about five records, the page
-          scrolling instead when the window is short (zoomed in, small screen). It stays in view
-          under the app header while the page scrolls, when the window is tall enough to hold it.
-          Not on a phone, where it stood between the filters and the record to decide (D-74). */}
-      {!narrow && <aside className="flex max-h-[max(calc(100vh_-_17rem),28rem)] flex-col rounded-lg border border-border bg-card lg:self-start lg:[@media(min-height:34rem)]:sticky lg:[@media(min-height:34rem)]:top-[4.5rem]">
-        <div className="space-y-2 border-b border-border p-3">
-          {pickedKeywords}
-          {progress}
-        </div>
-        {/* relative: the texts for screen readers on the marks (absolutely positioned) scroll
-            with the list. Without it they keep their place in the full list, outside its
-            scrolling box, and the page scrolls far below its content. */}
-        <ol className={cn("scrollbar-thin relative flex-1 overflow-y-auto p-1.5 transition-opacity", page.isPlaceholderData && "opacity-60")}>
-          {offset > 0 && (
-            <li><button type="button" onClick={() => pageTo(Math.max(0, offset - PAGE), true)} className="w-full rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium text-primary hover:bg-muted">{t("pagePrev", { n: Math.min(PAGE, offset) })}</button></li>
-          )}
-          {items.map((r, i) => (
-            <li key={r.id}>
-              <button onClick={() => setCurrent(r.id)} className={cn("w-full rounded-lg px-2.5 py-2 text-left transition-colors", r.id === rec?.id ? "bg-brand-50 dark:bg-brand-950" : "hover:bg-muted")}>
-                <p className="line-clamp-2 text-xs font-medium leading-snug">{r.title ? <Highlight text={r.title} search={search} /> : t("untitled")}</p>
-                <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <span>{offset + i + 1}</span>{r.year && <span>· {r.year}</span>}
-                  {r.ai && (
-                    <span title={t("aiListMark", { decision: c(`decision.${r.ai.decision}` as "decision.include") })}
-                          className={cn("inline-flex", r.ai.decision === "include" && "text-include", r.ai.decision === "maybe" && "text-maybe", r.ai.decision === "exclude" && "text-exclude")}>
-                      <Bot className="size-3" aria-hidden /><span className="sr-only">{t("aiListMark", { decision: c(`decision.${r.ai.decision}` as "decision.include") })}</span>
-                    </span>
-                  )}
-                  {r.learned && !r.my_decision && (
-                    <span title={t("learnedListMark", { decision: c(`decision.${r.learned.decision}` as "decision.include") })}
-                          className={cn("inline-flex", r.learned.decision === "include" && "text-include", r.learned.decision === "maybe" && "text-maybe", r.learned.decision === "exclude" && "text-exclude")}>
-                      <Lightbulb className="size-3" aria-hidden /><span className="sr-only">{t("learnedListMark", { decision: c(`decision.${r.learned.decision}` as "decision.include") })}</span>
-                    </span>
-                  )}
-                  {r.my_decision && <span className={cn("ml-auto size-2 rounded-full", r.my_decision.decision === "include" && "bg-include", r.my_decision.decision === "maybe" && "bg-maybe", r.my_decision.decision === "exclude" && "bg-exclude")} />}
-                  {r.has_pdf && <FileText className="size-3" />}
-                </p>
-              </button>
-            </li>
-          ))}
-          {offset + items.length < total && (
-            <li><button type="button" onClick={() => pageTo(offset + PAGE)} className="w-full rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium text-primary hover:bg-muted">{t("pageNext", { n: Math.min(PAGE, total - offset - items.length) })}</button></li>
-          )}
-          {page.isLoading && <li className="p-3 text-xs text-muted-foreground">{c("loading")}</li>}
-          {!page.isLoading && !items.length && <li className="p-3 text-xs text-muted-foreground">{onlyTodo ? t("allDone") : t("empty")}</li>}
-        </ol>
-        <div className="flex items-center justify-between border-t border-border p-2 text-xs text-muted-foreground">
-          <Button size="xs" variant="ghost" onClick={() => goto(-1)} disabled={offset + index <= 0}><ChevronLeft />{c("previous")}</Button>
-          <span>{items.length ? `${offset + index + 1} / ${total || items.length}` : "0"}</span>
-          <Button size="xs" variant="ghost" onClick={() => goto(1)} disabled={offset + index >= total - 1}>{c("next")}<ChevronRight /></Button>
-        </div>
-      </aside>}
+      {!narrow && (
+        <Queue items={items} total={total} offset={offset} pageSize={PAGE} currentId={recId} index={index} search={list.search}
+               stale={page.isPlaceholderData} loading={page.isLoading} empty={failedToLoad ? "" : onlyTodo && !filtered ? t("listDone") : t("empty")}
+               drafted={(id) => !!drafts[String(id)]?.note?.trim()}
+               onOpen={(i) => { show(i); toTop(); }} onPage={toPage} onStep={goto}
+               head={(
+                 <>
+                   {pickedKeywords}
+                   <Progress value={percent} aria-label={progressText} />
+                   <p className="text-xs text-muted-foreground">{progressText}</p>
+                 </>
+               )} />
+      )}
 
-      {/* Reading pane */}
-      <section className="min-w-0 space-y-5">
-        {!rec && page.isLoading ? (
-          <p className="p-6 text-center text-sm text-muted-foreground">{c("loading")}</p>
+      {/* The record to read and to decide. */}
+      <section id="record" tabIndex={-1} className="min-w-0 space-y-4 outline-none">
+        {!rec && notice}
+        {!rec && failedToLoad ? (
+          <LoadError query={page} title={t("loadError")} />
+        ) : !rec && (page.isLoading || page.isPlaceholderData || (page.isFetching && total > 0)) ? (
+          <div className="rounded-lg border border-border bg-card p-6" role="status" aria-label={c("loading")}><Skeleton className="h-6 w-3/4" /><Skeleton className="mt-3 h-4 w-1/2" /><Skeleton className="mt-6 h-40" /></div>
         ) : !rec ? (
-          <EmptyState icon={onlyTodo ? <Check /> : <Search />} title={onlyTodo ? t("allDone") : t("empty")} />
+          <EndOfList review={review} stage={stage} blind={blind} done={onlyTodo && !filtered} onViews={(views) => { resetList(); setViews(views); }} onReset={resetList} />
         ) : (
-          <article ref={articleRef} className={cn("rounded-lg border border-border bg-card", narrow ? "scroll-mt-[6.75rem]" : "scroll-mt-20")}>
+          // As tall as the window at least: the bar at its foot is at the same place for every
+          // record, whatever the length of its abstract.
+          <article ref={articleRef} className={cn("flex flex-col rounded-lg border border-border bg-card",
+                                                  narrow ? "min-h-[calc(100dvh-10.5rem-env(safe-area-inset-bottom))] scroll-mt-[6.75rem]" : "min-h-[calc(100dvh-5.5rem)] scroll-mt-[4.5rem]")}>
             {/* The sheet of the record: what a reviewer drags or swipes to decide (D-68), by
                 anything but its text and its controls, or by the grip at its top, which takes
                 every direction on a touch screen. The decision bar stays outside it. */}
-            <div ref={sheetRef} data-swipe={editable ? "" : undefined}>
+            <div ref={sheetRef} data-swipe={editable ? "" : undefined} className="flex flex-1 flex-col rounded-t-lg bg-card">
               {editable && (
-                <div data-swipe-grip="" aria-hidden title={t("swipeHint")} className="group flex h-6 items-center justify-center">
-                  <span className="h-1 w-10 rounded-full bg-border transition-colors group-hover:bg-muted-foreground/50" />
+                <div data-swipe-grip="" aria-hidden title={t("swipeHint")} className="group flex h-5 shrink-0 items-center justify-center">
+                  <span className="h-1 w-12 rounded-full bg-ink-300 transition-colors group-hover:bg-ink-400" />
                 </div>
               )}
               {/* Keyed by the record: the one that takes the place of another settles in (D-67). */}
-              <div key={rec.id} className={cn("record-enter", narrow ? "px-4 pb-5" : "px-6 pb-6", editable ? "pt-0" : narrow ? "pt-4" : "pt-6")}>
+              <div key={rec.id} className={cn("record-enter", narrow ? "px-4 pb-4" : "px-6 pb-5", !editable && "pt-5")}>
                 {/* On a phone, without the list and its marks, the card says what was decided or
                     is suggested for the record before anything else (D-74). As in the list, the
                     learned suggestion goes once you have decided. */}
-                {narrow && (rec.my_decision || rec.ai || rec.learned) && (
-                  <div data-suggestions="" className="mb-3 flex flex-wrap gap-1.5">
-                    {rec.my_decision && <DecisionChip decision={rec.my_decision.decision} icon={<UserRound aria-hidden />}>{t("myDecisionChip", { decision: decisionWord(rec.my_decision.decision) })}</DecisionChip>}
-                    {rec.ai && <DecisionChip decision={rec.ai.decision} icon={<Bot aria-hidden />}>{t("aiChip", { decision: decisionWord(rec.ai.decision), n: Math.round(rec.ai.confidence * 100) })}</DecisionChip>}
-                    {rec.learned && !rec.my_decision && <DecisionChip decision={rec.learned.decision} icon={<Lightbulb aria-hidden />}>{t("learnedListMark", { decision: decisionWord(rec.learned.decision) })}</DecisionChip>}
+                {((narrow && (rec.ai || rec.learned)) || rec.my_decision || status !== "pending") && (
+                  <div data-suggestions="" className="mb-2 flex flex-wrap items-center gap-1.5">
+                    {status !== "pending" && (status !== rec.my_decision?.decision || (!blind && required > 1)) && <StatusBadge status={status} label={blind || required <= 1 ? statusWord(status) : t("teamStatus", { status: statusWord(status) })} />}
+                    {rec.my_decision && <DecisionChip decision={rec.my_decision.decision} icon={<UserRound aria-hidden />}>{t("myDecisionChip", { decision: word(rec.my_decision.decision) })}</DecisionChip>}
+                    {rec.my_decision && editable && !settling && (
+                      <Button variant="link" size="xs" className="h-auto min-h-6 px-1 text-muted-foreground" onClick={() => clearDecision.mutate({ id: rec.id, consensus: false })} disabled={clearDecision.isPending}>{t("clearDecision")}</Button>
+                    )}
+                    {narrow && rec.ai && <DecisionChip decision={rec.ai.decision} icon={<Bot aria-hidden />}>{t("aiChip", { decision: word(rec.ai.decision), n: Math.round(rec.ai.confidence * 100) })}</DecisionChip>}
+                    {narrow && rec.learned && !rec.my_decision && <DecisionChip decision={rec.learned.decision} icon={<Lightbulb aria-hidden />}>{t("learnedChip", { decision: word(rec.learned.decision) })}</DecisionChip>}
                   </div>
                 )}
-                {!narrow && (
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    {rec.year && <Badge variant="brand">{rec.year}</Badge>}
-                    {rec.journal && <Badge variant="secondary">{rec.journal}</Badge>}
-                    {rec.source_db && <Badge variant="secondary">{rec.source_db}</Badge>}
-                    <StatusBadge status={status} label={decisionWord(status)} />
-                    {rec.doi && <a className="ml-auto inline-flex items-center gap-1 text-primary hover:underline" href={`https://doi.org/${rec.doi}`} target="_blank" rel="noreferrer">doi:{rec.doi}<ExternalLink className="size-3" /></a>}
-                  </div>
-                )}
-                <h2 className={cn("font-display font-semibold", narrow ? "text-xl" : "mt-3 text-2xl", "leading-snug")}><Highlight text={rec.title} include={inc} exclude={exc} search={search} /></h2>
-                <p className="mt-1 text-sm text-muted-foreground"><Highlight text={rec.authors} search={search} /></p>
-                {/* The year and the sources on a line of text: as badges they pushed the title and
-                    the abstract down the screen of a phone. The status shows once there is one. */}
-                {narrow && (
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                    <span className="min-w-0 break-words">{[rec.year, rec.journal, rec.source_db].filter(Boolean).join(" · ")}</span>
-                    {status !== "pending" && <StatusBadge status={status} label={decisionWord(status)} />}
-                  </div>
-                )}
-                {/* Above the abstract: under it, the decision bar hid the way to the article. */}
-                {narrow && rec.doi && <a data-doi="" className="-mb-2 mt-1 inline-flex min-h-10 max-w-full items-center gap-1.5 text-sm text-primary hover:underline" href={`https://doi.org/${rec.doi}`} target="_blank" rel="noreferrer"><span className="min-w-0 truncate">doi:{rec.doi}</span><ExternalLink aria-hidden className="size-3.5 shrink-0" /></a>}
-                <div data-swipe-text="" className="mt-4 max-w-[92ch] lg:mt-5 text-[15px] leading-relaxed">
-                  {rec.abstract ? <Highlight text={rec.abstract} include={inc} exclude={exc} search={search} /> : <span className="italic text-muted-foreground">{t("noAbstract")}</span>}
+                <h2 ref={titleRef} tabIndex={-1} className={cn("font-display font-semibold outline-none", narrow ? "text-[17px] leading-[1.3]" : "text-xl leading-[1.35]")}>
+                  {rec.title ? <Highlight text={rec.title} include={inc} exclude={exc} search={list.search} /> : <span className="text-muted-foreground">{t("untitled")}</span>}
+                </h2>
+                <Authors authors={rec.authors} search={list.search} shown={narrow ? 2 : 4} className={cn("mt-1", narrow && "text-[13px]")} />
+                {/* The year and the sources on a line of text, with the way to the article: above the
+                    abstract, where the decision bar never hides it. */}
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                  <span className="min-w-0 break-words">{[rec.year, rec.journal, rec.source_db].filter(Boolean).join(" · ")}</span>
+                  {articleLink}
                 </div>
-                {rec.keywords && <p className="mt-4 max-w-[92ch] text-xs text-muted-foreground"><span className="font-medium">{t("keywords")}:</span> <Highlight text={rec.keywords} search={search} /></p>}
+                {stage === "ft" ? (
+                  // The paper is what is read at this stage: its abstract is one line, until asked for.
+                  <div className="mt-2">
+                    <button type="button" aria-expanded={abstractOpen === "yes"} aria-controls="abstract" onClick={() => setAbstractOpen(abstractOpen === "yes" ? "no" : "yes")}
+                            className="-ml-1 inline-flex min-h-8 items-center gap-1 rounded px-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">
+                      <ChevronDown className={cn("size-4 transition-transform", abstractOpen === "yes" && "rotate-180")} aria-hidden />{t("abstract")}
+                    </button>
+                    <div id="abstract" hidden={abstractOpen !== "yes"} className="mt-1">{abstract}</div>
+                  </div>
+                ) : <div className="mt-4">{abstract}</div>}
+                {rec.keywords && (stage === "ta" || abstractOpen === "yes") && <p className="mt-4 max-w-[80ch] text-xs text-muted-foreground"><span className="font-medium">{t("authorKeywords")}</span> <Highlight text={rec.keywords} search={list.search} /></p>}
                 {rec.ai && (
-                  <div className={cn("mt-5 flex items-start gap-3 rounded-lg border border-conflict/20 bg-conflict-bg/60 p-3 text-sm", narrow && "flex-wrap")}>
-                    <Bot className="mt-0.5 size-4 shrink-0 text-conflict" />
-                    <div className={cn("min-w-0", narrow && "flex-1 basis-3/4")}>
-                      <p><span className="font-medium text-conflict">{t("aiSuggests")}</span> <b>{decisionWord(rec.ai.decision)}</b> <span className="text-muted-foreground">({Math.round(rec.ai.confidence * 100)}%)</span>{rec.ai.reason && <span className="text-muted-foreground"> · {rec.ai.reason}</span>}</p>
+                  <div className="mt-4 flex max-w-[80ch] flex-wrap items-start gap-x-3 gap-y-2 rounded-lg border border-conflict/20 bg-conflict-bg/60 p-3 text-sm">
+                    <Bot className="mt-0.5 size-4 shrink-0 text-conflict" aria-hidden />
+                    <div className="min-w-0 flex-1 basis-3/4 sm:basis-0">
+                      <p><span className="font-medium text-conflict">{t("aiSuggests")}</span> <b>{word(rec.ai.decision)}</b> <span className="text-muted-foreground">({t("confidence", { n: Math.round(rec.ai.confidence * 100) })})</span>{rec.ai.reason && <span className="text-muted-foreground"> · {rec.ai.reason}</span>}</p>
                       <p className="mt-0.5 text-muted-foreground">{rec.ai.rationale}</p>
                     </div>
-                    {editable && !rec.my_decision && <Button size={narrow ? "sm" : "xs"} variant="outline" className="ml-auto shrink-0" onClick={() => { setReason(rec.ai?.reason ?? ""); send(rec.ai!.decision); }}>{t("acceptAi")}</Button>}
+                    {editable && !rec.my_decision && isChoice(rec.ai.decision) && (
+                      <Button size="sm" variant="outline" className="shrink-0" onClick={() => send(rec.ai!.decision as Choice, rec.ai!.reason ? { reason: rec.ai!.reason } : {})}>{t("acceptAi")}</Button>
+                    )}
                   </div>
                 )}
                 {/* Your suggestion learned from your own decisions (D-54), beside the AI's. */}
-                {rec.learned && (
-                  <div className={cn("flex items-start gap-3 rounded-lg border border-brand-200 bg-brand-50/60 p-3 text-sm dark:border-brand-900 dark:bg-brand-950/40", rec.ai ? "mt-2" : "mt-5")}>
-                    <Lightbulb className="mt-0.5 size-4 shrink-0 text-brand-600" />
-                    <p className="min-w-0"><span className="font-medium text-brand-700 dark:text-brand-300">{t("learnedSuggests")}</span> <b>{decisionWord(rec.learned.decision)}</b> <span className="text-muted-foreground">({t("learnedScore", { n: Math.round(rec.learned.score * 100) })})</span>{rec.learned.reason && <span className="text-muted-foreground"> · {rec.learned.reason}</span>}</p>
+                {rec.learned && !narrow && (
+                  <div className={cn("flex max-w-[80ch] items-start gap-3 rounded-lg border border-brand-200 bg-brand-50/60 p-3 text-sm", rec.ai ? "mt-2" : "mt-4")}>
+                    <Lightbulb className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden />
+                    <p className="min-w-0"><span className="font-medium text-brand-700">{t("learnedSuggests")}</span> <b>{word(rec.learned.decision)}</b> <span className="text-muted-foreground">({t("learnedScore", { n: Math.round(rec.learned.score * 100) })})</span>{rec.learned.reason && <span className="text-muted-foreground"> · {rec.learned.reason}</span>}</p>
                   </div>
                 )}
-                {(rec.decisions.length > 0 || (required > 1 && review.settings.blind && !admin)) && (
-                  <div className="mt-4 space-y-1 text-xs text-muted-foreground">
-                    {rec.decisions.map((d) => (
-                      <p key={d.reviewer}><span className="font-medium text-foreground">{d.reviewer === me?.id ? t("yourDecision") : d.name}</span>: {c(`decision.${d.decision}` as "decision.include")}{d.reason && ` · ${d.reason}`}{d.note && ` · “${d.note}”`}</p>
-                    ))}
-                    {review.settings.blind && !admin && required > 1 && <p className="italic">{t("others")}: {t("blindHidden")}</p>}
-                  </div>
-                )}
+                {votes.length > 0 && !settling && <div className="mt-4"><Votes votes={votes} me={me?.id} /></div>}
+                {!!rec.hidden_decisions && <p className="mt-4 text-xs text-muted-foreground">{t(blind ? "hiddenForever" : "hiddenVotes", { n: rec.hidden_decisions })}</p>}
               </div>
-
               {stage === "ft" && (
-                <div className="border-t border-border bg-muted/30 p-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium">{t("fullText")}</span>
-                    <input ref={fileInput} type="file" accept="application/pdf" className="hidden"
-                           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pdfUpload.mutate({ id: rec.id, file: f }); }} />
-                    {rec.has_pdf ? (
-                      <>
-                        <Button size="sm" variant="outline" asChild><a href={api.url(`/reviews/${rid}/records/${rec.id}/pdf?v=${pdfVersion}`)} target="_blank" rel="noreferrer"><FileText />{t("openPdf")}</a></Button>
-                        {editable && <Button size="sm" variant="ghost" onClick={() => fileInput.current?.click()} disabled={pdfUpload.isPending}><Upload />{t("replacePdf")}</Button>}
-                        {editable && <Button size="sm" variant="ghost" onClick={() => window.confirm(t("removePdfConfirm")) && pdfRemove.mutate(rec.id)} disabled={pdfRemove.isPending}><XCircle />{t("removePdf")}</Button>}
-                      </>
-                    ) : (
-                      <>
-                        <Button size="sm" variant="outline" onClick={() => fileInput.current?.click()} disabled={pdfUpload.isPending}><Upload />{t("uploadPdf")}</Button>
-                        {rec.doi && <Button size="sm" variant="outline" onClick={() => pdfFetch.mutate(rec.id)} disabled={pdfFetch.isPending}><Search />{t("fetchPdf")}</Button>}
-                        <Button size="sm" variant={rec.pdf_status === "not_retrieved" ? "secondary" : "ghost"} onClick={() => notRetrieved.mutate(rec.id)}><XCircle />{rec.pdf_status === "not_retrieved" ? t("notRetrievedOn") : t("notRetrieved")}</Button>
-                      </>
-                    )}
-                  </div>
-                  {rec.has_pdf && <iframe title="pdf" src={api.url(`/reviews/${rid}/records/${rec.id}/pdf?v=${pdfVersion}`)} className="mt-3 h-[620px] w-full rounded-lg border border-border bg-white" />}
-                  {!rec.has_pdf && rec.pdf_status !== "not_retrieved" && <p className="mt-2 text-xs text-muted-foreground">{t("noPdf")}</p>}
-                </div>
+                <FullText key={`pdf-${rec.id}`} rec={rec} src={pdfUrl(rid, rec.id, pdfVersion)} editable={editable} onFocusChange={setInPdf}
+                          busy={{ upload: pdfUpload.isPending, fetch: pdfFetch.isPending, remove: pdfRemove.isPending, flag: notRetrieved.isPending }}
+                          onUpload={(file) => pdfUpload.mutate({ id: rec.id, file })} onFetch={() => pdfFetch.mutate(rec.id)} onNotRetrieved={() => notRetrieved.mutate(rec.id)}
+                          onRemove={() => ask.open({ title: t("removePdfTitle"), description: t("removePdfConfirm"), action: t("removePdf"), destructive: true, onConfirm: () => pdfRemove.mutateAsync(rec.id).catch(() => undefined) })} />
               )}
             </div>
-
-            {/* The decision stays in reach: its bar holds to the bottom of the window while the
-                record runs below it, on a window tall enough to leave room for reading. */}
-            {editable && !narrow && (
-              <div ref={barRef} className="z-10 space-y-3 rounded-b-lg border-t border-border bg-card p-4 md:[@media(min-height:36rem)]:sticky md:[@media(min-height:36rem)]:bottom-0">
-                {/* One column below the md width: without it a long exclusion reason widened
-                    the grid, and the page with it. */}
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                  {reasonSelect()}
-                  {labelsInput()}
-                  <Textarea className="min-h-9 md:h-9" placeholder={t("addNote")} value={note} onChange={(e) => setNote(e.target.value)} />
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="include" onClick={() => send("include")} disabled={sending}>{c("decision.include")}<Kbd>I</Kbd></Button>
-                  <Button variant="maybe" onClick={() => send("maybe")} disabled={sending}>{c("decision.maybe")}<Kbd>M</Kbd></Button>
-                  <Button variant="exclude" onClick={() => send("exclude")} disabled={sending}>{c("decision.exclude")}<Kbd>E</Kbd></Button>
-                  {rec.my_decision && <Button variant="ghost" size="sm" onClick={() => clear.mutate(rec.id)}>{t("clearDecision")}</Button>}
-                  {consensus}
-                </div>
-              </div>
-            )}
-            {/* On a phone (D-74) the bar is the three buttons, where the card goes for each:
-                exclude at the left, include at the right. The line above them says what would go
-                with the decision, the reason suggested included, and opens it. */}
-            {editable && narrow && (
-              <div ref={barRef} data-decision-bar="" className="z-10 space-y-2 rounded-b-lg border-t border-border bg-card p-3 [@media(min-height:36rem)]:sticky [@media(min-height:36rem)]:bottom-[calc(3.5rem+env(safe-area-inset-bottom))]">
-                <div className="flex items-center gap-2">
-                  <Sheet>
-                    <SheetTrigger className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md text-left text-[13px] text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                      <Pencil className="size-3.5 shrink-0" aria-hidden /><span className={cn("min-w-0 truncate", typedDetails && "text-foreground")}>{typedDetails || t("details")}</span>
-                    </SheetTrigger>
-                    <SheetContent title={t("details")} closeLabel={c("close")} footer={<SheetClose asChild><Button className="h-11 flex-1">{t("detailsDone")}</Button></SheetClose>}>
-                      <div className="space-y-3">
-                        {reasonSelect("h-11 text-base")}
-                        {labelsInput("h-11 text-base")}
-                        <Textarea className="text-base" placeholder={t("addNote")} value={note} onChange={(e) => setNote(e.target.value)} />
-                        <p className="text-xs text-muted-foreground">{t("detailsHint")}</p>
-                      </div>
-                    </SheetContent>
-                  </Sheet>
-                  {rec.my_decision && <Button variant="ghost" size="sm" className="shrink-0" onClick={() => clear.mutate(rec.id)}>{t("clearDecision")}</Button>}
-                </div>
-                {consensus}
-                <div className="grid grid-cols-3 gap-2">
-                  <Button variant="exclude" className="h-12 px-2" onClick={() => send("exclude")} disabled={sending}><X aria-hidden />{c("decision.exclude")}</Button>
-                  <Button variant="maybe" className="h-12 px-2" onClick={() => send("maybe")} disabled={sending}><CircleHelp aria-hidden />{c("decision.maybe")}</Button>
-                  <Button variant="include" className="h-12 px-2" onClick={() => send("include")} disabled={sending}><Check aria-hidden />{c("decision.include")}</Button>
-                </div>
-              </div>
+            {editable && (
+              <DecisionBar barRef={barRef} narrow={narrow} current={settling ? settled?.decision : rec.my_decision?.decision} onDecide={(d) => send(d)}
+                           settle={settling ? {
+                             votes, settled, me: me?.id, onOwn: rec.my_decision ? () => setOwnOn(rec.id) : undefined,
+                             onClear: () => clearDecision.mutate({ id: rec.id, consensus: true }),
+                           } : null}
+                           onBackToSettle={toSettle && !settling ? () => setOwnOn(null) : undefined}
+                           reasons={reasons} fields={fields} onField={onField} onLabelsDone={saveLabels} onReasonDone={() => titleRef.current?.focus({ preventScroll: true })}
+                           asking={asking} onAnswer={(reason) => send("exclude", { reason })} onStopAsking={() => setAsking(false)}
+                           undo={held ? { label: wordOf(held), busy: false, run: takeBack } : last ? { label: last.label, busy: undoing, run: takeBack } : null}
+                           onHelp={() => setHelpOpen(true)} notice={notice}
+                           hint={narrow && swipeSeen === "no" ? (
+                             <p className="flex items-center gap-3 rounded-md bg-brand-50 py-1 pl-3 pr-1 text-[13px] leading-snug text-brand-900 [@media(max-height:30rem)]:hidden">
+                               <span className="min-w-0 flex-1">{t("swipeFirst")}</span><Button size="sm" variant="ghost" className="shrink-0" onClick={() => setSwipeSeen("yes")}>{t("gotIt")}</Button>
+                             </p>
+                           ) : inPdf && !narrow ? <p className="text-xs text-muted-foreground">{t("pdfHasKeys")}</p> : undefined} />
             )}
           </article>
         )}
@@ -886,19 +801,19 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
         {!narrow && keywords}
       </section>
 
-      {/* Rail: what acts on the list first, the reminders last. On a phone it is folded under
-          the card: always there, so that a run goes on and says when it ends (D-74). */}
-      <aside className={narrow ? "rounded-lg border border-border bg-card" : undefined}>
-        {narrow && (
-          <button type="button" aria-expanded={toolsOpen} aria-controls="screening-tools" onClick={() => setToolsOpen((o) => !o)}
-                  className="flex h-12 w-full items-center gap-2 rounded-lg px-4 text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <span className="min-w-0 flex-1 truncate">{aiRunning && aiProgress.total ? t("aiRunningCount", { ok: aiSaved, total: aiProgress.total }) : t("tools")}</span>
-            <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", toolsOpen && "rotate-180")} aria-hidden />
-          </button>
-        )}
+      {/* Rail: the criteria, then what suggests. Without the room for a third column it is folded
+          under the record: always there, so that a run goes on and says when it ends (D-74). */}
+      <aside aria-label={t("tools")} className={cn(narrow ? "rounded-lg border border-border bg-card" : "max-xl:rounded-lg max-xl:border max-xl:border-border max-xl:bg-card lg:col-start-2 xl:col-start-auto")}>
+        <button type="button" aria-expanded={toolsOpen} aria-controls="screening-tools" onClick={() => setToolsOpen((o) => !o)}
+                className="flex h-12 w-full items-center gap-2 rounded-lg px-4 text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:hidden">
+          <span className="min-w-0 flex-1 truncate">{ai.title || t("tools")}</span>
+          <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", toolsOpen && "rotate-180")} aria-hidden />
+        </button>
         {/* The same elements at every width: a window made narrower, or a tablet turned, keeps
             what was typed in the panels and the PDFs being matched in their dialog. */}
-        <div id="screening-tools" hidden={narrow && !toolsOpen} className={narrow ? "space-y-3 border-t border-border p-3" : "space-y-4"}>
+        <div id="screening-tools" className={cn("space-y-4 max-xl:border-t max-xl:border-border max-xl:p-3", !toolsOpen && "max-xl:hidden")}>
+          <div className="max-xl:hidden"><CriteriaCard review={review} /></div>
+          {narrow && <p className="px-1 text-xs text-muted-foreground">{progressText}{stats.my_left > 0 && ` · ${t("left", { n: formatNumber(stats.my_left, locale) })}`}</p>}
           {narrow && keywords}
           {panels}
         </div>

@@ -14,6 +14,20 @@ export function setSessionExpired(value: boolean) {
   listeners.forEach((l) => l());
 }
 
-const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+export const isSessionExpired = () => expired;
 
-export const useSessionExpired = () => useSyncExternalStore(subscribe, () => expired, () => false);
+// Who signed in last in this window, when somebody has since it was opened.
+let user: string | null = null;
+export const lastSignedIn = () => user;
+
+/** Somebody has just signed in, in this window: what was waiting for a session can leave. */
+export function signedIn(id: string) {
+  user = id;
+  expired = false;
+  listeners.forEach((l) => l());
+}
+
+/** Calls `l` when the session expires, and when somebody has signed in again. */
+export const onSession = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+
+export const useSessionExpired = () => useSyncExternalStore(onSession, () => expired, () => false);
