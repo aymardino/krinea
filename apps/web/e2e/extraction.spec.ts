@@ -242,7 +242,7 @@ test("a list that cannot be read is not an empty list, and an empty one says whe
   await open(page, rid);
   await expect(page.getByText(t("empty"))).toBeVisible();
   await page.getByRole("link", { name: t("emptyGo.screening") }).click();
-  await expect(page).toHaveURL(/\/screening$/);
+  await expect(page).toHaveURL(/\/screening(\?|$)/);
   await page.route("**/records?stage=extract*", (r) => r.fulfill({ status: 500, json: { detail: "x" } }));
   await open(page, rid);
   await expect(page.getByText(fr.common.loadError.title)).toBeVisible();

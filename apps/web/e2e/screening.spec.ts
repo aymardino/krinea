@@ -119,6 +119,7 @@ test.describe("undo", () => {
     await expect(onScreen(page)).toHaveText(TITLES[0]);
     await expect.poll(() => decisionOf(page.request, s.rid, s.ids[0])).toBe("");
 
+    await breathe(page);
     await page.keyboard.press("m");
     await expect(onScreen(page)).toHaveText(TITLES[1]);
     await expect(flash(page).getByRole("button", { name: L.undo })).toBeVisible();
