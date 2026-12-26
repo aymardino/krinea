@@ -104,5 +104,6 @@ def test_under_the_file_order_a_search_counts_the_studies_it_kept(client):
     rid, files, rec = _review(client, "other-exports-order@example.org", {"keeper_rule": "file", "file_order": ["b.ris", "a.ris"]})
     _decide(client, rid, rec["Shared study"], "ta", "include")
     in_a, in_b = _prisma(client, rid, files["a.ris"]), _prisma(client, rid, files["b.ris"])
-    assert (in_a["identified"], in_a["duplicates_removed"], in_a["screened"], in_a["sought"]) == (2, 1, 1, 0)
-    assert (in_b["identified"], in_b["duplicates_removed"], in_b["screened"], in_b["sought"]) == (2, 0, 2, 1)
+    asked = ("identified", "duplicates_removed", "screened", "ta_pending", "sought")
+    assert [in_a[k] for k in asked] == [2, 1, 0, 1, 0]
+    assert [in_b[k] for k in asked] == [2, 0, 1, 1, 1]

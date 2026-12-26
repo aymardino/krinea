@@ -4,7 +4,7 @@
  * decision undone (D-71). Every decision is checked on the server too.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { decisionOf, flash, L, onScreen, openScreening, records, seed, TITLES, type Seeded } from "./helpers";
+import { breathe, decisionOf, flash, L, onScreen, openScreening, records, seed, TITLES, type Seeded } from "./helpers";
 
 let s: Seeded;
 
@@ -12,6 +12,10 @@ test.beforeEach(async ({ page }) => {
   s = await seed(page);
   await openScreening(page, s.rid);
 });
+
+/** The user's decision on each reference, in the order of the file. */
+const mine = async (page: Page) => (await records(page.request, s.rid)).map((r) => r.my_decision?.decision ?? "");
+const openDetails = (page: Page) => page.getByRole("button", { name: L.details }).click();
 
 /** Drags the sheet by its grip, by (dx, dy), in small steps. */
 async function drag(page: Page, dx: number, dy: number, opts: { steps?: number; release?: boolean } = {}) {
@@ -33,16 +37,17 @@ test.describe("keyboard", () => {
     await expect(flash(page)).toContainText(TITLES[0]);
     await expect(onScreen(page)).toHaveText(TITLES[1]);
 
+    await breathe(page);
     await page.keyboard.press("m");
     await expect(flash(page)).toContainText(L.decided.maybe);
     await expect(onScreen(page)).toHaveText(TITLES[2]);
 
+    await breathe(page);
     await page.keyboard.press("e");
     await expect(flash(page)).toContainText(L.decided.exclude);
     await expect(onScreen(page)).toHaveText(TITLES[3]);
 
-    const mine = (await records(page.request, s.rid)).map((r) => r.my_decision?.decision ?? "");
-    expect(mine).toEqual(["include", "maybe", "exclude", ""]);
+    await expect.poll(() => mine(page)).toEqual(["include", "maybe", "exclude", ""]);
   });
 
   test("a key held down decides once", async ({ page }) => {
@@ -55,11 +60,11 @@ test.describe("keyboard", () => {
     await page.keyboard.up("i");
     await expect(onScreen(page)).toHaveText(TITLES[1]);
     await expect(flash(page)).toContainText(TITLES[0]);
-    const mine = (await records(page.request, s.rid)).map((r) => r.my_decision?.decision ?? "");
-    expect(mine).toEqual(["include", "", "", ""]);
+    expect(await mine(page)).toEqual(["include", "", "", ""]);
   });
 
   test("keys typed in a text field decide nothing", async ({ page }) => {
+    await openDetails(page);
     const note = page.getByPlaceholder(L.note);
     await note.click();
     await page.keyboard.type("Ime");
@@ -86,12 +91,13 @@ test.describe("buttons", () => {
     await page.getByRole("button", { name: new RegExp(`^${L.button.exclude}`) }).click();
     await expect(flash(page)).toContainText(L.decided.exclude);
     await expect(onScreen(page)).toHaveText(TITLES[1]);
+    await breathe(page);
     await page.getByRole("button", { name: new RegExp(`^${L.button.include}`) }).click();
     await expect(onScreen(page)).toHaveText(TITLES[2]);
+    await breathe(page);
     await page.getByRole("button", { name: new RegExp(`^${L.button.maybe}`) }).click();
     await expect(onScreen(page)).toHaveText(TITLES[3]);
-    const mine = (await records(page.request, s.rid)).map((r) => r.my_decision?.decision ?? "");
-    expect(mine).toEqual(["exclude", "include", "maybe", ""]);
+    await expect.poll(() => mine(page)).toEqual(["exclude", "include", "maybe", ""]);
   });
 });
 
@@ -113,6 +119,7 @@ test.describe("undo", () => {
     await expect(onScreen(page)).toHaveText(TITLES[0]);
     await expect.poll(() => decisionOf(page.request, s.rid, s.ids[0])).toBe("");
 
+    await breathe(page);
     await page.keyboard.press("m");
     await expect(onScreen(page)).toHaveText(TITLES[1]);
     await expect(flash(page).getByRole("button", { name: L.undo })).toBeVisible();
@@ -122,6 +129,7 @@ test.describe("undo", () => {
   });
 
   test("the note typed for the reference comes back with it", async ({ page }) => {
+    await openDetails(page);
     await page.getByPlaceholder(L.note).fill("Wrong country");
     await page.getByRole("button", { name: new RegExp(`^${L.button.exclude}`) }).click();
     await expect(onScreen(page)).toHaveText(TITLES[1]);
@@ -131,7 +139,16 @@ test.describe("undo", () => {
     await expect(page.getByPlaceholder(L.note)).toHaveValue("Wrong country");
   });
 
-  test("Z decides nothing once there is no message to undo", async ({ page }) => {
+  test("the decision can still be taken back once its message has gone", async ({ page }) => {
+    await page.keyboard.press("e");
+    await expect(flash(page)).toContainText(L.decided.exclude);
+    await expect(flash(page)).toHaveCount(0, { timeout: 12_000 });
+    await page.getByRole("button", { name: L.sc.undoLast.replace("{decision}", L.decided.exclude) }).click();
+    await expect(onScreen(page)).toHaveText(TITLES[0]);
+    await expect.poll(() => decisionOf(page.request, s.rid, s.ids[0])).toBe("");
+  });
+
+  test("Z decides nothing when there is nothing to undo", async ({ page }) => {
     await page.keyboard.press("z");
     await expect(onScreen(page)).toHaveText(TITLES[0]);
     expect((await records(page.request, s.rid)).every((r) => !r.my_decision)).toBe(true);
@@ -143,21 +160,21 @@ test.describe("drag", () => {
     await drag(page, 260, 0);
     await expect(flash(page)).toContainText(L.decided.include);
     await expect(onScreen(page)).toHaveText(TITLES[1]);
-    expect(await decisionOf(page.request, s.rid, s.ids[0])).toBe("include");
+    await expect.poll(() => decisionOf(page.request, s.rid, s.ids[0])).toBe("include");
   });
 
   test("dragged left past the line, the reference is excluded", async ({ page }) => {
     await drag(page, -260, 0);
     await expect(flash(page)).toContainText(L.decided.exclude);
     await expect(onScreen(page)).toHaveText(TITLES[1]);
-    expect(await decisionOf(page.request, s.rid, s.ids[0])).toBe("exclude");
+    await expect.poll(() => decisionOf(page.request, s.rid, s.ids[0])).toBe("exclude");
   });
 
   test("dragged up past the line, the reference is a maybe", async ({ page }) => {
     await drag(page, 0, -220);
     await expect(flash(page)).toContainText(L.decided.maybe);
     await expect(onScreen(page)).toHaveText(TITLES[1]);
-    expect(await decisionOf(page.request, s.rid, s.ids[0])).toBe("maybe");
+    await expect.poll(() => decisionOf(page.request, s.rid, s.ids[0])).toBe("maybe");
   });
 
   test("the card shows the word of the decision while it is dragged", async ({ page }) => {

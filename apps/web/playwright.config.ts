@@ -12,8 +12,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
-const WEB_PORT = 3765;
-const API_PORT = 8765;
+// Other ports let two copies of the repository run their tests at the same time.
+const WEB_PORT = Number(process.env.E2E_WEB_PORT || 3765);
+const API_PORT = Number(process.env.E2E_API_PORT || 8765);
 // The web proxy authenticates itself to the API with this key (D-23): both sides get it.
 const KEY = "e2e-secret-key-not-for-production";
 const data = mkdtempSync(path.join(tmpdir(), "krinea-e2e-"));
@@ -66,7 +67,7 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
       env: {
-        HOSTNAME: "127.0.0.1", PORT: String(WEB_PORT),
+        HOSTNAME: "0.0.0.0", PORT: String(WEB_PORT),
         API_URL: `http://127.0.0.1:${API_PORT}`, PROXY_KEY: KEY, NEXT_TELEMETRY_DISABLED: "1",
       },
     },

@@ -1,6 +1,7 @@
 """Records of a review: imports, listing with screening views, decisions, PDFs, duplicates."""
 from __future__ import annotations
 
+import datetime as dt
 import io
 import re
 import unicodedata
@@ -10,11 +11,13 @@ import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from sqlalchemy import delete, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DBSession
 
 from krinea_api import models, schemas
 from krinea_api.config import get_settings
 from krinea_api.db import get_db
+from krinea_api.errors import Refusal
 from krinea_api.deps import ROLE_RANK, ReviewAccess, current_user, log_activity
 from krinea_api.services import dedup as dedup_service
 from krinea_api.services import imports as import_service
@@ -29,9 +32,10 @@ router = APIRouter(prefix="/reviews/{review_id}", tags=["records"])
 VIEWS = ("todo", "mine_include", "mine_maybe", "mine_exclude", "include", "maybe", "exclude",
          "conflict", "pending", "all", "no_pdf", "not_retrieved")
 # Orders of the record lists (`sort`): "import" is the order of the imported files; "learned"
-# and "learned_exclude" follow your suggestions learned from your decisions (D-54).
+# and "learned_exclude" follow your suggestions learned from your decisions (D-54); "recent"
+# puts first the records you decided last.
 SORTS = ("import", "title", "title_desc", "year_desc", "year", "author", "journal", "ai", "ai_exclude",
-         "learned", "learned_exclude")
+         "learned", "learned_exclude", "recent")
 
 
 # ── Imports ──────────────────────────────────────────────────────────────────────
@@ -40,7 +44,9 @@ def upload_imports(files: list[UploadFile] = File(...), source_db: str = Form(""
                    access=Depends(ReviewAccess("admin")), user: models.User = Depends(current_user),
                    db: DBSession = Depends(get_db)):
     """Imports search exports. Each file is read from the disk copy the upload left, as it
-    streams (D-56), in a worker thread: the server keeps answering other requests meanwhile."""
+    streams (D-56), in a worker thread: the server keeps answering other requests meanwhile. A
+    file that gave no record leaves no import: its entry holds the `error` in English and, for
+    the web app, the `code` of its sentence with its `params`."""
     review, _ = access
     limit = get_settings().max_upload_mb * 1024 * 1024
     out = []
@@ -49,15 +55,17 @@ def upload_imports(files: list[UploadFile] = File(...), source_db: str = Form(""
         size = f.file.tell()
         f.file.seek(0)
         if size > limit:
-            out.append({"filename": f.filename, "error": f"File larger than {get_settings().max_upload_mb} MB"})
+            out.append({"filename": f.filename, "error": f"File larger than {get_settings().max_upload_mb} MB",
+                        "code": "file_too_large", "params": {"mb": get_settings().max_upload_mb}})
             continue
         try:
-            imp = import_service.import_file(db, review, user, f.filename or "export", f.file, source_db)
+            imp = import_service.import_file(db, review, user, f.filename or "export", f.file,
+                                             import_service.source_name(source_db))
             out.append({"id": imp.id, "filename": imp.filename, "format": imp.format, "source_db": imp.source_db,
                         "n_records": imp.n_records, "n_skipped": imp.n_skipped, "created_at": imp.created_at})
-        except Exception as e:                     # noqa: BLE001
+        except import_service.ImportFailure as e:       # nothing of this file is kept; the others go on
             db.rollback()
-            out.append({"filename": f.filename, "error": f"{type(e).__name__}: {e}"})
+            out.append({"filename": f.filename, "error": str(e), **e.failure})
     return out
 
 
@@ -69,18 +77,49 @@ def list_imports(access=Depends(ReviewAccess("viewer")), db: DBSession = Depends
     dups = dict(db.execute(select(models.Record.import_id, func.count()).where(models.Record.review_id == review.id,
                                                                              models.Record.is_duplicate.is_(True))
                            .group_by(models.Record.import_id)).all())
+    named = import_service.databases(db, review.id)
     return [{"id": i.id, "filename": i.filename, "format": i.format, "source_db": i.source_db,
+             **named.get(i.id, {"databases": [], "n_unnamed": 0}),
              "n_records": i.n_records, "n_skipped": i.n_skipped, "n_duplicates": int(dups.get(i.id, 0)),
              "created_at": i.created_at} for i in rows]
+
+
+def _import(db: DBSession, review: models.Review, import_id: str) -> models.Import:
+    imp = db.get(models.Import, import_id)
+    if not imp or imp.review_id != review.id:
+        raise Refusal(404, "import_missing", "Import not found")
+    return imp
+
+
+@router.patch("/imports/{import_id}")
+def rename_import_source(import_id: str, body: schemas.ImportSourceIn, access=Depends(ReviewAccess("admin")),
+                         user: models.User = Depends(current_user), db: DBSession = Depends(get_db)):
+    """Names the database a file was exported from, or corrects its name: PRISMA prints it."""
+    review, _ = access
+    imp = _import(db, review, import_id)
+    name = import_service.source_name(body.source_db)
+    if not name:
+        raise Refusal(400, "source_needed", "The name of the database is needed")
+    if name != imp.source_db:
+        import_service.rename_source(db, review, imp, name)
+        log_activity(db, review.id, user.id, "import_renamed", filename=imp.filename, source=name)
+        db.commit()
+    return {"id": imp.id, "source_db": imp.source_db}
+
+
+@router.get("/imports/{import_id}/contents")
+def import_contents(import_id: str, access=Depends(ReviewAccess("admin")), db: DBSession = Depends(get_db)):
+    """What deleting the import takes away, in numbers: asked before it is deleted."""
+    review, _ = access
+    return import_service.contents(db, review, _import(db, review, import_id))
 
 
 @router.delete("/imports/{import_id}")
 def delete_import(import_id: str, access=Depends(ReviewAccess("admin")), user: models.User = Depends(current_user),
                   db: DBSession = Depends(get_db)):
     review, _ = access
-    imp = db.get(models.Import, import_id)
-    if not imp or imp.review_id != review.id:
-        raise HTTPException(404, "Import not found")
+    imp = _import(db, review, import_id)
+    filename = imp.filename
     n = import_service.delete_import(db, review, imp)
     crit = dict(review.criteria or {})
     # The search's own keywords go with it, and the criteria a search could have before D-61,
@@ -93,7 +132,7 @@ def delete_import(import_id: str, access=Depends(ReviewAccess("admin")), user: m
     settings = dict(review.settings or {})
     if import_id in (settings.get("file_priority") or []):   # and its place in the file order
         review.settings = {**settings, "file_priority": [f for f in settings["file_priority"] if f != import_id]}
-    log_activity(db, review.id, user.id, "import_deleted", filename=imp.filename, n=n)
+    log_activity(db, review.id, user.id, "import_deleted", filename=filename, n=n)
     db.commit()
     return {"deleted": n}
 
@@ -113,9 +152,7 @@ def set_search_keywords(import_id: str, body: schemas.SearchKeywordsIn, access=D
     """Highlight keywords of one search (imported file), added to the review's own keywords
     on the records that search found."""
     review, _ = access
-    imp = db.get(models.Import, import_id)
-    if not imp or imp.review_id != review.id:
-        raise HTTPException(404, "Import not found")
+    imp = _import(db, review, import_id)
     crit = dict(review.criteria or {})
     sk = dict(crit.get("search_keywords") or {})
     entry = {"include": _clean_keywords(body.include), "exclude": _clean_keywords(body.exclude)}
@@ -130,7 +167,7 @@ def set_search_keywords(import_id: str, body: schemas.SearchKeywordsIn, access=D
 
 
 # ── Listing ──────────────────────────────────────────────────────────────────────
-_blind = scr.is_blind
+_sight = scr.sight
 
 
 def _decision_dict(d: models.Decision, names: dict[str, str]) -> dict:
@@ -138,15 +175,21 @@ def _decision_dict(d: models.Decision, names: dict[str, str]) -> dict:
             "decision": d.decision, "reason": d.reason, "note": d.note, "decided_at": d.decided_at.isoformat()}
 
 
-def record_out(rec: models.Record, computed: dict, user_id: str, blind: bool, names: dict[str, str],
+def record_out(rec: models.Record, computed: dict, user_id: str, sight: str, names: dict[str, str],
                ai: dict | None, stage: str = "ta", merged_from: list[str] | None = None,
                learned: dict | None = None) -> schemas.RecordOut:
+    """A record as this member may see it (`sight`, services/screening.py). To a blind reviewer
+    the status of a record is their own decision on it: that of the team would tell what a
+    colleague decided."""
     decs = computed["decisions"]
     ta = computed["ta_status"].get(rec.id, "pending")
     ft = computed["ft_status"].get(rec.id, "pending")
     mine = decs[stage].get(rec.id, {}).get(user_id)
     others = [d for r, d in decs[stage].get(rec.id, {}).items() if r != user_id]
-    visible = [] if blind else [_decision_dict(d, names) for d in others]
+    hidden = sight == "own" or (sight == "after" and mine is None and (ft if stage == "ft" else ta) == "pending")
+    visible = [] if hidden else [_decision_dict(d, names) for d in others]
+    if sight == "own":
+        ta, ft = (_own_status(decs[s].get(rec.id, {}), user_id) for s in ("ta", "ft"))
     if mine:
         visible = [_decision_dict(mine, names)] + visible
     return schemas.RecordOut(
@@ -157,8 +200,13 @@ def record_out(rec: models.Record, computed: dict, user_id: str, blind: bool, na
         dup_score=rec.dup_score, dup_reason=rec.dup_reason, pdf_status=rec.pdf_status,
         has_pdf=bool(rec.pdf_key), labels=rec.labels, notes=rec.notes, ta_status=ta, ft_status=ft,
         my_decision=_decision_dict(mine, names) if mine else None, decisions=visible, ai=ai,
+        hidden_decisions=sum(1 for d in others if d.reviewer != "consensus") if hidden else 0,
         learned=learned if stage == "ta" else None,
         found_in=list(dict.fromkeys([i for i in [rec.import_id, *(merged_from or [])] if i])))
+
+
+def _own_status(decs: dict[str, models.Decision], user_id: str) -> str:
+    return decs[user_id].decision if user_id in decs else "pending"
 
 
 def _merged_from(db: DBSession, review: models.Review, ids: list[int]) -> dict[int, list[str]]:
@@ -231,6 +279,11 @@ def _sorted(db: DBSession, review_id: str, stage: str, rows: list[models.Record]
         sign = 1 if sort == "learned_exclude" else -1
         learned = learned_service.scores(db, review_id, user_id) if stage == "ta" else {}
         return sorted(rows, key=lambda r: (0, sign * learned[r.id]["score"]) if r.id in learned else (1, 0.0))
+    if sort == "recent":
+        at = dict(db.execute(select(models.Decision.record_id, models.Decision.decided_at)
+                             .where(models.Decision.review_id == review_id, models.Decision.stage == stage,
+                                    models.Decision.reviewer == user_id)).all())
+        return sorted((r for r in rows if r.id in at), key=lambda r: at[r.id], reverse=True) + [r for r in rows if r.id not in at]
     if sort in ("ai", "ai_exclude"):
         ranks = _ai_rank(db, review_id, stage, exclude_first=sort == "ai_exclude")
         return sorted(rows, key=lambda r: ranks.get(r.id, (3, 0.0)))
@@ -277,16 +330,21 @@ def queue_records(db: DBSession, review: models.Review, user_id: str, stage: str
     st_stage = "ft" if stage in ("ft", "extract") else "ta"
     status = c["ft_status"] if st_stage == "ft" else c["ta_status"]
     decs = c["decisions"][st_stage]
+    # A blind reviewer has no view of what the team decided: it would tell the vote of a colleague.
+    role = db.scalar(select(models.Membership.role).where(models.Membership.review_id == review.id,
+                                                          models.Membership.user_id == user_id))
+    own_only = scr.sight(review, role or "viewer") == "own"
 
     def shown(rec: models.Record) -> bool:
         """Whether the record is in any of the views. A report flagged not retrievable cannot be
         assessed: at full text it leaves the records to screen, and "no PDF" means a PDF still
-        to find (D-46)."""
-        mine = decs.get(rec.id, {}).get(user_id)
-        s = status.get(rec.id, "pending")
+        to find (D-46). What a consensus has settled is nobody's to screen any more."""
+        given = decs.get(rec.id, {})
+        mine = given.get(user_id)
+        s = _own_status(given, user_id) if own_only else status.get(rec.id, "pending")
         retrievable = rec.pdf_status != "not_retrieved"
         return any(v == "all"
-                   or (v == "todo" and mine is None and (retrievable or st_stage != "ft"))
+                   or (v == "todo" and mine is None and "consensus" not in given and (retrievable or st_stage != "ft"))
                    or (v.startswith("mine_") and mine is not None and mine.decision == v[5:])
                    or (v in ("include", "maybe", "exclude", "conflict", "pending") and s == v)
                    or (v == "no_pdf" and not rec.pdf_key and retrievable)
@@ -341,7 +399,7 @@ def list_records(stage: str = "ta", view: list[str] = Query(default=["all"]), se
     review, m = access
     rows, c, st_stage = queue_records(db, review, user.id, stage, view, search, source, label, import_id,
                                       year_from, year_to, kw, kw_mode, sort)
-    blind = _blind(review, m.role)
+    sight = _sight(review, m.role)
     total = len(rows)
     if offset:
         page = rows[offset:offset + limit]
@@ -358,7 +416,7 @@ def list_records(stage: str = "ta", view: list[str] = Query(default=["all"]), se
     ai = _ai_map(db, review.id, st_stage, [r.id for r in page])
     merged = _merged_from(db, review, [r.id for r in page])
     learned = learned_service.scores(db, review.id, user.id, [r.id for r in page]) if st_stage == "ta" else {}
-    items = [record_out(r, c, user.id, blind, names, ai.get(r.id), st_stage, merged.get(r.id), learned.get(r.id))
+    items = [record_out(r, c, user.id, sight, names, ai.get(r.id), st_stage, merged.get(r.id), learned.get(r.id))
              for r in page]
     next_cursor = page[-1].id if len(page) == limit and page[-1].id != rows[-1].id else None
     return schemas.RecordPage(items=items, total=total, next_cursor=next_cursor)
@@ -367,7 +425,7 @@ def list_records(stage: str = "ta", view: list[str] = Query(default=["all"]), se
 def _one(db: DBSession, review: models.Review, record_id: int) -> models.Record:
     rec = db.get(models.Record, record_id)
     if not rec or rec.review_id != review.id:
-        raise HTTPException(404, "Record not found")
+        raise Refusal(404, "record_missing", "Record not found")
     return rec
 
 
@@ -378,7 +436,7 @@ def get_record(record_id: int, stage: str = "ta", access=Depends(ReviewAccess("v
     rec = _one(db, review, record_id)
     c = scr.compute(db, review, only=rec)
     st = "ft" if stage == "ft" else "ta"
-    return record_out(rec, c, user.id, _blind(review, m.role), _names(db, review.id),
+    return record_out(rec, c, user.id, _sight(review, m.role), _names(db, review.id),
                       _ai_map(db, review.id, st, [rec.id]).get(rec.id), st, _merged_from(db, review, [rec.id]).get(rec.id),
                       learned_service.scores(db, review.id, user.id, [rec.id]).get(rec.id))
 
@@ -389,14 +447,14 @@ def update_record(record_id: int, body: schemas.RecordUpdate, access=Depends(Rev
     review, m = access
     rec = _one(db, review, record_id)
     if body.doi is not None and body.doi.strip() and not biblio.clean_doi(body.doi):
-        raise HTTPException(400, "This is not a DOI (10.xxxx/...)")
+        raise Refusal(400, "not_a_doi", "This is not a DOI (10.xxxx/...)")
     # Where the study is, as a reviewer typed it (D-60): a DOI goes to the DOI of the citation,
     # a handle or another web address to its link. Checked before anything is written.
     doi = link = ""
     if body.link is not None:
         doi, link = biblio.doi_or_link(body.link) if len(body.link) <= 2000 else ("", "")
         if not (doi or link):
-            raise HTTPException(400, "This is neither a DOI (10.xxxx/...) nor a handle or a web address (https://...)")
+            raise Refusal(400, "not_a_link", "This is neither a DOI (10.xxxx/...) nor a handle or a web address (https://...)")
     for f in ("labels", "notes", "title", "abstract", "year", "doi"):
         v = getattr(body, f)
         if v is not None:
@@ -410,7 +468,7 @@ def update_record(record_id: int, body: schemas.RecordUpdate, access=Depends(Rev
     if body.title is not None or body.abstract is not None:
         scr.forget_keyword_counts(review.id)      # a text edited to the same length looks unchanged
     c = scr.compute(db, review, only=rec)
-    return record_out(rec, c, user.id, _blind(review, m.role), _names(db, review.id), None)
+    return record_out(rec, c, user.id, _sight(review, m.role), _names(db, review.id), None)
 
 
 @router.post("/records/delete")
@@ -440,6 +498,9 @@ def labels(access=Depends(ReviewAccess("viewer")), db: DBSession = Depends(get_d
 
 
 # ── Decisions ────────────────────────────────────────────────────────────────────
+SENT_AGAIN = dt.timedelta(minutes=2)
+
+
 def _find_decision(db: DBSession, rec: models.Record, stage: str, reviewer: str) -> models.Decision | None:
     return db.scalar(select(models.Decision).where(models.Decision.record_id == rec.id, models.Decision.stage == stage,
                                                    models.Decision.reviewer == reviewer))
@@ -473,11 +534,17 @@ def _set_decision(db: DBSession, review: models.Review, user: models.User, rec: 
                   reviewer: str, action: str = "set") -> None:
     d = _find_decision(db, rec, stage, reviewer)
     before = _snapshot(d)
+    reason = (reason if decision == "exclude" else "")[:200]
+    # The same decision sent again within moments is one whose answer was lost on the way
+    # (a phone in a train): it is kept once, so that undoing it still brings back what it replaced.
+    if (d is not None and action == "set" and d.user_id == user.id and (d.decision, d.reason, d.note) == (decision, reason, note)
+            and models.now() - d.decided_at < SENT_AGAIN):
+        return
     if not d:
         d = models.Decision(review_id=review.id, record_id=rec.id, stage=stage, reviewer=reviewer,
                             user_id=user.id, decision=decision)
         db.add(d)
-    d.decision, d.reason, d.note = decision, (reason if decision == "exclude" else "")[:200], note
+    d.decision, d.reason, d.note = decision, reason, note
     d.seconds, d.decided_at, d.user_id = seconds, models.now(), user.id
     _event(db, rec, stage, reviewer, user, action, before, d)
 
@@ -490,12 +557,19 @@ def decide(record_id: int, body: schemas.DecisionIn, access=Depends(ReviewAccess
     reviewer = user.id
     if body.as_consensus:
         if ROLE_RANK[m.role] < ROLE_RANK["admin"]:
-            raise HTTPException(403, "Only admins resolve conflicts")
+            raise Refusal(403, "consensus_admins", "Only admins resolve conflicts")
         reviewer = "consensus"
-    _set_decision(db, review, user, rec, body.stage, body.decision, body.reason, body.note, body.seconds, reviewer)
-    db.commit()
+    given = (body.stage, body.decision, body.reason, body.note, body.seconds, reviewer)
+    try:
+        _set_decision(db, review, user, rec, *given)
+        db.commit()
+    except IntegrityError:                    # sent twice at the same time: the other one has just been kept
+        db.rollback()
+        _set_decision(db, review, user, _one(db, review, record_id), *given)
+        db.commit()
+        rec = _one(db, review, record_id)
     c = scr.compute(db, review, only=rec)
-    return record_out(rec, c, user.id, _blind(review, m.role), _names(db, review.id),
+    return record_out(rec, c, user.id, _sight(review, m.role), _names(db, review.id),
                       _ai_map(db, review.id, body.stage, [rec.id]).get(rec.id), body.stage,
                       learned=learned_service.scores(db, review.id, user.id, [rec.id]).get(rec.id))
 
@@ -512,7 +586,7 @@ def undecide(record_id: int, stage: str = "ta", consensus: bool = False, access=
         db.delete(d)
     db.commit()
     c = scr.compute(db, review, only=rec)
-    return record_out(rec, c, user.id, _blind(review, m.role), _names(db, review.id), None, stage)
+    return record_out(rec, c, user.id, _sight(review, m.role), _names(db, review.id), None, stage)
 
 
 @router.post("/records/{record_id}/decision/undo", response_model=schemas.RecordOut)
@@ -525,7 +599,7 @@ def undo_decision(record_id: int, stage: str = "ta", consensus: bool = False,
     review, m = access
     rec = _one(db, review, record_id)
     if consensus and ROLE_RANK[m.role] < ROLE_RANK["admin"]:
-        raise HTTPException(403, "Only admins resolve conflicts")
+        raise Refusal(403, "consensus_admins", "Only admins resolve conflicts")
     reviewer = "consensus" if consensus else user.id
     E = models.DecisionEvent
     last = db.scalar(select(E).where(E.record_id == rec.id, E.stage == stage, E.reviewer == reviewer)
@@ -534,7 +608,7 @@ def undo_decision(record_id: int, stage: str = "ta", consensus: bool = False,
     now_state = (d.decision, d.reason, d.note) if d else None
     if (last is None or last.action == "undo" or last.user_id != user.id
             or now_state != ((last.decision, last.reason, last.note) if last.decision else None)):
-        raise HTTPException(409, "Nothing to undo")
+        raise Refusal(409, "nothing_to_undo", "Nothing to undo")
     before = _snapshot(d)
     if last.before_decision is None:
         if d is not None:
@@ -552,7 +626,7 @@ def undo_decision(record_id: int, stage: str = "ta", consensus: bool = False,
     _event(db, rec, stage, reviewer, user, "undo", before, after, undoes=last.id)
     db.commit()
     c = scr.compute(db, review, only=rec)
-    return record_out(rec, c, user.id, _blind(review, m.role), _names(db, review.id),
+    return record_out(rec, c, user.id, _sight(review, m.role), _names(db, review.id),
                       _ai_map(db, review.id, stage, [rec.id]).get(rec.id), stage,
                       learned=learned_service.scores(db, review.id, user.id, [rec.id]).get(rec.id))
 
@@ -582,13 +656,13 @@ def upload_pdf(record_id: int, file: UploadFile = File(...), access=Depends(Revi
     rec = _one(db, review, record_id)
     data = file.file.read()
     if not data.startswith(b"%PDF"):
-        raise HTTPException(400, "This file is not a PDF")
+        raise Refusal(400, "not_a_pdf", "This file is not a PDF")
     if rec.pdf_key:
         storage.delete_pdf(rec.pdf_key)
     rec.pdf_key = storage.save_pdf(review.id, rec.id, data, file.filename or "paper.pdf")
     rec.pdf_status = "available"
     db.commit()
-    return record_out(rec, scr.compute(db, review, only=rec), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
+    return record_out(rec, scr.compute(db, review, only=rec), user.id, _sight(review, m.role), _names(db, review.id), None, "ft")
 
 
 @router.post("/pdfs/match")
@@ -601,13 +675,13 @@ def match_pdf(file: UploadFile = File(...), access=Depends(ReviewAccess("reviewe
     limit = get_settings().max_upload_mb * 1024 * 1024
     data = file.file.read(limit + 1)
     if len(data) > limit:
-        raise HTTPException(413, f"File larger than {get_settings().max_upload_mb} MB")
+        raise Refusal(413, "file_too_large", f"File larger than {get_settings().max_upload_mb} MB", mb=get_settings().max_upload_mb)
     if not data.startswith(b"%PDF"):
-        raise HTTPException(400, "This file is not a PDF")
+        raise Refusal(400, "not_a_pdf", "This file is not a PDF")
     try:
         clues = pdfmatch.read_clues(data, file.filename or "")
     except ValueError as e:
-        raise HTTPException(400, str(e)) from e
+        raise Refusal(400, "pdf_unreadable", str(e)) from e
     pool = scr.compute(db, review)["ft_pool"]
     recs = db.scalars(select(models.Record).where(models.Record.review_id == review.id,
                                                   models.Record.id.in_(pool))).all() if pool else []
@@ -625,7 +699,7 @@ def get_pdf(record_id: int, access=Depends(ReviewAccess("viewer")), db: DBSessio
     rec = _one(db, review, record_id)
     data = storage.read_pdf(rec.pdf_key)
     if not data:
-        raise HTTPException(404, _no_pdf(db, rec))
+        raise Refusal(404, "pdf_missing", _no_pdf(db, rec))
     return Response(data, media_type="application/pdf",       # no-store: a replaced PDF shows at once
                     headers={"Content-Disposition": f'inline; filename="record-{rec.id}.pdf"',
                              "Cache-Control": "private, no-store"})
@@ -645,7 +719,7 @@ def get_text(record_id: int, access=Depends(ReviewAccess("viewer")), db: DBSessi
     rec = _one(db, review, record_id)
     data = storage.read_pdf(rec.pdf_key)
     if not data:
-        raise HTTPException(404, _no_pdf(db, rec))
+        raise Refusal(404, "pdf_missing", _no_pdf(db, rec))
     return {"text": storage.pdf_text(data)}
 
 
@@ -657,7 +731,7 @@ def delete_pdf(record_id: int, access=Depends(ReviewAccess("reviewer")), user: m
     storage.delete_pdf(rec.pdf_key)
     rec.pdf_key, rec.pdf_status = "", ""
     db.commit()
-    return record_out(rec, scr.compute(db, review, only=rec), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
+    return record_out(rec, scr.compute(db, review, only=rec), user.id, _sight(review, m.role), _names(db, review.id), None, "ft")
 
 
 @router.post("/records/{record_id}/pdf/not-retrieved", response_model=schemas.RecordOut)
@@ -667,7 +741,7 @@ def toggle_not_retrieved(record_id: int, access=Depends(ReviewAccess("reviewer")
     rec = _one(db, review, record_id)
     rec.pdf_status = "" if rec.pdf_status == "not_retrieved" else "not_retrieved"
     db.commit()
-    return record_out(rec, scr.compute(db, review, only=rec), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
+    return record_out(rec, scr.compute(db, review, only=rec), user.id, _sight(review, m.role), _names(db, review.id), None, "ft")
 
 
 def fetch_open_access(doi: str, email: str) -> bytes:
@@ -702,13 +776,13 @@ def fetch_pdf(record_id: int, access=Depends(ReviewAccess("reviewer")), user: mo
     try:
         data = fetch_open_access(rec.doi, email)
     except FileNotFoundError as e:
-        raise HTTPException(404, str(e))
+        raise Refusal(404, "pdf_not_found_online", str(e))
     except Exception as e:                 # noqa: BLE001
-        raise HTTPException(502, f"Could not fetch the PDF: {type(e).__name__}: {e}")
+        raise Refusal(502, "pdf_fetch_failed", f"Could not fetch the PDF: {type(e).__name__}: {e}")
     rec.pdf_key = storage.save_pdf(review.id, rec.id, data, f"{rec.doi.replace('/', '_')}.pdf")
     rec.pdf_status = "available"
     db.commit()
-    return record_out(rec, scr.compute(db, review, only=rec), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
+    return record_out(rec, scr.compute(db, review, only=rec), user.id, _sight(review, m.role), _names(db, review.id), None, "ft")
 
 
 # ── Suggestions learned from your decisions (D-54) ───────────────────────────────
@@ -726,8 +800,10 @@ def learned_run(access=Depends(ReviewAccess("reviewer")), user: models.User = De
     review, _ = access
     st = learned_service.status(db, review.id, user.id)
     if not st["ready"]:
-        raise HTTPException(400, f"Suggestions need {st['min_decisions']} inclusions or exclusions, at least "
-                                 f"{st['min_each']} of each (you have {st['n_include']} and {st['n_exclude']})")
+        raise Refusal(400, "learn_too_few",
+                      f"Suggestions need {st['min_decisions']} inclusions or exclusions, at least "
+                      f"{st['min_each']} of each (you have {st['n_include']} and {st['n_exclude']})",
+                      min=st["min_decisions"], each=st["min_each"])
     return job_service.enqueue(db, "learn", {}, review.id, user.id)
 
 
@@ -747,22 +823,22 @@ def run_dedup(body: schemas.DedupRunIn, access=Depends(ReviewAccess("admin")),
 @router.get("/dedup/candidates", response_model=list[schemas.CandidateOut])
 def candidates(status: str = "pending", limit: int = Query(50, ge=1, le=500), access=Depends(ReviewAccess("viewer")),
                user: models.User = Depends(current_user), db: DBSession = Depends(get_db)):
+    """The pairs to check, or, with status "ignored", those answered "different", the most alike
+    first. How many there are in all is in the summary of the review (`dedup`)."""
     review, m = access
-    rows = db.scalars(select(models.DedupCandidate).where(models.DedupCandidate.review_id == review.id,
-                                                          models.DedupCandidate.status == status)
+    rows = db.scalars(dedup_service.pairs(review.id, status)
                       .order_by(models.DedupCandidate.score.desc(), models.DedupCandidate.id).limit(limit)).all()
     c = scr.compute(db, review)
     names = _names(db, review.id)
     prio = dedup_service.priority(review)
+    decided = set(c["decisions"]["ta"]) | set(c["decisions"]["ft"])
     out = []
     for cand in rows:
         a, b = db.get(models.Record, cand.record_a), db.get(models.Record, cand.record_b)
-        if not a or not b or a.is_duplicate or b.is_duplicate:
-            continue
         out.append(schemas.CandidateOut(id=cand.id, score=cand.score, reason=cand.reason, status=cand.status,
                                         a=record_out(a, c, user.id, True, names, None),
                                         b=record_out(b, c, user.id, True, names, None),
-                                        suggested_keep=dedup_service.suggested_keep(db, a, b, prio)))
+                                        suggested_keep=dedup_service.suggested_keep(db, a, b, prio, decided)))
     return out
 
 
@@ -770,20 +846,24 @@ def candidates(status: str = "pending", limit: int = Query(50, ge=1, le=500), ac
 def resolve_candidate(cand_id: int, action: str, keep: int | None = None, access=Depends(ReviewAccess("reviewer")),
                       user: models.User = Depends(current_user), db: DBSession = Depends(get_db)):
     """`merge` keeps the record given in `keep` (one of the pair), or lets the review's rule
-    choose; `ignore` keeps both records."""
+    choose; `ignore` keeps both records; `reopen` takes the answer back. `undoable` says whether
+    `reopen` can put everything back as it was."""
     review, _ = access
     cand = db.get(models.DedupCandidate, cand_id)
     if not cand or cand.review_id != review.id:
-        raise HTTPException(404, "Candidate not found")
+        raise Refusal(404, "pair_missing", "Candidate not found")
     if keep is not None and keep not in (cand.record_a, cand.record_b):
         raise HTTPException(400, "keep must be one of the two records of the pair")
+    undoable = True
     if action == "merge":
-        dedup_service.merge_candidate(db, cand, keep, dedup_service.priority(review))
+        undoable = dedup_service.merge_candidate(db, cand, keep, dedup_service.priority(review))
     elif action == "ignore":
         dedup_service.ignore_candidate(db, cand)
+    elif action == "reopen":
+        dedup_service.reopen_candidate(db, cand)
     else:
-        raise HTTPException(400, "action must be merge or ignore")
-    return {"ok": True, "status": cand.status}
+        raise HTTPException(400, "action must be merge, ignore or reopen")
+    return {"ok": True, "status": cand.status, "undoable": undoable}
 
 
 @router.get("/sources")
@@ -794,13 +874,15 @@ def list_sources(access=Depends(ReviewAccess("viewer")), db: DBSession = Depends
 
 
 @router.get("/dedup/duplicates")
-def duplicates(limit: int = Query(200, ge=1, le=2000), access=Depends(ReviewAccess("viewer")),
-               db: DBSession = Depends(get_db)):
+def duplicates(limit: int = Query(200, ge=1, le=2000), offset: int = Query(0, ge=0),
+               access=Depends(ReviewAccess("viewer")), db: DBSession = Depends(get_db)):
+    """The records set aside as duplicates, by the record they went into; how many there are in
+    all is in the summary of the review (`duplicates`)."""
     review, _ = access
     d = models.Record
     rows = db.execute(select(d.id, d.title, d.year, d.doi, d.source_db, d.dup_score, d.dup_reason, d.duplicate_of)
                       .where(d.review_id == review.id, d.is_duplicate.is_(True)).order_by(d.duplicate_of, d.id)
-                      .limit(limit)).all()
+                      .offset(offset).limit(limit)).all()
     keepers = {}
     ids = [r[7] for r in rows if r[7]]
     if ids:

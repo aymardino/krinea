@@ -21,13 +21,19 @@ _T = {
         "magic_subject": "Your sign-in link for Krinea",
         "magic_body": "Hello,\n\nClick to sign in to Krinea (valid for {minutes} minutes):\n{url}\n\nIf you did not request this, ignore this message.",
         "invite_subject": "{inviter} invited you to the review “{title}” on Krinea",
-        "invite_body": "Hello,\n\n{inviter} invited you to join the review “{title}” as {role}.\nAccept the invitation:\n{url}\n\nThe link expires in 14 days.",
+        "invite_body": "Hello,\n\n{inviter} invited you to join the review “{title}” on Krinea, an open-source tool for systematic reviews. Creating an account is free.\n\n{role}\n\nAccept the invitation:\n{url}\n\nThe link works once and expires in {days} days. If you were not expecting it, ignore this message.",
+        "role_admin": "Your role: admin. You will be able to change the settings of the review, screen references and settle conflicts.",
+        "role_reviewer": "Your role: reviewer. You will read titles and abstracts and choose for each reference: include, maybe or exclude.",
+        "role_viewer": "Your role: viewer. You will be able to read the whole review and export it, without changing it.",
     },
     "fr": {
         "magic_subject": "Votre lien de connexion Krinea",
         "magic_body": "Bonjour,\n\nCliquez pour vous connecter à Krinea (valable {minutes} minutes) :\n{url}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message.",
         "invite_subject": "{inviter} vous invite à la revue « {title} » sur Krinea",
-        "invite_body": "Bonjour,\n\n{inviter} vous invite à rejoindre la revue « {title} » en tant que {role}.\nAccepter l'invitation :\n{url}\n\nLe lien expire dans 14 jours.",
+        "invite_body": "Bonjour,\n\n{inviter} vous invite à rejoindre la revue « {title} » sur Krinea, un logiciel libre de revue systématique. Créer un compte est gratuit.\n\n{role}\n\nAccepter l'invitation :\n{url}\n\nLe lien sert une seule fois et expire dans {days} jours. Si vous ne l'attendiez pas, ignorez ce message.",
+        "role_admin": "Votre rôle : admin. Vous pourrez modifier les paramètres de la revue, trier des références et trancher les conflits.",
+        "role_reviewer": "Votre rôle : relecteur. Vous lirez des titres et des résumés, et vous choisirez pour chaque référence : inclure, peut-être ou exclure.",
+        "role_viewer": "Votre rôle : lecteur. Vous pourrez consulter toute la revue et l'exporter, sans la modifier.",
     },
 }
 
@@ -103,6 +109,6 @@ def send_magic_link(to: str, url: str, locale: str = "en") -> None:
     send(to, _t(locale, "magic_subject"), _t(locale, "magic_body", url=url, minutes=s.magic_link_minutes))
 
 
-def send_invitation(to: str, inviter: str, title: str, role: str, url: str, locale: str = "en") -> None:
+def send_invitation(to: str, inviter: str, title: str, role: str, url: str, locale: str = "en", days: int = 14) -> None:
     send(to, _t(locale, "invite_subject", inviter=inviter, title=title),
-         _t(locale, "invite_body", inviter=inviter, title=title, role=role, url=url))
+         _t(locale, "invite_body", inviter=inviter, title=title, role=_t(locale, f"role_{role}"), url=url, days=days))

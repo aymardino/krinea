@@ -46,7 +46,8 @@ def test_one_record_is_computed_as_in_the_whole_review(client, client2):
     answer = decide(client2, a, "ta", "include")
     assert answer["ta_status"] == "include" and answer["ft_status"] == "pending"
     decide(client, b, "ta", "exclude", reason="Wrong population")
-    assert decide(client2, b, "ta", "include")["ta_status"] == "conflict"
+    assert decide(client2, b, "ta", "include")["ta_status"] == "include"        # blind: her own decision
+    assert client.get(f"/reviews/{rid}/records/{b}").json()["ta_status"] == "conflict"
     whole = check()
     assert whole["ft_pool"] == [a]
     decide(client, a, "ft", "exclude", reason="No outcome")

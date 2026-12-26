@@ -180,3 +180,59 @@ def test_check_values():
     assert "country" in flags                      # required and empty
     errors, warnings = es.summarise(flags)
     assert errors == 5 and warnings == 1
+
+
+def test_a_check_carries_a_code_and_what_its_sentence_needs():
+    """The application puts the codes in the reader's language; the English sentences stay."""
+    fields = es.from_json([{"name": "design", "kind": "enum", "options": ["trial", "cohort"], "required": True},
+                           {"name": "year", "kind": "year"}, {"name": "country", "kind": "text", "required": True}])
+    values = {"design": "survey", "year": "19", "country": ""}
+    found = es.check(fields, values)
+    assert found == {"design": {"severity": "error", "code": "not_option", "value": "survey", "options": "trial, cohort"},
+                     "year": {"severity": "error", "code": "not_year", "value": "19"},
+                     "country": {"severity": "error", "code": "required"}}
+    assert es.check_values(fields, values)["design"] == ("error", "'survey' is not one of: trial, cohort")
+    assert {c["code"] for c in found.values()} <= set(es.CHECK_MESSAGES)
+
+
+def test_no_quote_is_asked_for_what_a_person_typed():
+    fields = es.from_json([{"name": "design", "kind": "enum", "options": ["trial", "cohort"]}])
+    assert es.check(fields, {"design": "trial"})["design"]["code"] == "no_quote"
+    assert es.check(fields, {"design": "trial"}, typed=["design"]) == {}
+    assert es.check(fields, {"design": "survey"}, typed=["design"])["design"]["code"] == "not_option"
+
+
+def test_the_default_form_in_french():
+    en, fr = es.default_schema("en"), es.default_schema("fr")
+    assert en == es.DEFAULT_SCHEMA
+    # Same fields, same columns in the exports: only the words change
+    assert [(f["name"], f["kind"], len(f["options"])) for f in fr] == [(f["name"], f["kind"], len(f["options"])) for f in en]
+    assert fr[1]["label"] == "Année" and es.default_schema("fr-FR") == fr
+    assert not es.validate_schema([es.normalise_field(f) for f in fr])
+    # A form handed out is a copy: changing it leaves the model as it was
+    fr[3]["options"].append("x")
+    assert "x" not in es.default_schema("fr")[3]["options"]
+
+
+def test_only_the_words_nobody_changed_are_translated():
+    form = es.default_schema("en")
+    form[0]["hint"] = "surname only"
+    form[3]["options"].append("ongoing trial")          # an answer of the team stays as it is
+    form.append({"name": "year2", "label": "Year", "kind": "year", "options": [], "hint": ""})
+    out, renamed = es.translate_schema(form, "fr")
+    assert (out[0]["label"], out[0]["hint"]) == ("Auteurs", "surname only")
+    assert out[3]["label"] == "Type d'étude" and out[3]["options"][-2:] == ["autre", "ongoing trial"]
+    assert set(renamed) == {"study_design"} and "ongoing trial" not in renamed["study_design"]
+    assert out[-1]["label"] == "Year"
+    assert form[1]["label"] == "Year"                   # the form given is not touched
+    there, renamed = es.translate_schema(es.default_schema("en"), "fr")
+    assert there == es.default_schema("fr") and renamed["study_design"]["review"] == "revue"
+    back, _ = es.translate_schema(there, "en")
+    assert back == es.DEFAULT_SCHEMA
+    assert es.translate_schema(there, "fr") == (there, {})          # nothing left to do
+
+
+def test_a_file_read_says_which_type_it_did_not_know():
+    notes = []
+    es.from_csv("Key,Label,Kind\ncity,City,place\nyear,Year,year\n", [], notes)
+    assert notes == [{"code": "kind_unknown", "field": "City", "value": "place"}]

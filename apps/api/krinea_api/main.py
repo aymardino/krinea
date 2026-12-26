@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from krinea_api import __version__
 from krinea_api.config import get_settings
 from krinea_api.db import create_all
+from krinea_api.errors import Refusal, refusal_handler
 from krinea_api.routers import admin, ai, auth, exports, records, reviews, stats
 from krinea_api.services import jobs, storage
 from krinea_api.services.ai import AIUnavailable
@@ -31,13 +32,15 @@ def create_app() -> FastAPI:
     for r in (auth.router, reviews.router, records.router, ai.router, exports.router, admin.router, stats.router):
         app.include_router(r)
 
+    app.add_exception_handler(Refusal, refusal_handler)
+
     @app.exception_handler(AIUnavailable)
     async def _ai_unavailable(_: Request, exc: AIUnavailable):
-        return JSONResponse({"detail": str(exc)}, status_code=402)
+        return JSONResponse({"detail": str(exc), "code": "ai_key_needed"}, status_code=402)
 
     @app.exception_handler(EmailError)
     async def _email_error(_: Request, exc: EmailError):
-        return JSONResponse({"detail": str(exc)}, status_code=502)
+        return JSONResponse({"detail": str(exc), "code": "email_failed"}, status_code=502)
 
     @app.get("/health")
     def health():

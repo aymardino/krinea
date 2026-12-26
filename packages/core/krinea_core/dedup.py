@@ -173,9 +173,17 @@ def find_duplicates(records, auto_threshold: float = 95.0, review_threshold: flo
     return sorted(best.values(), key=lambda p: (-p.score, p.a, p.b))
 
 
-def cluster(pairs, n: int) -> list[list[int]]:
-    """Union-find over pairs. Returns groups (size >= 2) of record indices."""
+def cluster(pairs, n: int, apart=()) -> list[list[int]]:
+    """Union-find over pairs. Returns groups (size >= 2) of record indices.
+
+    `apart` holds pairs of indices that somebody answered "different": no group ever holds both,
+    whatever the pairs say. The pairs of a record that has such an answer are joined last, so
+    that the other copies stay with the record they already go with."""
     parent = list(range(n))
+    enemies: dict[int, set[int]] = {}
+    for a, b in apart:
+        enemies.setdefault(a, set()).add(b)
+        enemies.setdefault(b, set()).add(a)
 
     def find(x):
         while parent[x] != x:
@@ -183,10 +191,13 @@ def cluster(pairs, n: int) -> list[list[int]]:
             x = parent[x]
         return x
 
-    for p in pairs:
+    for p in sorted(pairs, key=lambda p: p.a in enemies or p.b in enemies) if enemies else pairs:
         ra, rb = find(p.a), find(p.b)
-        if ra != rb:
-            parent[max(ra, rb)] = min(ra, rb)
+        if ra == rb or any(find(e) == rb for e in enemies.get(ra, ())):
+            continue
+        parent[max(ra, rb)] = min(ra, rb)
+        if ra in enemies or rb in enemies:
+            enemies[min(ra, rb)] = enemies.get(ra, set()) | enemies.get(rb, set())
     groups: dict[int, list[int]] = {}
     for i in range(n):
         groups.setdefault(find(i), []).append(i)
@@ -233,22 +244,28 @@ def choose_keeper(records, idxs, priority=None, files=None) -> int:
                                             completeness(records[i]), -i))
 
 
+def unique_sources(lists) -> list[str]:
+    """The databases of several lists ("Scopus; PubMed"), each once, in the order they come."""
+    out: list[str] = []
+    for text in lists:
+        for s in str(text or "").split(";"):
+            s = s.strip()
+            if s and s not in out:
+                out.append(s)
+    return out
+
+
 def merge_records(records, keeper: int, idxs) -> dict:
     """Keeper's values, with its empty fields filled from the other duplicates.
     `source_db` becomes the union of all sources (useful for PRISMA per-database counts)."""
     merged = {f: records[keeper].get(f, "") for f in RECORD_FIELDS}
-    sources = []
-    for i in [keeper] + [j for j in sorted(idxs) if j != keeper]:     # the kept record's own source first
-        src = str(records[i].get("source_db") or "").strip()
-        for s in src.split(";"):
-            s = s.strip()
-            if s and s not in sources:
-                sources.append(s)
     for i in sorted(idxs):
         if i == keeper:
             continue
         for f in RECORD_FIELDS:
             if not merged.get(f) and records[i].get(f):
                 merged[f] = records[i][f]
-    merged["source_db"] = "; ".join(sources)
+    # The kept record's own source first.
+    merged["source_db"] = "; ".join(unique_sources(
+        records[i].get("source_db") for i in [keeper] + [j for j in sorted(idxs) if j != keeper]))
     return merged

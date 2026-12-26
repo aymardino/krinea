@@ -38,7 +38,7 @@ test("swiped right across the text, the reference is included", async ({ page })
   await swipe(page, page.locator("[data-swipe-text]"), 200, 0, "left");
   await expect(flash(page)).toContainText(L.decided.include);
   await expect(onScreen(page)).toHaveText(TITLES[1]);
-  expect(await decisionOf(page.request, s.rid, s.ids[0])).toBe("include");
+  await expect.poll(() => decisionOf(page.request, s.rid, s.ids[0])).toBe("include");
 });
 
 test("swiped left across the text, the reference is excluded", async ({ page }) => {
@@ -47,7 +47,7 @@ test("swiped left across the text, the reference is excluded", async ({ page }) 
   await swipe(page, text, -Math.min(200, (box?.width ?? 300) - 40), 0);
   await expect(flash(page)).toContainText(L.decided.exclude);
   await expect(onScreen(page)).toHaveText(TITLES[1]);
-  expect(await decisionOf(page.request, s.rid, s.ids[0])).toBe("exclude");
+  await expect.poll(() => decisionOf(page.request, s.rid, s.ids[0])).toBe("exclude");
 });
 
 test("swiped up from the grip, the reference is a maybe", async ({ page }) => {
@@ -55,7 +55,7 @@ test("swiped up from the grip, the reference is a maybe", async ({ page }) => {
   await swipe(page, page.locator("[data-swipe-grip]"), 0, -110);
   await expect(flash(page)).toContainText(L.decided.maybe);
   await expect(onScreen(page)).toHaveText(TITLES[1]);
-  expect(await decisionOf(page.request, s.rid, s.ids[0])).toBe("maybe");
+  await expect.poll(() => decisionOf(page.request, s.rid, s.ids[0])).toBe("maybe");
 });
 
 test("a finger going up or down the text scrolls and decides nothing", async ({ page }) => {
@@ -134,11 +134,22 @@ test("the filters open in a sheet and show the records decided", async ({ page }
   await expect(onScreen(page)).toHaveText(TITLES[1]);
   await page.getByRole("button", { name: L.filters }).click();
   const sheet = page.getByRole("dialog");
-  await sheet.getByRole("button", { name: L.views.todo, exact: true }).click();
-  await sheet.getByRole("button", { name: L.views.mine_include, exact: true }).click();
+  // Each view says how many references it holds.
+  await sheet.getByRole("button", { name: `${L.views.todo} 3` }).click();
+  await sheet.getByRole("button", { name: `${L.views.mine_include} 1` }).click();
   await page.keyboard.press("Escape");
   await expect(onScreen(page)).toHaveText(TITLES[0]);
   await expect(page.locator("article [data-suggestions] [data-chip=include]")).toBeVisible();
+});
+
+test("the Back button of the phone closes the sheet and stays on the page", async ({ page }) => {
+  const address = page.url();
+  await page.getByRole("button", { name: L.filters }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(page.url()).toBe(address);
+  await expect(onScreen(page)).toHaveText(TITLES[0]);
 });
 
 test("the keys of a keyboard decide nothing while a sheet is open", async ({ page }) => {

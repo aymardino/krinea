@@ -1,43 +1,40 @@
-import { useFormatter, useLocale } from "next-intl";
+import { useLocale } from "next-intl";
 import { cn } from "@/lib/utils";
 
-/* Entries are refreshed by hand at each release and must match `git log` (newest first).
-   Both languages are written here so the list reads naturally in each locale. */
+/* The latest changes a user can see, taken from CHANGELOG.md with their dates (newest first). They
+   are written again by hand at each release, in both languages. */
 const ENTRIES: { date: string; en: string; fr: string }[] = [
   {
-    date: "2026-10-15",
-    en: "New public site: blue palette, real screenshots, photographs and a live screening demo.",
-    fr: "Nouveau site public : palette bleue, vraies captures d'écran, photographies et démonstration de tri en direct.",
+    date: "2026-12-16",
+    en: "A screening decision taken by mistake can be undone: its message stays six seconds, with an Undo button.",
+    fr: "Une décision de tri prise par erreur s'annule : son message reste six secondes, avec un bouton Annuler.",
   },
   {
-    date: "2026-10-12",
-    en: "Stored PDFs are deleted together with their review, records or import.",
-    fr: "Les PDF stockés sont supprimés avec leur revue, leurs notices ou leur import.",
+    date: "2026-12-16",
+    en: "At screening, a reference goes the way of your decision, and you can decide by dragging it or swiping it.",
+    fr: "Au tri, une référence part du côté de votre décision, et vous pouvez décider en la glissant ou en la balayant.",
   },
   {
-    date: "2026-10-12",
-    en: "The worker purges old sign-in tokens and expired sessions every hour.",
-    fr: "Le worker purge chaque heure les anciens jetons de connexion et les sessions expirées.",
+    date: "2026-12-11",
+    en: "Many PDFs can be added at once: Krinea finds the study of each one by its DOI.",
+    fr: "Plusieurs PDF s'ajoutent en une fois : Krinea retrouve l'étude de chacun par son DOI.",
   },
 ];
 
-/** The three most recent changes, as a dated list. */
-export function Changelog({ limit = 3, className }: { limit?: number; className?: string }) {
-  const format = useFormatter();
+/** The latest changes, as a dated list. */
+export function Changelog({ className }: { className?: string }) {
   const locale = useLocale();
+  const day = new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   return (
-    <ol className={cn("divide-y divide-brand-200 border-y border-brand-200", className)}>
-      {ENTRIES.slice(0, limit).map((e, i) => {
-        const d = new Date(`${e.date}T00:00:00Z`);
-        return (
-          <li key={`${e.date}-${i}`} className="grid grid-cols-[112px_1fr] gap-4 py-4 sm:grid-cols-[120px_1fr]">
-            <time dateTime={e.date} className="text-[13px] font-medium leading-6 tabular-nums text-ink-500">
-              {format.dateTime(d, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}
-            </time>
-            <p className="text-base leading-6 text-ink-950">{locale === "fr" ? e.fr : e.en}</p>
-          </li>
-        );
-      })}
+    <ol className={cn("space-y-4", className)}>
+      {ENTRIES.map((e) => (
+        <li key={e.en} className="grid gap-x-6 sm:grid-cols-[9rem_1fr]">
+          <time dateTime={e.date} className="text-sm leading-6 tabular-nums text-ink-500">
+            {day.format(new Date(`${e.date}T00:00:00Z`))}
+          </time>
+          <p className="max-w-[38rem] text-base leading-6 text-ink-800">{locale === "fr" ? e.fr : e.en}</p>
+        </li>
+      ))}
     </ol>
   );
 }

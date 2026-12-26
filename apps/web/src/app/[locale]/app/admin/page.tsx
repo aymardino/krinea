@@ -7,6 +7,8 @@ import { useMe } from "@/lib/auth";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState, PageHeader, Skeleton, Stat } from "@/components/ui/misc";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
+import { useTitle } from "@/lib/use-title";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 
 /** One series, one hue, thin bars with a 2px gap; the hover title names the day and the value.
@@ -14,26 +16,27 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 function Bars({ days, values, label, format }: { days: string[]; values: number[]; label: string; format: (iso: string) => string }) {
   const max = Math.max(1, ...values);
   const w = 600;
-  const h = 110;
+  const h = 130;
   const gap = 2;
   const bw = (w - gap * (values.length - 1)) / values.length;
   return (
-    <svg viewBox={`0 0 ${w} ${h + 20}`} className="h-auto w-full" role="img" aria-label={label}>
-      {values.map((v, i) => {
-        const bh = v === 0 ? 0 : Math.max(2, Math.round((v / max) * h));
-        const x = i * (bw + gap);
-        return (
-          <g key={days[i]}>
-            <title>{`${format(days[i])}: ${v}`}</title>
-            <rect x={x} y={h - bh} width={bw} height={bh} rx={2} className="fill-brand-600 transition-colors hover:fill-brand-800" />
-            <rect x={x} y={0} width={bw} height={h} className="fill-transparent" />
-          </g>
-        );
-      })}
-      <line x1={0} x2={w} y1={h + 0.5} y2={h + 0.5} className="stroke-ink-200" />
-      <text x={0} y={h + 15} className="fill-ink-500 text-[11px]">{format(days[0])}</text>
-      <text x={w} y={h + 15} textAnchor="end" className="fill-ink-500 text-[11px]">{format(days[days.length - 1])}</text>
-    </svg>
+    <div>
+      <svg viewBox={`0 0 ${w} ${h + 1}`} className="h-auto w-full" role="img" aria-label={label}>
+        {values.map((v, i) => {
+          const bh = v === 0 ? 0 : Math.max(2, Math.round((v / max) * h));
+          const x = i * (bw + gap);
+          return (
+            <g key={days[i]}>
+              <title>{`${format(days[i])}: ${v}`}</title>
+              <rect x={x} y={h - bh} width={bw} height={bh} rx={2} className="fill-brand-600 transition-colors hover:fill-brand-800" />
+              <rect x={x} y={0} width={bw} height={h} className="fill-transparent" />
+            </g>
+          );
+        })}
+        <line x1={0} x2={w} y1={h + 0.5} y2={h + 0.5} className="stroke-ink-200" />
+      </svg>
+      <p className="mt-1 flex justify-between text-xs text-muted-foreground"><span>{format(days[0])}</span><span>{format(days[days.length - 1])}</span></p>
+    </div>
   );
 }
 
@@ -41,6 +44,7 @@ export default function AdminPage() {
   const t = useTranslations("admin");
   const locale = useLocale();
   const { data: me } = useMe();
+  useTitle(t("title"));
   const overview = useQuery<AdminOverview>({
     queryKey: ["admin-overview"],
     queryFn: () => api.get("/admin/overview"),
@@ -52,6 +56,7 @@ export default function AdminPage() {
   const fmtDay = (iso: string) => day.format(new Date(`${iso}T12:00:00`));
   const fmtDateTime = (iso: string | null) => (iso ? dateTime.format(new Date(iso.endsWith("Z") ? iso : `${iso}Z`)) : t("users.never"));
   const n = (v: number) => new Intl.NumberFormat(locale).format(v);
+  const pair = (label: string, v: number) => `${label}${locale === "fr" ? "\u00a0" : ""}: ${n(v)}`;
 
   if (me && !me.is_admin) {
     return <div className="p-6 lg:px-8"><EmptyState title={t("adminsOnly")} /></div>;
@@ -60,20 +65,20 @@ export default function AdminPage() {
   return (
     <div className="space-y-8 p-6 lg:px-8">
       <PageHeader title={t("title")} description={t("description")} />
-      {!d ? (
+      {loadFailed(overview) ? <LoadError query={overview} /> : !d ? (
         <div className="space-y-4"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>
       ) : (
         <>
           <p className="text-sm text-muted-foreground">{t("generated", { time: fmtDateTime(d.generated_at) })}</p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label={t("totals.users")} value={n(d.totals.users)} hint={`${t("totals.verified")}: ${n(d.totals.verified)} · ${t("totals.google")}: ${n(d.totals.google)}`} />
-            <Stat label={t("totals.signups7")} value={n(d.totals.signups_7d)} hint={`${t("totals.signups30")}: ${n(d.totals.signups_30d)}`} tone="brand" />
-            <Stat label={t("totals.active7")} value={n(d.totals.active_7d)} hint={`${t("totals.active30")}: ${n(d.totals.active_30d)}`} tone="brand" />
-            <Stat label={t("totals.reviews")} value={n(d.totals.reviews)} hint={`${t("totals.imports")}: ${n(d.totals.imports)}`} />
+            <Stat label={t("totals.users")} value={n(d.totals.users)} hint={pair(t("totals.verified"), d.totals.verified) + " · " + pair(t("totals.google"), d.totals.google)} />
+            <Stat label={t("totals.signups7")} value={n(d.totals.signups_7d)} hint={pair(t("totals.signups30"), d.totals.signups_30d)} tone="brand" />
+            <Stat label={t("totals.active7")} value={n(d.totals.active_7d)} hint={pair(t("totals.active30"), d.totals.active_30d)} tone="brand" />
+            <Stat label={t("totals.reviews")} value={n(d.totals.reviews)} hint={pair(t("totals.imports"), d.totals.imports)} />
             <Stat label={t("totals.records")} value={n(d.totals.records)} />
             <Stat label={t("totals.decisions")} value={n(d.totals.decisions)} />
             <Stat label={t("totals.extractions")} value={n(d.totals.extractions)} hint={t("totals.extractionsVerified", { n: n(d.totals.extractions_verified) })} />
-            <Stat label={t("totals.aiCalls")} value={n(d.totals.ai_calls)} hint={`${t("totals.aiTokens")}: ${n(d.totals.ai_tokens)}`} />
+            <Stat label={t("totals.aiCalls")} value={n(d.totals.ai_calls)} hint={pair(t("totals.aiTokens"), d.totals.ai_tokens)} />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">

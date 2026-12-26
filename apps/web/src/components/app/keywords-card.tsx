@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useId, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus, X } from "lucide-react";
-import { api, ApiError, type KeywordCounts, type Review } from "@/lib/api";
-import { cn } from "@/lib/utils";
+import { Check, Plus, X } from "lucide-react";
+import { api, type KeywordCounts, type Review } from "@/lib/api";
+import { useErrorToast } from "@/lib/errors";
+import { cn, formatNumber } from "@/lib/utils";
 
 type Kind = "include" | "exclude";
 type Lists = { [k in Kind]: string[] };
@@ -26,6 +27,8 @@ function KeywordLists({ title, lists, counts, editable, pending, picked, onSave,
 }) {
   const t = useTranslations("review.screening");
   const c = useTranslations("common");
+  const locale = useLocale();
+  const id = useId();
   const [draft, setDraft] = useState<{ [k in Kind]: string }>({ include: "", exclude: "" });
   const n = (kind: Kind, kw: string) => counts?.[kind].find((k) => k.keyword === kw)?.n;
   const isPicked = (kw: string) => picked.some((p) => p.toLowerCase() === kw.toLowerCase());
@@ -43,23 +46,27 @@ function KeywordLists({ title, lists, counts, editable, pending, picked, onSave,
 
   return (
     <div className="mt-3 first:mt-2">
-      {title && <p className="text-xs font-medium text-foreground">{title}</p>}
+      {title && <h3 className="text-xs font-medium text-foreground">{title}</h3>}
       {/* Side by side when the card is wide enough (under the record), else one above the other.
           The single column is set too, so that a long keyword is cut to the card instead of
           widening it. */}
       <div className="grid grid-cols-1 gap-x-6 @xl:grid-cols-2">
       {(["include", "exclude"] as Kind[]).map((kind) => (
         <div key={kind} className="mt-2">
-          <p className="text-[11px] font-medium text-muted-foreground">{t(kind === "include" ? "includeKw" : "excludeKw")}</p>
-          <ul className="mt-1.5 flex flex-wrap gap-1.5">
+          <p id={`${id}-${kind}`} className={cn("flex items-center gap-1 text-xs font-medium", kind === "include" ? "text-include" : "text-exclude")}>
+            {kind === "include" ? <Check className="size-3.5" aria-hidden /> : <X className="size-3.5" aria-hidden />}{t(kind === "include" ? "includeKw" : "excludeKw")}
+          </p>
+          <ul aria-labelledby={`${id}-${kind}`} className="mt-1.5 flex flex-wrap gap-1.5">
             {lists[kind].map((kw) => (
-              <li key={kw} className={cn("inline-flex max-w-full items-center gap-1 rounded-md pl-1.5 text-xs", kind === "include" ? "bg-include-bg text-include" : "bg-exclude-bg text-exclude",
-                                         !editable && "pr-1.5", isPicked(kw) && "ring-2 ring-current")}>
-                <button type="button" className="truncate hover:underline" aria-pressed={isPicked(kw)}
-                        title={t(isPicked(kw) ? "kwRemove" : "filterBy", { keyword: kw })} onClick={() => onPick(kw)}>{kw}</button>
-                {n(kind, kw) !== undefined && <span className="tabular-nums opacity-70">{n(kind, kw)}</span>}
+              <li key={kw} className={cn("inline-flex max-w-full items-center rounded-md text-xs", kind === "include" ? "bg-include-bg text-include" : "bg-exclude-bg text-exclude",
+                                         isPicked(kw) && "ring-2 ring-current")}>
+                <button type="button" className={cn("flex min-h-6 min-w-0 items-center gap-1 rounded-md px-1.5 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-9", editable && "pr-0.5")} aria-pressed={isPicked(kw)}
+                        title={t(isPicked(kw) ? "kwRemove" : "filterBy", { keyword: kw })} onClick={() => onPick(kw)}>
+                  <span className="min-w-0 truncate">{kw}</span>
+                  {n(kind, kw) !== undefined && <span className="tabular-nums">{formatNumber(n(kind, kw)!, locale)}</span>}
+                </button>
                 {editable && (
-                  <button type="button" aria-label={`${c("delete")} ${kw}`} className="rounded-r-md px-1 py-0.5 hover:bg-black/10" onClick={() => remove(kind, kw)} disabled={pending}><X className="size-3" /></button>
+                  <button type="button" aria-label={t("kwDelete", { keyword: kw })} className="flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-black/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-9" onClick={() => remove(kind, kw)} disabled={pending}><X className="size-3" aria-hidden /></button>
                 )}
               </li>
             ))}
@@ -68,7 +75,8 @@ function KeywordLists({ title, lists, counts, editable, pending, picked, onSave,
           {editable && (
             <form className="mt-1.5 flex gap-1" onSubmit={(e) => { e.preventDefault(); add(kind); }}>
               <input
-                className={cn("h-7 min-w-0 flex-1 rounded-md border border-input bg-card px-2 text-xs outline-none focus-visible:ring-2", kind === "include" ? "focus-visible:ring-include/40" : "focus-visible:ring-exclude/40")}
+                className="h-8 min-w-0 flex-1 rounded-md border border-input bg-card px-2 text-xs outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11 pointer-coarse:text-base"
+                aria-label={t(kind === "include" ? "addInclude" : "addExclude")}
                 placeholder={t(kind === "include" ? "addInclude" : "addExclude")}
                 value={draft[kind]}
                 onChange={(e) => setDraft((d) => ({ ...d, [kind]: e.target.value }))}
@@ -81,7 +89,7 @@ function KeywordLists({ title, lists, counts, editable, pending, picked, onSave,
                 }}
                 disabled={pending}
               />
-              <button type="submit" aria-label={c("save")} className="inline-flex size-7 items-center justify-center rounded-md border border-input text-muted-foreground hover:bg-muted" disabled={!draft[kind].trim() || pending}><Plus className="size-3.5" /></button>
+              <button type="submit" aria-label={t(kind === "include" ? "addInclude" : "addExclude")} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-input text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11" disabled={!draft[kind].trim() || pending}><Plus className="size-3.5" aria-hidden /></button>
             </form>
           )}
         </div>
@@ -103,12 +111,13 @@ export function KeywordsCard({ review, counts, editable, picked = [], onPick, on
   const t = useTranslations("review.screening");
   const c = useTranslations("common");
   const qc = useQueryClient();
+  const onError = useErrorToast();
   const general: Lists = { include: review.criteria.highlight_include, exclude: review.criteria.highlight_exclude };
   const bySearch = review.criteria.search_keywords ?? {};
   const own: Lists = search ? (bySearch[search.importId] ?? EMPTY) : EMPTY;
   const hasSearchKeywords = Object.values(bySearch).some((l) => l.include.length || l.exclude.length);
   const done = { onSuccess: () => { qc.invalidateQueries({ queryKey: ["keywords", review.id] }); onChanged(); toast.success(c("saved")); },
-                 onError: (e: unknown) => toast.error(e instanceof ApiError ? e.message : c("error")) };
+                 onError };
 
   const saveGeneral = useMutation({
     mutationFn: (next: Lists) => api.patch<Review>(`/reviews/${review.id}`, { criteria: { highlight_include: next.include, highlight_exclude: next.exclude } }),
@@ -123,18 +132,18 @@ export function KeywordsCard({ review, counts, editable, picked = [], onPick, on
   if (!editable && empty && !hasSearchKeywords) return null;
   return (
     <div className="@container rounded-lg border border-border bg-card p-4">
-      <p className="text-[13px] font-semibold">{t("keywordsTitle")}</p>
+      <h2 className="text-[0.8125rem] font-semibold">{t("keywordsTitle")}</h2>
       <KeywordLists title={search ? t("kwReview") : undefined} lists={general} counts={counts} editable={editable} picked={picked}
                     pending={saveGeneral.isPending} onSave={(next) => saveGeneral.mutate(next)} onPick={onPick} />
       {search && (
         <div className="mt-4 border-t border-border pt-3">
           <KeywordLists key={search.importId} title={t("kwSearch", { file: search.label })} lists={own} counts={counts?.search} editable={editable} picked={picked}
                         pending={saveSearch.isPending} onSave={(next) => saveSearch.mutate(next)} onPick={onPick} />
-          <p className="mt-2 text-[11px] text-muted-foreground">{t("kwSearchHint")}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{t("kwSearchHint")}</p>
         </div>
       )}
-      {!search && hasSearchKeywords && <p className="mt-3 text-[11px] text-muted-foreground">{t("kwSearchFilterHint")}</p>}
-      {editable && <p className="mt-2 text-[11px] text-muted-foreground">{t("keywordHint")}</p>}
+      {!search && hasSearchKeywords && <p className="mt-3 text-xs text-muted-foreground">{t("kwSearchFilterHint")}</p>}
+      {editable && <p className="mt-2 text-xs text-muted-foreground">{t("keywordHint")}</p>}
     </div>
   );
 }

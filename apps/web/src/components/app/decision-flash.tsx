@@ -12,9 +12,9 @@ export type Flash = { n: number; decision: string; label: string; title: string 
  *  its key, whether the decision is being taken back, and what takes it back. */
 export type FlashUndo = { label: string; hint: string; busy: boolean; run: () => void };
 
-// White text on each: the green and the red of the decisions, an amber darker than that of
-// "maybe", on which white would be hard to read, and a dark grey for a decision taken back.
-const LOOK: { [k: string]: string } = { include: "bg-include", maybe: "bg-[#b45309]", exclude: "bg-exclude", undone: "bg-[#334155]" };
+// White text on each: the colours of the decisions ("maybe" in its darker amber, on which white is
+// readable), and the dark ink for a decision taken back.
+const LOOK: { [k: string]: string } = { include: "bg-include", maybe: "bg-maybe-ink", exclude: "bg-exclude", undone: "bg-foreground" };
 // How long a message stays before it fades (globals.css, .decision-flash-out): the time to
 // reach its Undo when it has one (D-71), a moment otherwise.
 const SHOWN_MS = 1300;
@@ -54,20 +54,20 @@ function Pill({ flash, onDone, undo }: { flash: Flash; onDone: () => void; undo?
     <div onClick={(e) => { if ((e.nativeEvent as PointerEvent).pointerType === "touch" && !(e.target as Element).closest("button")) onDone(); }}
          onPointerEnter={hold} onPointerLeave={release} onFocus={hold} onBlur={release}
          className={cn("decision-flash flex min-w-0 max-w-xl items-center gap-2 rounded-full py-1.5 pl-1.5 text-sm font-semibold text-white shadow-lg",
-                       undo ? "pointer-events-auto pr-1.5" : "pr-4", leaving && "decision-flash-out", LOOK[flash.decision] ?? "bg-[#334155]")}>
+                       undo ? "pointer-events-auto pr-1.5" : "pr-4", leaving && "decision-flash-out", LOOK[flash.decision] ?? "bg-foreground")}>
       <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-white/20">
         {flash.decision === "include" ? <Check className="size-3.5" strokeWidth={3} />
           : flash.decision === "exclude" ? <X className="size-3.5" strokeWidth={3} />
           : flash.decision === "maybe" ? "?" : <Undo2 className="size-3.5" strokeWidth={3} />}
       </span>
       <span className="shrink-0">{flash.label}</span>
-      <span className="min-w-0 truncate font-normal text-white/85">{flash.title}</span>
+      <span className="min-w-0 truncate font-normal text-white">{flash.title}</span>
       {undo && (
-        <button type="button" onClick={undo.run} disabled={undo.busy} title={undo.hint}
-                className="ml-1 flex shrink-0 items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-semibold transition-colors hover:bg-white/35 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white disabled:opacity-60">
+        <button type="button" onClick={undo.run} aria-disabled={undo.busy} title={undo.hint}
+                className="ml-1 flex shrink-0 items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-semibold transition-colors hover:bg-white/35 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white aria-disabled:opacity-60 pointer-coarse:min-h-9">
           <Undo2 className="size-3.5" aria-hidden />
           {undo.label}
-          <kbd aria-hidden className="hidden rounded bg-white/25 px-1 font-sans text-[10px] leading-4 md:inline">Z</kbd>
+          <kbd aria-hidden className="hidden rounded bg-white/25 px-1 font-sans text-xs leading-4 md:inline">Z</kbd>
         </button>
       )}
     </div>

@@ -3,6 +3,7 @@ extraction drafts. The AI never writes a decision (D-10)."""
 from __future__ import annotations
 
 import datetime as dt
+from dataclasses import dataclass
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -126,42 +127,61 @@ def screen_record(db: Session, review: models.Review, user: models.User, record:
     return sug
 
 
-def extract_record(db: Session, review: models.Review, user: models.User, record: models.Record,
-                   provider: str | None = None, model: str | None = None) -> models.Extraction:
+class Unreadable(Exception):
+    """The paper of a study cannot be given to the AI, which is not asked. `kind` says why:
+    "nopdf", "pdflost" (gone from storage, D-45), "unreadable" (it does not open: damaged, or
+    protected by a password) or "scan" (no text to read)."""
+
+    def __init__(self, kind: str, message: str):
+        super().__init__(message)
+        self.kind = kind
+
+
+@dataclass
+class Draft:
+    """What the AI answered for a study, with the text it was given."""
+    values: dict
+    quotes: dict
+    text: str
+    provider: str
+    model: str
+    asked: int                                       # how many fields it was asked
+    missing: list[str]                               # those it did not answer at all
+
+
+def read_paper(db: Session, record: models.Record) -> str:
+    """The text of the PDF of a study, or `Unreadable`."""
+    data = storage.read_pdf(record.pdf_key) if record.pdf_key else None
+    if not data:
+        if storage.forget_if_lost(db, record):
+            raise Unreadable("pdflost", "The PDF of this record is no longer stored: add it again")
+        raise Unreadable("nopdf", "No PDF on file for this record")
+    try:
+        text = storage.pdf_text(data)
+    except Exception as e:                           # noqa: BLE001  (whatever MuPDF raises on such a file)
+        raise Unreadable("unreadable", f"{type(e).__name__}: {e}") from e
+    if len(text.strip()) < MIN_FULL_TEXT:
+        raise Unreadable("scan", "Extracted text too short: the PDF may be scanned (needs OCR)")
+    return text
+
+
+def extraction_draft(db: Session, review: models.Review, user: models.User, record: models.Record,
+                     provider: str | None = None, model: str | None = None) -> Draft:
+    """Asks the AI to fill in the form from the paper of a study. Nothing is written but the
+    tokens used: `extractions.save_draft` does it, once the answer is there. Raises
+    `AIUnavailable`, `Unreadable` or what the provider raised (`llm.error_kind`)."""
     provider, model = provider_and_model(review, "extraction", provider, model)
     # The fields of every study, and those of the search the study belongs to (D-48).
     fields = extraction_schema.fields_for(extraction_schema.from_json(review.extraction_schema or []),
                                           scr.record_files(db, review, record))
-    ex = db.scalar(select(models.Extraction).where(models.Extraction.record_id == record.id))
-    if not ex:
-        ex = models.Extraction(review_id=review.id, record_id=record.id)
-        db.add(ex)
-    ex.model, ex.status, ex.error, ex.created_at = model, "draft", "", models.now()
-    try:
-        key, source = resolve_key(db, user, provider)
-        data = storage.read_pdf(record.pdf_key) if record.pdf_key else None
-        if not data:
-            if storage.forget_if_lost(db, record):
-                raise ValueError("The PDF of this record is no longer stored: add it again")
-            raise ValueError("No PDF on file for this record")
-        text = storage.pdf_text(data)
-        if len(text) < 500:
-            raise ValueError("Extracted text too short — the PDF may be scanned (needs OCR)")
-        prompt = extraction_schema.build_prompt(fields, text, context=review.question or "")
-        raw, usage = llm.call_json(prompt, provider, key, model, purpose="extraction",
-                                   max_tokens=extraction_schema.answer_tokens(fields))
-        record_usage(db, user, review.id, provider, model, "extraction", usage, source)
-        values, quotes = extraction_schema.clean_result(fields, raw)
-        ex.values, ex.quotes, ex.ai_values, ex.text_extracted = values, quotes, dict(values), text
-        # An answer cut off by the output limit loses its last fields: say so rather than
-        # leave them empty as if the text said nothing.
-        asked = [f["name"] for f in fields if f["kind"] not in extraction_schema.AUTO_KINDS]
-        missing = [n for n in asked if n not in (raw if isinstance(raw, dict) else {})]
-        if missing:
-            ex.error = (f"The AI did not answer {len(missing)} of the {len(asked)} fields "
-                        f"({', '.join(missing[:5])}{', ...' if len(missing) > 5 else ''}); "
-                        "its answer may have been cut off: extract again")
-    except Exception as e:              # noqa: BLE001 — the failure is recorded on the draft
-        ex.status, ex.error = "failed", f"{type(e).__name__}: {e}"
+    key, source = resolve_key(db, user, provider)
+    text = read_paper(db, record)
+    prompt = extraction_schema.build_prompt(fields, text, context=review.question or "")
+    raw, usage = llm.call_json(prompt, provider, key, model, purpose="extraction",
+                               max_tokens=extraction_schema.answer_tokens(fields))
+    record_usage(db, user, review.id, provider, model, "extraction", usage, source)
     db.commit()
-    return ex
+    values, quotes = extraction_schema.clean_result(fields, raw)
+    asked = [f["name"] for f in fields if f["kind"] not in extraction_schema.AUTO_KINDS]
+    answered = raw if isinstance(raw, dict) else {}
+    return Draft(values, quotes, text, provider, model, len(asked), [n for n in asked if n not in answered])

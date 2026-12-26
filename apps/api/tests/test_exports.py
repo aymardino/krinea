@@ -234,7 +234,7 @@ def test_choices_read_as_their_options_and_a_typed_doi_goes_into_the_citation(cl
     r = client.put(f"/reviews/{rid}/extraction/{rec}", json={"values": {"problem": "Capacity-Expansion", "guarantee": "not applicable"}})
     assert r.json()["values"] == {"problem": "capacity expansion", "guarantee": "not applicable"}
     flags = r.json()["flags"]
-    assert flags["guarantee"][0] == "error" and flags["problem"] == ["warning", "No source quote, check the text"]
+    assert flags["guarantee"][0] == "error" and "problem" not in flags       # typed by a person: no quote asked for
 
     # Values saved before D-53 in lower case read as the options are written now.
     form[0]["options"] = ["Capacity expansion", "Other"]

@@ -87,6 +87,16 @@ class Requeue:
         self.result = result
 
 
+def _without_key(db: Session, user: models.User, provider: str, message: str) -> str:
+    """A provider's message with the key taken out, should it repeat it."""
+    from krinea_api.services import ai
+    try:
+        key, _source = ai.resolve_key(db, user, provider)
+    except ai.AIUnavailable:
+        return message
+    return message.replace(key, "[key]") if key else message
+
+
 def _screen_one(db: Session, review: models.Review, user: models.User, rec: models.Record, stage: str,
                 provider: str, model: str, instructions: str = "") -> tuple[str, str] | None:
     """None once the suggestion is saved, else (kind, message) with kind as in
@@ -109,13 +119,7 @@ def _screen_one(db: Session, review: models.Review, user: models.User, rec: mode
             db.rollback()
             wait = llm.retry_after(e)
             if wait is None or attempt >= 3:
-                message = f"{type(e).__name__}: {e}"
-                try:
-                    key, _source = ai.resolve_key(db, user, provider)
-                    message = message.replace(key, "[key]") if key else message
-                except ai.AIUnavailable:
-                    pass
-                return llm.error_kind(e), message
+                return llm.error_kind(e), _without_key(db, user, provider, f"{type(e).__name__}: {e}")
             attempt += 1
             time.sleep(wait)
 
@@ -168,22 +172,74 @@ def _run_ai_screen(db: Session, job: models.Job) -> dict | Requeue:
     return out
 
 
+def _extract_one(db: Session, review: models.Review, user: models.User, rec: models.Record, provider: str,
+                 model: str, asked_at) -> tuple[str, str] | None:
+    """None once the draft is saved, else (kind, message): a kind of `extractions.KINDS`, or
+    "settled" for a study verified by a person since the run was asked, which is left alone. A
+    rate limit is waited out as for screening. The message never contains the key."""
+    from krinea_api.services import ai, extractions
+    from krinea_core import llm
+    attempt = 0
+    while True:
+        if extractions.settled_since(db, rec.id, asked_at):
+            return "settled", ""
+        try:
+            draft = ai.extraction_draft(db, review, user, rec, provider, model)
+        except ai.AIUnavailable as e:
+            kind, message = "nokey", str(e)
+        except ai.Unreadable as e:
+            kind, message = e.kind, str(e)
+        except Exception as e:                       # noqa: BLE001  (reported to the user)
+            wait = llm.retry_after(e)
+            if wait is not None and attempt < 3:
+                db.rollback()
+                attempt += 1
+                time.sleep(wait)
+                continue
+            kind, message = llm.error_kind(e), _without_key(db, user, provider, f"{type(e).__name__}: {e}")
+        else:
+            return None if extractions.save_draft(db, review, rec.id, draft, asked_at) else ("settled", "")
+        db.rollback()
+        extractions.save_failure(db, review, rec.id, kind, message, provider, model)
+        return kind, message
+
+
+# Failures of one study, which say nothing about the next: its PDF.
+PAPER_KINDS = {"nopdf", "pdflost", "unreadable", "scan"}
+
+
 def _run_extract(db: Session, job: models.Job) -> dict:
+    """Drafts of the AI for the job's studies, in the order sent. As for screening, a failure that
+    every following study would hit (key refused, model not available, quota, credit) stops the
+    run at once, as do five failures of the service in a row: the studies left are not marked as
+    failed, they were not tried. The result says what happened (`error_kind`) and is kept up to
+    date as the run goes."""
     from krinea_api.services import ai
     review = db.get(models.Review, job.review_id)
     user = db.get(models.User, job.user_id)
     p = job.payload or {}
     ids = list(p.get("record_ids") or [])
-    ok, failed = 0, 0
+    provider, model = ai.provider_and_model(review, "extraction", p.get("provider"), p.get("model"))
+    out = {"ok": 0, "failed": 0, "settled": 0, "total": len(ids), "done": 0, "provider": provider, "model": model,
+           "error_kind": "", "stopped": False}
+    streak = 0
     for i, rid in enumerate(ids, 1):
         rec = db.get(models.Record, rid)
-        if not rec or rec.review_id != job.review_id:
-            continue
-        ex = ai.extract_record(db, review, user, rec, p.get("provider"), p.get("model"))
-        ok += ex.status == "draft"
-        failed += ex.status == "failed"
-        _progress(db, job, i, len(ids), {"ok": ok, "failed": failed})
-    return {"ok": ok, "failed": failed, "total": len(ids)}
+        if rec and rec.review_id == job.review_id:
+            failure = _extract_one(db, review, user, rec, provider, model, job.created_at)
+            if failure is None:
+                out["ok"], streak = out["ok"] + 1, 0
+            elif failure[0] == "settled":
+                out["settled"] += 1
+            else:
+                out["failed"], out["error_kind"] = out["failed"] + 1, failure[0]
+                streak = streak if failure[0] in PAPER_KINDS else streak + 1
+                out["stopped"] = i < len(ids) and (failure[0] in AI_FATAL or streak >= 5)
+        out["done"] = i
+        _progress(db, job, i, len(ids), dict(out))
+        if out["stopped"]:
+            break
+    return out
 
 
 def _run_learn(db: Session, job: models.Job) -> dict:
