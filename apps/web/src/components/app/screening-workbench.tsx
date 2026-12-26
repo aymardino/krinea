@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowUpDown, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, ExternalLink, FileText, Lightbulb, Pencil, Search, SlidersHorizontal, Tag, Upload, UserRound, X, XCircle } from "lucide-react";
@@ -78,6 +78,7 @@ function DecisionChip({ decision, icon, children }: { decision: string; icon: Re
 }
 
 export function ScreeningWorkbench({ stage }: { stage: Stage }) {
+  const locale = useLocale();
   const t = useTranslations("review.screening");
   const c = useTranslations("common");
   const tb = useTranslations("review.bulkPdf");
@@ -464,7 +465,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const progress = (
     <div>
       <Progress className={cn(narrow && "h-1.5")} value={stageStats.pool ? Math.round((stageStats.my_done / stageStats.pool) * 100) : 0} />
-      <p className="mt-1 text-xs text-muted-foreground">{t("progress", { done: stageStats.my_done, total: stageStats.pool })}{stageStats.my_seconds ? ` · ${formatDuration(stageStats.my_seconds)}` : ""}{stageStats.not_retrieved ? ` · ${t("progressNotRetrieved", { n: stageStats.not_retrieved })}` : ""}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{t("progress", { done: stageStats.my_done, total: stageStats.pool })}{stageStats.my_seconds ? ` · ${formatDuration(stageStats.my_seconds, locale)}` : ""}{stageStats.not_retrieved ? ` · ${t("progressNotRetrieved", { n: stageStats.not_retrieved })}` : ""}</p>
     </div>
   );
   // The keywords the list is filtered by: at the head of the list, or in the filters on a phone.

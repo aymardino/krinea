@@ -27,6 +27,9 @@
 
   --include: #15803d; --include-bg: #dcfce7;
   --maybe: #d97706;   --maybe-bg: #fef3c7;
+  /* The amber of "maybe" for words, and under white words: the other is too pale to be read
+     (2.86:1 on its own tint). Bars, dots and borders keep the first (D-18, D-20). */
+  --maybe-ink: #b45309;
   --exclude: #b91c1c; --exclude-bg: #fee2e2;
   --conflict: #6d28d9; --conflict-bg: #ede9fe;
   --pending: #475569; --pending-bg: #f1f5f9;
@@ -42,6 +45,8 @@
 @media (min-width: 1536px) { :root { --gutter: 40px; --container: 1360px; } }
 @media (min-width: 1920px) { :root { --container: 1440px; } }
 
+/* Not switched on anywhere yet (D-20): these tokens and the dark: classes are unfinished, and
+   several contrasts still have to be checked before a page offers them. */
 .dark {
   --background: #0b1220; --foreground: #e5edf3;
   --card: #111a2b; --card-foreground: #e5edf3;
@@ -51,7 +56,7 @@
   --accent: #16253d; --accent-foreground: var(--brand-200);
   --destructive: #ef4444; --destructive-foreground: #ffffff;
   --include: #16a34a; --include-bg: #0f2e1d;
-  --maybe: #d97706;   --maybe-bg: #3a2a08;
+  --maybe: #d97706;   --maybe-bg: #3a2a08;   --maybe-ink: #fbbf24;
   --exclude: #e11d48; --exclude-bg: #3b1111;
   --conflict: #8b5cf6; --conflict-bg: #2a1d4d;
   --pending: #cbd5e1; --pending-bg: #1e293b;
@@ -62,11 +67,15 @@
    that the menus and dialogs, which render outside the shell, follow. */
 :root:has(.app-ui) { --background: #f6f5f2; --radius: 8px; }
 .dark:has(.app-ui) { --background: #0b1220; }
+html:has(.app-ui) { scroll-padding-top: 4rem; }
 
 /* On a phone the messages at the foot of the window stay above the tabs of the review, and above
    the decision bar where there is one (D-74). */
 @media not all and (min-width: 64rem) {
   :root:has([data-bottom-nav]) { --toast-bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
+  /* What takes the focus with the keyboard stops above them too. */
+  html:has([data-bottom-nav]) { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+  html:has([data-decision-bar]) { scroll-padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }
   :root:has([data-decision-bar]) { --toast-bottom: calc(11rem + env(safe-area-inset-bottom)); }
 }
 
@@ -95,7 +104,7 @@
   --color-ink-700: var(--ink-700); --color-ink-800: var(--ink-800); --color-ink-950: var(--ink-950);
   --color-amber-500: var(--amber-500); --color-amber-100: var(--amber-100); --color-amber-700: var(--amber-700);
   --color-include: var(--include); --color-include-bg: var(--include-bg);
-  --color-maybe: var(--maybe); --color-maybe-bg: var(--maybe-bg);
+  --color-maybe: var(--maybe); --color-maybe-bg: var(--maybe-bg); --color-maybe-ink: var(--maybe-ink);
   --color-exclude: var(--exclude); --color-exclude-bg: var(--exclude-bg);
   --color-conflict: var(--conflict); --color-conflict-bg: var(--conflict-bg);
   --color-pending: var(--pending); --color-pending-bg: var(--pending-bg);

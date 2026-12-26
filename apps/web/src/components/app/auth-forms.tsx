@@ -4,10 +4,11 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
-import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Link, useRouter } from "@/i18n/navigation";
-import { api, ApiError } from "@/lib/api";
+import { api, type User } from "@/lib/api";
+import { useSignedIn } from "@/lib/auth";
+import { useErrorText } from "@/lib/errors";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,7 +30,8 @@ export function AuthForm({ mode, next = "/app" }: { mode: "sign-in" | "sign-up";
   const c = useTranslations("common");
   const locale = useLocale();
   const router = useRouter();
-  const qc = useQueryClient();
+  const signedIn = useSignedIn();
+  const errorText = useErrorText();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -43,12 +45,12 @@ export function AuthForm({ mode, next = "/app" }: { mode: "sign-in" | "sign-up";
     e.preventDefault();
     setBusy(true);
     try {
-      if (mode === "sign-up") await api.post("/auth/register", { email, password, name, locale });
-      else await api.post("/auth/login", { email, password });
-      await qc.invalidateQueries({ queryKey: ["me"] });
+      signedIn(mode === "sign-up"
+        ? await api.post<User>("/auth/register", { email, password, name, locale })
+        : await api.post<User>("/auth/login", { email, password }));
       router.push(next);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : c("error"));
+      toast.error(errorText(err), { duration: 10_000 });
     } finally {
       setBusy(false);
     }
@@ -61,7 +63,7 @@ export function AuthForm({ mode, next = "/app" }: { mode: "sign-in" | "sign-up";
       const r = await api.post<{ ok: boolean; dev_link?: string }>("/auth/magic-link", { email, locale });
       setMagicSent(r.dev_link ?? "");
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : c("error"));
+      toast.error(errorText(err), { duration: 10_000 });
     } finally {
       setBusy(false);
     }

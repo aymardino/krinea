@@ -13,6 +13,7 @@ from krinea_api import models, schemas
 from krinea_api.config import get_settings
 from krinea_api.urls import public_base_url
 from krinea_api.db import get_db
+from krinea_api.errors import Refusal
 from krinea_api.deps import current_user, optional_user
 from krinea_api.security import (decrypt_secret, encrypt_secret, expires_in, hash_password, mask_key,
                                 new_token, token_hash, verify_password)
@@ -70,7 +71,7 @@ def register(body: schemas.RegisterIn, request: Request, response: Response, bac
              db: DBSession = Depends(get_db)):
     email = body.email.lower().strip()
     if db.scalar(select(models.User).where(models.User.email == email)):
-        raise HTTPException(409, "An account already exists for this email")
+        raise Refusal(409, "account_exists", "An account already exists for this email")
     user = models.User(email=email, name=body.name.strip(), password_hash=hash_password(body.password),
                        locale=body.locale if body.locale in ("en", "fr") else "en")
     db.add(user)
@@ -84,9 +85,9 @@ def register(body: schemas.RegisterIn, request: Request, response: Response, bac
 def login(body: schemas.LoginIn, request: Request, response: Response, db: DBSession = Depends(get_db)):
     user = db.scalar(select(models.User).where(models.User.email == body.email.lower().strip()))
     if not user or not verify_password(body.password, user.password_hash):
-        raise HTTPException(401, "Wrong email or password")
+        raise Refusal(401, "bad_credentials", "Wrong email or password")
     if not user.is_active:
-        raise HTTPException(403, "This account is disabled")
+        raise Refusal(403, "account_disabled", "This account is disabled")
     start_session(db, user, request, response)
     return user_out(user)
 
@@ -127,7 +128,7 @@ def magic_verify(body: schemas.TokenIn, request: Request, response: Response, ba
     if not lt or lt.used_at or lt.expires_at < now:
         reason = "unknown token" if not lt else ("already used" if lt.used_at else "expired")
         log.info("magic link refused (%s) for %s", reason, lt.email if lt else "?")
-        raise HTTPException(400, "This link is invalid or has expired")
+        raise Refusal(400, "link_invalid", "This link is invalid or has expired")
     lt.used_at = now
     user = db.scalar(select(models.User).where(models.User.email == lt.email))
     if not user:
@@ -202,7 +203,7 @@ def providers():
 @router.get("/google/start")
 def google_start(request: Request, next: str = "/app", locale: str = "en"):
     if not oauth.enabled():
-        raise HTTPException(404, "Google sign-in is not configured")
+        raise Refusal(404, "google_off", "Google sign-in is not configured")
     state, nonce = new_token(16), new_token(16)
     payload = {"state": state, "nonce": nonce, "next": oauth.safe_next(next),
                "locale": locale if locale in ("en", "fr") else "en"}

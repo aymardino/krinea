@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session as DBSession
 from krinea_api import models, schemas
 from krinea_api.config import get_settings
 from krinea_api.db import get_db
+from krinea_api.errors import Refusal
 from krinea_api.deps import ROLE_RANK, ReviewAccess, current_user, log_activity
 from krinea_api.services import dedup as dedup_service
 from krinea_api.services import imports as import_service
@@ -80,7 +81,7 @@ def delete_import(import_id: str, access=Depends(ReviewAccess("admin")), user: m
     review, _ = access
     imp = db.get(models.Import, import_id)
     if not imp or imp.review_id != review.id:
-        raise HTTPException(404, "Import not found")
+        raise Refusal(404, "import_missing", "Import not found")
     n = import_service.delete_import(db, review, imp)
     crit = dict(review.criteria or {})
     # The search's own keywords go with it, and the criteria a search could have before D-61,
@@ -115,7 +116,7 @@ def set_search_keywords(import_id: str, body: schemas.SearchKeywordsIn, access=D
     review, _ = access
     imp = db.get(models.Import, import_id)
     if not imp or imp.review_id != review.id:
-        raise HTTPException(404, "Import not found")
+        raise Refusal(404, "import_missing", "Import not found")
     crit = dict(review.criteria or {})
     sk = dict(crit.get("search_keywords") or {})
     entry = {"include": _clean_keywords(body.include), "exclude": _clean_keywords(body.exclude)}
@@ -367,7 +368,7 @@ def list_records(stage: str = "ta", view: list[str] = Query(default=["all"]), se
 def _one(db: DBSession, review: models.Review, record_id: int) -> models.Record:
     rec = db.get(models.Record, record_id)
     if not rec or rec.review_id != review.id:
-        raise HTTPException(404, "Record not found")
+        raise Refusal(404, "record_missing", "Record not found")
     return rec
 
 
@@ -389,14 +390,14 @@ def update_record(record_id: int, body: schemas.RecordUpdate, access=Depends(Rev
     review, m = access
     rec = _one(db, review, record_id)
     if body.doi is not None and body.doi.strip() and not biblio.clean_doi(body.doi):
-        raise HTTPException(400, "This is not a DOI (10.xxxx/...)")
+        raise Refusal(400, "not_a_doi", "This is not a DOI (10.xxxx/...)")
     # Where the study is, as a reviewer typed it (D-60): a DOI goes to the DOI of the citation,
     # a handle or another web address to its link. Checked before anything is written.
     doi = link = ""
     if body.link is not None:
         doi, link = biblio.doi_or_link(body.link) if len(body.link) <= 2000 else ("", "")
         if not (doi or link):
-            raise HTTPException(400, "This is neither a DOI (10.xxxx/...) nor a handle or a web address (https://...)")
+            raise Refusal(400, "not_a_link", "This is neither a DOI (10.xxxx/...) nor a handle or a web address (https://...)")
     for f in ("labels", "notes", "title", "abstract", "year", "doi"):
         v = getattr(body, f)
         if v is not None:
@@ -490,7 +491,7 @@ def decide(record_id: int, body: schemas.DecisionIn, access=Depends(ReviewAccess
     reviewer = user.id
     if body.as_consensus:
         if ROLE_RANK[m.role] < ROLE_RANK["admin"]:
-            raise HTTPException(403, "Only admins resolve conflicts")
+            raise Refusal(403, "consensus_admins", "Only admins resolve conflicts")
         reviewer = "consensus"
     _set_decision(db, review, user, rec, body.stage, body.decision, body.reason, body.note, body.seconds, reviewer)
     db.commit()
@@ -525,7 +526,7 @@ def undo_decision(record_id: int, stage: str = "ta", consensus: bool = False,
     review, m = access
     rec = _one(db, review, record_id)
     if consensus and ROLE_RANK[m.role] < ROLE_RANK["admin"]:
-        raise HTTPException(403, "Only admins resolve conflicts")
+        raise Refusal(403, "consensus_admins", "Only admins resolve conflicts")
     reviewer = "consensus" if consensus else user.id
     E = models.DecisionEvent
     last = db.scalar(select(E).where(E.record_id == rec.id, E.stage == stage, E.reviewer == reviewer)
@@ -534,7 +535,7 @@ def undo_decision(record_id: int, stage: str = "ta", consensus: bool = False,
     now_state = (d.decision, d.reason, d.note) if d else None
     if (last is None or last.action == "undo" or last.user_id != user.id
             or now_state != ((last.decision, last.reason, last.note) if last.decision else None)):
-        raise HTTPException(409, "Nothing to undo")
+        raise Refusal(409, "nothing_to_undo", "Nothing to undo")
     before = _snapshot(d)
     if last.before_decision is None:
         if d is not None:
@@ -582,7 +583,7 @@ def upload_pdf(record_id: int, file: UploadFile = File(...), access=Depends(Revi
     rec = _one(db, review, record_id)
     data = file.file.read()
     if not data.startswith(b"%PDF"):
-        raise HTTPException(400, "This file is not a PDF")
+        raise Refusal(400, "not_a_pdf", "This file is not a PDF")
     if rec.pdf_key:
         storage.delete_pdf(rec.pdf_key)
     rec.pdf_key = storage.save_pdf(review.id, rec.id, data, file.filename or "paper.pdf")
@@ -601,13 +602,13 @@ def match_pdf(file: UploadFile = File(...), access=Depends(ReviewAccess("reviewe
     limit = get_settings().max_upload_mb * 1024 * 1024
     data = file.file.read(limit + 1)
     if len(data) > limit:
-        raise HTTPException(413, f"File larger than {get_settings().max_upload_mb} MB")
+        raise Refusal(413, "file_too_large", f"File larger than {get_settings().max_upload_mb} MB", mb=get_settings().max_upload_mb)
     if not data.startswith(b"%PDF"):
-        raise HTTPException(400, "This file is not a PDF")
+        raise Refusal(400, "not_a_pdf", "This file is not a PDF")
     try:
         clues = pdfmatch.read_clues(data, file.filename or "")
     except ValueError as e:
-        raise HTTPException(400, str(e)) from e
+        raise Refusal(400, "pdf_unreadable", str(e)) from e
     pool = scr.compute(db, review)["ft_pool"]
     recs = db.scalars(select(models.Record).where(models.Record.review_id == review.id,
                                                   models.Record.id.in_(pool))).all() if pool else []
@@ -625,7 +626,7 @@ def get_pdf(record_id: int, access=Depends(ReviewAccess("viewer")), db: DBSessio
     rec = _one(db, review, record_id)
     data = storage.read_pdf(rec.pdf_key)
     if not data:
-        raise HTTPException(404, _no_pdf(db, rec))
+        raise Refusal(404, "pdf_missing", _no_pdf(db, rec))
     return Response(data, media_type="application/pdf",       # no-store: a replaced PDF shows at once
                     headers={"Content-Disposition": f'inline; filename="record-{rec.id}.pdf"',
                              "Cache-Control": "private, no-store"})
@@ -645,7 +646,7 @@ def get_text(record_id: int, access=Depends(ReviewAccess("viewer")), db: DBSessi
     rec = _one(db, review, record_id)
     data = storage.read_pdf(rec.pdf_key)
     if not data:
-        raise HTTPException(404, _no_pdf(db, rec))
+        raise Refusal(404, "pdf_missing", _no_pdf(db, rec))
     return {"text": storage.pdf_text(data)}
 
 
@@ -702,9 +703,9 @@ def fetch_pdf(record_id: int, access=Depends(ReviewAccess("reviewer")), user: mo
     try:
         data = fetch_open_access(rec.doi, email)
     except FileNotFoundError as e:
-        raise HTTPException(404, str(e))
+        raise Refusal(404, "pdf_not_found_online", str(e))
     except Exception as e:                 # noqa: BLE001
-        raise HTTPException(502, f"Could not fetch the PDF: {type(e).__name__}: {e}")
+        raise Refusal(502, "pdf_fetch_failed", f"Could not fetch the PDF: {type(e).__name__}: {e}")
     rec.pdf_key = storage.save_pdf(review.id, rec.id, data, f"{rec.doi.replace('/', '_')}.pdf")
     rec.pdf_status = "available"
     db.commit()
@@ -726,8 +727,10 @@ def learned_run(access=Depends(ReviewAccess("reviewer")), user: models.User = De
     review, _ = access
     st = learned_service.status(db, review.id, user.id)
     if not st["ready"]:
-        raise HTTPException(400, f"Suggestions need {st['min_decisions']} inclusions or exclusions, at least "
-                                 f"{st['min_each']} of each (you have {st['n_include']} and {st['n_exclude']})")
+        raise Refusal(400, "learn_too_few",
+                      f"Suggestions need {st['min_decisions']} inclusions or exclusions, at least "
+                      f"{st['min_each']} of each (you have {st['n_include']} and {st['n_exclude']})",
+                      min=st["min_decisions"], each=st["min_each"])
     return job_service.enqueue(db, "learn", {}, review.id, user.id)
 
 
@@ -774,7 +777,7 @@ def resolve_candidate(cand_id: int, action: str, keep: int | None = None, access
     review, _ = access
     cand = db.get(models.DedupCandidate, cand_id)
     if not cand or cand.review_id != review.id:
-        raise HTTPException(404, "Candidate not found")
+        raise Refusal(404, "pair_missing", "Candidate not found")
     if keep is not None and keep not in (cand.record_a, cand.record_b):
         raise HTTPException(400, "keep must be one of the two records of the pair")
     if action == "merge":

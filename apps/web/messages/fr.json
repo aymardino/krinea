@@ -41,6 +41,27 @@
     "job": {
       "queued": "En file d'attente",
       "running": "En cours"
+    },
+    "unknownError": "Un problème est survenu et l'action n'a pas abouti. Réessayez.",
+    "back": "Retour",
+    "skip": "Aller au contenu",
+    "loadError": {
+      "title": "Impossible de charger cette page",
+      "text": "Le serveur n'a pas répondu. Rien n'est perdu : vérifiez votre connexion, puis réessayez.",
+      "retry": "Réessayer"
+    },
+    "unsaved": {
+      "title": "Quitter sans enregistrer ?",
+      "text": "Vos modifications sur cette page ne sont pas encore enregistrées. Elles seront perdues.",
+      "leave": "Quitter sans enregistrer",
+      "stay": "Rester sur la page"
+    },
+    "session": {
+      "title": "Votre session a expiré",
+      "text": "Reconnectez-vous pour continuer. Dans un nouvel onglet, cette page reste ouverte avec ce que vous étiez en train d'écrire.",
+      "newTab": "Se reconnecter dans un nouvel onglet",
+      "here": "Se reconnecter ici",
+      "back": "Vous êtes reconnecté"
     }
   },
   "nav": {
@@ -651,7 +672,12 @@
       "learnedFailed": "Les suggestions n'ont pas pu être calculées.",
       "learnedLast": "Appris de {inc} inclusions et {exc} exclusions, le {date}.",
       "learnedQuality": "Fiabilité estimée : {level} (AUC {auc}).",
-      "learnedLevel": { "low": "faible", "fair": "moyenne", "good": "bonne", "high": "très bonne" },
+      "learnedLevel": {
+        "low": "faible",
+        "fair": "moyenne",
+        "good": "bonne",
+        "high": "très bonne"
+      },
       "learnedNew": "{n, plural, one {# décision} other {# décisions}} depuis : recalculez pour en tenir compte.",
       "learnedTerms": "Mots qui pèsent le plus",
       "learnedTermsInclude": "Vers l'inclusion :",
@@ -662,7 +688,6 @@
       "learnedListMark": "D'après vos décisions : {decision}",
       "aiChip": "IA : {decision} ({n} %)",
       "myDecisionChip": "Vous : {decision}",
-      "filters": "Filtres",
       "filtersReset": "Réinitialiser",
       "filtersShow": "{n, plural, =0 {Aucune référence} one {Voir # référence} other {Voir # références}}",
       "details": "Motif, étiquettes, note",
@@ -1032,5 +1057,57 @@
       "direct": "Accès direct ou interne",
       "empty": "Rien de compté pour le moment."
     }
+  },
+  "apiErrors": {
+    "unknown": "Un problème est survenu et l'action n'a pas abouti. Réessayez ; si cela se répète, écrivez-nous depuis la page Contact.",
+    "offline": "Le serveur est injoignable. Vérifiez votre connexion, puis réessayez.",
+    "server": "Le serveur a rencontré un problème. Réessayez dans un instant.",
+    "forbidden": "Votre rôle dans cette revue ne permet pas cette action.",
+    "missing": "Cet élément n'existe plus, ou vous n'y avez pas accès.",
+    "invalid": "Un des champs n'est pas rempli comme attendu. Vérifiez votre saisie.",
+    "field_email": "Cette adresse e-mail n'est pas valide. Exemple : nom@universite.fr.",
+    "field_password": "Le mot de passe doit compter au moins 8 caractères.",
+    "field_title": "Le titre est obligatoire.",
+    "field_name": "Ce nom n'est pas valide.",
+    "field_key": "Cette clé n'est pas valide. Copiez-la en entier depuis le site du fournisseur.",
+    "not_signed_in": "Votre session a expiré. Reconnectez-vous pour continuer.",
+    "bad_credentials": "E-mail ou mot de passe incorrect.",
+    "account_disabled": "Ce compte est désactivé. Écrivez-nous depuis la page Contact pour le réactiver.",
+    "account_exists": "Un compte existe déjà avec cet e-mail. Connectez-vous, ou demandez un lien de connexion.",
+    "google_off": "La connexion avec Google n'est pas activée sur ce serveur. Utilisez votre e-mail.",
+    "link_invalid": "Ce lien a expiré ou a déjà servi. Demandez-en un nouveau.",
+    "invitation_invalid": "Cette invitation a expiré ou a été retirée. Demandez à la personne qui vous a invité d'en envoyer une nouvelle.",
+    "email_failed": "L'e-mail n'a pas pu partir. Réessayez dans quelques minutes.",
+    "review_missing": "Cette revue n'existe pas, ou vous n'y avez pas accès.",
+    "record_missing": "Cette référence n'existe plus : elle a peut-être été supprimée avec son import.",
+    "import_missing": "Cet import n'existe plus.",
+    "job_missing": "Cette tâche n'existe plus.",
+    "member_missing": "Cette personne ne fait plus partie de la revue.",
+    "pair_missing": "Cette paire de doublons a déjà été réglée.",
+    "extraction_missing": "Aucune extraction n'existe encore pour cette étude.",
+    "not_a_member": "Vous ne faites pas partie de cette revue. Demandez une invitation à son propriétaire.",
+    "role_needed": "Cette action est réservée {role, select, owner {au propriétaire de la revue} admin {aux admins de la revue} reviewer {aux relecteurs de la revue} other {à un autre rôle}}.",
+    "admins_only": "Seuls les admins de la revue peuvent retirer un autre membre.",
+    "consensus_admins": "Seuls les admins de la revue peuvent trancher pour l'équipe.",
+    "operators_only": "Cette page est réservée aux administrateurs du serveur.",
+    "not_your_job": "Cette tâche a été lancée par quelqu'un d'autre.",
+    "owner_leaves": "Le propriétaire ne peut pas quitter sa revue.",
+    "owner_role": "Le rôle du propriétaire ne peut pas être modifié.",
+    "already_member": "Cette personne fait déjà partie de la revue.",
+    "nothing_to_undo": "Il n'y a plus rien à annuler : cette décision a déjà été reprise.",
+    "learn_too_few": "Il faut au moins {min} décisions, dont {each} inclusions et {each} exclusions, pour apprendre de vos choix.",
+    "ai_key_needed": "L'IA a besoin d'une clé API : ajoutez la vôtre dans vos paramètres.",
+    "not_a_doi": "Ce n'est pas un DOI. Un DOI commence par 10., par exemple 10.1016/j.rser.2020.109990.",
+    "not_a_link": "Collez un DOI (10.…), un identifiant handle ou une adresse web qui commence par https://.",
+    "not_a_pdf": "Ce fichier n'est pas un PDF.",
+    "pdf_unreadable": "Ce PDF ne peut pas être lu : il est peut-être abîmé ou protégé par un mot de passe.",
+    "pdf_missing": "Cette référence n'a pas de PDF. Ajoutez-le depuis votre ordinateur.",
+    "pdf_not_found_online": "Aucune version en accès libre n'a été trouvée. Ajoutez le PDF depuis votre ordinateur.",
+    "pdf_fetch_failed": "Le PDF en accès libre n'a pas pu être téléchargé. Réessayez, ou ajoutez-le depuis votre ordinateur.",
+    "file_too_large": "Ce fichier dépasse la limite de {mb} Mo.",
+    "file_too_large_any": "Ce fichier est trop volumineux.",
+    "form_empty": "Aucun champ trouvé dans ce fichier. La première ligne doit contenir le nom des colonnes : Key, Label, Kind, Options, Hint.",
+    "form_unreadable": "Ce fichier n'a pas pu être lu. Enregistrez-le en CSV ou en Excel (.xlsx), puis réessayez.",
+    "form_invalid": "Le formulaire ne peut pas être enregistré : {errors}"
   }
 }

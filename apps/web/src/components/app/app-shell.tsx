@@ -10,6 +10,8 @@ import { Avatar, Skeleton } from "@/components/ui/misc";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { InstallDialog } from "@/components/app/install-dialog";
 import { useReviewQuery } from "@/components/app/review-context";
+import { SessionExpired } from "@/components/app/session-expired";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import { useMe, useSignOut } from "@/lib/auth";
 import { installPlace, openInstallDialog, useInstallable, type InstallPlace } from "@/lib/install";
 import { useNarrow } from "@/lib/use-narrow";
@@ -22,7 +24,8 @@ function ReviewTitle({ id }: { id: string }) {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { data: me, isLoading } = useMe();
+  const meQuery = useMe();
+  const { data: me, isLoading, isFetching } = meQuery;
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("common");
@@ -41,9 +44,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const navLink = "rounded-md px-2.5 py-1.5 font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white";
 
   useEffect(() => {
-    if (!isLoading && me === null) router.replace({ pathname: "/sign-in", query: { next: pathname } });
-  }, [isLoading, me, router, pathname]);
+    // Not on a "nobody" that is being asked again: the answer may be the user who just signed in.
+    if (!isFetching && me === null) router.replace({ pathname: "/sign-in", query: { next: pathname } });
+  }, [isFetching, me, router, pathname]);
 
+  if (!me && loadFailed(meQuery)) {
+    return <main className="app-ui p-6 lg:px-8"><LoadError query={meQuery} /></main>;
+  }
   if (isLoading || !me) {
     return (
       <div className="app-ui p-6 lg:px-8"><Skeleton className="h-8 w-48" /><Skeleton className="mt-6 h-40 w-full" /></div>
@@ -52,6 +59,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     // .app-ui switches the page to the application's tokens (globals.css): canvas and corners.
     <div className="app-ui flex min-h-screen flex-col">
+      <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[60] focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-foreground focus:shadow-pop">{t("skip")}</a>
       {/* The bar of the product, in the brand's blue. Like the header of the public site, it
           spans the window with the same side padding: the wordmark stays where it was when one
           leads to the other, and sits above the left edge of the pages, which span it too. */}
@@ -94,7 +102,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="flex-1 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">{children}</main>
+      <main id="content" tabIndex={-1} className="flex-1 outline-none pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">{children}</main>
+      <SessionExpired />
       <InstallDialog place={installHelp} onClose={() => setInstallHelp(null)} back={menuRef} />
     </div>
   );

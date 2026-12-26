@@ -1,20 +1,38 @@
+import { setSessionExpired } from "@/lib/session";
+
 /** Thin typed client for the Krinea API. Cookies carry the session (credentials: include).
  *  By default the browser goes through this app's own `/api` proxy (D-23): same origin, no CORS,
  *  no build-time URL. Set NEXT_PUBLIC_API_URL only to call a separately hosted API directly. */
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "/api").replace(/\/+$/, "");
 
+/** A refusal of the API. `message` is its English text, for the console; what a reader sees comes
+ *  from `code` and `params` (krinea_api/errors.py), or from `fields` when a form was refused, through
+ *  useErrorText (lib/errors.ts). Status 0: the server could not be reached. */
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  code: string;
+  params: { [k: string]: string | number };
+  fields: string[];
+  constructor(status: number, message: string, more: { code?: string; params?: { [k: string]: string | number }; fields?: string[] } = {}) {
     super(message);
     this.status = status;
+    this.code = more.code ?? "";
+    this.params = more.params ?? {};
+    this.fields = more.fields ?? [];
   }
 }
+
+type ErrorBody = { detail?: unknown; code?: string; params?: { [k: string]: string | number } };
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = { ...(init.headers as Record<string, string>) };
   if (init.body && !(init.body instanceof FormData)) headers["Content-Type"] = "application/json";
-  const res = await fetch(`${API_URL}${path}`, { ...init, headers, credentials: "include" });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { ...init, headers, credentials: "include" });
+  } catch (e) {
+    throw new ApiError(0, e instanceof Error ? e.message : "Network error", { code: "offline" });
+  }
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   let data: unknown = text;
@@ -24,11 +42,15 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     /* non-JSON body */
   }
   if (!res.ok) {
-    const detail =
-      typeof data === "object" && data && "detail" in data
-        ? (data as { detail: unknown }).detail
-        : text;
-    throw new ApiError(res.status, typeof detail === "string" ? detail : JSON.stringify(detail));
+    const body: ErrorBody = typeof data === "object" && data ? (data as ErrorBody) : {};
+    const detail = body.detail ?? text;
+    // A form refused by its schema (422): the names of the fields, in their order.
+    const fields = Array.isArray(detail)
+      ? detail.map((d: { loc?: unknown[] }) => String(d?.loc?.at(-1) ?? "")).filter(Boolean)
+      : [];
+    // Whether somebody is signed in is what /auth/me is asked: anywhere else, the session is gone.
+    if (body.code === "not_signed_in" && path !== "/auth/me") setSessionExpired(true);
+    throw new ApiError(res.status, typeof detail === "string" ? detail : JSON.stringify(detail), { code: body.code, params: body.params, fields });
   }
   return data as T;
 }

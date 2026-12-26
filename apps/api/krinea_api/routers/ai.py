@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session as DBSession
 
 from krinea_api import models, schemas
 from krinea_api.db import get_db
+from krinea_api.errors import Refusal
 from krinea_api.deps import ReviewAccess, current_user, log_activity
 from krinea_api.routers.records import queue_records
 from krinea_api.services import ai as ai_service
@@ -84,7 +85,7 @@ def ai_screen(body: schemas.AIScreenIn, access=Depends(ReviewAccess("reviewer"))
         provider, _model = ai_service.provider_and_model(review, "screening", body.provider, body.model)
         ai_service.resolve_key(db, user, provider)
     except ai_service.AIUnavailable as e:
-        raise HTTPException(402, str(e))
+        raise Refusal(402, "ai_key_needed", str(e))
     # What the reviewer typed for this run (D-66) goes with its records only: the job and the
     # activity log keep it, the review does not.
     note = core_screening.run_instructions(body.instructions)
@@ -142,7 +143,7 @@ def run_extraction(body: schemas.ExtractionRunIn, access=Depends(ReviewAccess("r
         provider, _model = ai_service.provider_and_model(review, "extraction", body.provider, body.model)
         ai_service.resolve_key(db, user, provider)
     except ai_service.AIUnavailable as e:
-        raise HTTPException(402, str(e))
+        raise Refusal(402, "ai_key_needed", str(e))
     log_activity(db, review.id, user.id, "extraction_run", n=len(ids))
     db.commit()
     return job_service.enqueue(db, "extract", {"record_ids": ids, "provider": body.provider, "model": body.model},
@@ -165,7 +166,7 @@ def get_extraction(record_id: int, access=Depends(ReviewAccess("viewer")), db: D
     ex = db.scalar(select(models.Extraction).where(models.Extraction.review_id == review.id,
                                                    models.Extraction.record_id == record_id))
     if not ex:
-        raise HTTPException(404, "No extraction for this record")
+        raise Refusal(404, "extraction_missing", "No extraction for this record")
     return _ex_out(ex, extraction_schema.from_json(review.extraction_schema or []), _files(db, review, record_id),
                    with_text=True)
 
@@ -180,7 +181,7 @@ def verify_extraction(record_id: int, body: schemas.ExtractionVerifyIn, access=D
     if not ex:
         rec = db.get(models.Record, record_id)
         if not rec or rec.review_id != review.id:
-            raise HTTPException(404, "Record not found")
+            raise Refusal(404, "record_missing", "Record not found")
         ex = models.Extraction(review_id=review.id, record_id=record_id, model="manual")
         db.add(ex)
     names = {f["name"] for f in fields if f["kind"] not in extraction_schema.AUTO_KINDS}   # Krinea fills those in
@@ -209,12 +210,12 @@ def delete_extraction(record_id: int, access=Depends(ReviewAccess("reviewer")), 
 def get_job(job_id: str, user: models.User = Depends(current_user), db: DBSession = Depends(get_db)):
     job = db.get(models.Job, job_id)
     if not job:
-        raise HTTPException(404, "Job not found")
+        raise Refusal(404, "job_missing", "Job not found")
     if job.review_id:
         m = db.scalar(select(models.Membership).where(models.Membership.review_id == job.review_id,
                                                       models.Membership.user_id == user.id))
         if not m:
-            raise HTTPException(403, "Not your job")
+            raise Refusal(403, "not_your_job", "Not your job")
     return job
 
 

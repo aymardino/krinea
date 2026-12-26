@@ -12,6 +12,7 @@ from krinea_api import models, schemas
 from krinea_api.config import get_settings
 from krinea_api.urls import public_base_url
 from krinea_api.db import get_db
+from krinea_api.errors import Refusal
 from krinea_api.deps import ROLE_RANK, ReviewAccess, current_user, log_activity
 from krinea_api.security import expires_in, new_token, token_hash
 from krinea_api.services import dedup as dedup_service
@@ -126,7 +127,7 @@ async def import_extraction_schema(file: UploadFile = File(...), access=Depends(
     review, _ = access
     data = await file.read()
     if len(data) > 5 * 1024 * 1024:
-        raise HTTPException(413, "The file is larger than 5 MB")
+        raise Refusal(413, "file_too_large", "The file is larger than 5 MB", mb=5)
     warnings: list[str] = []
     try:
         if (file.filename or "").lower().endswith((".xlsx", ".xls")):
@@ -135,9 +136,9 @@ async def import_extraction_schema(file: UploadFile = File(...), access=Depends(
             text = next((data.decode(enc) for enc in ("utf-8-sig", "cp1252") if _decodes(data, enc)), data.decode("latin-1"))
             fields = extraction_schema.from_csv(text, warnings)
     except Exception as e:       # noqa: BLE001 — a file that cannot be read is the user's to fix
-        raise HTTPException(400, f"This file cannot be read as CSV or Excel: {e}")
+        raise Refusal(400, "form_unreadable", f"This file cannot be read as CSV or Excel: {e}")
     if not fields:
-        raise HTTPException(400, "No field found: the first row must hold the column names (Key, Label, Kind...)")
+        raise Refusal(400, "form_empty", "No field found: the first row must hold the column names (Key, Label, Kind...)")
     by_name = {name.lower(): iid for iid, name in _search_names(db, review.id).items()}
     ids = set(by_name.values())
     for f in fields:
@@ -225,7 +226,7 @@ def update_review(body: schemas.ReviewUpdate, access=Depends(ReviewAccess("admin
                   if str(f.get("name") or f.get("label") or "").strip()]
         errors = extraction_schema.validate_schema(fields)
         if errors:
-            raise HTTPException(422, "; ".join(errors))
+            raise Refusal(422, "form_invalid", "; ".join(errors), errors="; ".join(errors))
         review.extraction_schema = fields
     log_activity(db, review.id, user.id, "review_updated")
     db.commit()
@@ -277,9 +278,9 @@ def set_role(user_id: str, body: schemas.RoleIn, access=Depends(ReviewAccess("ad
     m = db.scalar(select(models.Membership).where(models.Membership.review_id == review.id,
                                                   models.Membership.user_id == user_id))
     if not m:
-        raise HTTPException(404, "Member not found")
+        raise Refusal(404, "member_missing", "Member not found")
     if m.role == "owner":
-        raise HTTPException(400, "The owner's role cannot be changed")
+        raise Refusal(400, "owner_role", "The owner's role cannot be changed")
     m.role = body.role
     db.commit()
     return _members(db, review.id)
@@ -290,13 +291,13 @@ def remove_member(user_id: str, access=Depends(ReviewAccess("viewer")), user: mo
                   db: DBSession = Depends(get_db)):
     review, me = access
     if user_id != user.id and ROLE_RANK[me.role] < ROLE_RANK["admin"]:
-        raise HTTPException(403, "Only admins remove other members")
+        raise Refusal(403, "admins_only", "Only admins remove other members")
     m = db.scalar(select(models.Membership).where(models.Membership.review_id == review.id,
                                                   models.Membership.user_id == user_id))
     if not m:
-        raise HTTPException(404, "Member not found")
+        raise Refusal(404, "member_missing", "Member not found")
     if m.role == "owner":
-        raise HTTPException(400, "The owner cannot leave the review; transfer it first")
+        raise Refusal(400, "owner_leaves", "The owner cannot leave the review; transfer it first")
     db.delete(m)
     db.commit()
     return _members(db, review.id)
@@ -318,7 +319,7 @@ def invite(body: schemas.InviteIn, request: Request, access=Depends(ReviewAccess
     existing = db.scalar(select(models.Membership).join(models.User).where(models.Membership.review_id == review.id,
                                                                             models.User.email == email))
     if existing:
-        raise HTTPException(409, "This person is already a member")
+        raise Refusal(409, "already_member", "This person is already a member")
     token = new_token()
     inv = models.Invitation(review_id=review.id, email=email, role=body.role, token_hash=token_hash(token),
                             invited_by=user.id, expires_at=expires_in(days=14))
@@ -355,7 +356,7 @@ def accept_invitation(body: schemas.TokenIn, user: models.User = Depends(current
                       db: DBSession = Depends(get_db)):
     inv = db.scalar(select(models.Invitation).where(models.Invitation.token_hash == token_hash(body.token)))
     if not inv or inv.accepted_at or inv.expires_at < models.now():
-        raise HTTPException(400, "This invitation is invalid or has expired")
+        raise Refusal(400, "invitation_invalid", "This invitation is invalid or has expired")
     review = db.get(models.Review, inv.review_id)
     m = db.scalar(select(models.Membership).where(models.Membership.review_id == review.id,
                                                   models.Membership.user_id == user.id))
@@ -372,7 +373,7 @@ def accept_invitation(body: schemas.TokenIn, user: models.User = Depends(current
 def invitation_preview(token: str, db: DBSession = Depends(get_db)):
     inv = db.scalar(select(models.Invitation).where(models.Invitation.token_hash == token_hash(token)))
     if not inv or inv.accepted_at or inv.expires_at < models.now():
-        raise HTTPException(400, "This invitation is invalid or has expired")
+        raise Refusal(400, "invitation_invalid", "This invitation is invalid or has expired")
     review = db.get(models.Review, inv.review_id)
     inviter = db.get(models.User, inv.invited_by)
     return {"review_title": review.title, "role": inv.role, "email": inv.email,

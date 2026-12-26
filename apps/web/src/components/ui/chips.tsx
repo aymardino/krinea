@@ -11,7 +11,7 @@ export function Chips({ label, options, value, onChange, allLabel }: {
   const toggle = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
   const chip = (key: string, text: string, on: boolean, press: () => void) => (
     <button key={key} type="button" aria-pressed={on} onClick={press}
-            className={cn("inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-left text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            className={cn("inline-flex min-h-9 pointer-coarse:min-h-11 max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-left text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           on ? "border-brand-600 bg-brand-50 text-brand-800 dark:border-brand-400 dark:bg-brand-950 dark:text-brand-200" : "border-border bg-card text-foreground")}>
       {on && <Check className="size-3.5 shrink-0" aria-hidden />}<span className="min-w-0 break-words">{text}</span>
     </button>

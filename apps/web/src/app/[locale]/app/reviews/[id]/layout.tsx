@@ -5,9 +5,15 @@ import { useLocale, useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { BottomNav } from "@/components/app/bottom-nav";
 import { ReviewProvider, useReviewQuery } from "@/components/app/review-context";
+import { Button } from "@/components/ui/button";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/misc";
+import { useTitle } from "@/lib/use-title";
 import { cn, formatNumber } from "@/lib/utils";
 
+// The page of a review named by the end of its address, and the name of its tab.
+const PAGES: { [k: string]: "overview" | "data" | "screening" | "fulltext" | "extraction" | "prisma" | "exports" | "settings" } =
+  { data: "data", screening: "screening", "full-text": "fulltext", extraction: "extraction", prisma: "prisma", exports: "exports", settings: "settings" };
 // The review types that have a name in the messages (reviews.types).
 const TYPES = ["systematic", "scoping", "rapid", "umbrella", "other"] as const;
 
@@ -18,9 +24,18 @@ export default function ReviewLayout({ children, params }: { children: React.Rea
   const r = useTranslations("reviews");
   const locale = useLocale();
   const pathname = usePathname();
-  const { data: review, isLoading, error } = useReviewQuery(id);
-  if (isLoading) return <div className="p-6 lg:px-8"><Skeleton className="h-9 w-80" /><Skeleton className="mt-6 h-64" /></div>;
-  if (error || !review) return <div className="p-10 text-center text-exclude">{error ? String(error) : c("error")}</div>;
+  const query = useReviewQuery(id);
+  const { data: review, isLoading } = query;
+  const here = pathname.slice(`/app/reviews/${id}`.length).split("/")[1] ?? "";
+  useTitle(t(PAGES[here] ?? "overview"), review?.title);
+  if (!review && loadFailed(query)) {
+    return (
+      <div className="p-4 sm:p-6 lg:px-8">
+        <LoadError query={query}><Button variant="outline" asChild><Link href="/app">{c("reviews")}</Link></Button></LoadError>
+      </div>
+    );
+  }
+  if (isLoading || !review) return <div className="p-6 lg:px-8"><Skeleton className="h-9 w-80" /><Skeleton className="mt-6 h-64" /></div>;
   const s = review.counts;
   const base = `/app/reviews/${id}`;
   const stages = [

@@ -48,7 +48,7 @@ export default function OverviewPage() {
           return (
             <Card key={stage}>
               <CardHeader className="flex-row items-start justify-between">
-                <div><CardTitle>{t(`stage.${stage}`)}</CardTitle><CardDescription>{t("pool", { n: st.pool })} · {t("left", { n: st.my_left })}{st.my_seconds ? ` · ${t("timeSpent", { t: formatDuration(st.my_seconds) })}` : ""}</CardDescription></div>
+                <div><CardTitle>{t(`stage.${stage}`)}</CardTitle><CardDescription>{t("pool", { n: st.pool })} · {t("left", { n: st.my_left })}{st.my_seconds ? ` · ${t("timeSpent", { t: formatDuration(st.my_seconds, locale) })}` : ""}</CardDescription></div>
                 <Link href={`${base}/${stage === "ta" ? "screening" : "full-text"}`} className="text-sm text-primary hover:underline">{c("next")} →</Link>
               </CardHeader>
               <CardContent className="space-y-5">
@@ -62,7 +62,7 @@ export default function OverviewPage() {
                 {st.conflict > 0 && <Badge variant="conflict">{t("conflicts", { n: st.conflict })}</Badge>}
                 <div>
                   <p className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground"><Users className="size-3.5" />{t("teamProgress")}</p>
-                  <RowBars max={st.pool} rows={st.reviewers.map((r) => ({ label: r.name || r.email, value: r.done, hint: `${r.done}/${st.pool}${r.seconds ? ` · ${formatDuration(r.seconds)}` : ""}` }))} />
+                  <RowBars max={st.pool} rows={st.reviewers.map((r) => ({ label: r.name || r.email, value: r.done, hint: `${r.done}/${st.pool}${r.seconds ? ` · ${formatDuration(r.seconds, locale)}` : ""}` }))} />
                 </div>
               </CardContent>
             </Card>

@@ -41,6 +41,27 @@
     "job": {
       "queued": "Waiting for its turn",
       "running": "In progress"
+    },
+    "unknownError": "Something went wrong and the action did not complete. Try again.",
+    "back": "Back",
+    "skip": "Skip to content",
+    "loadError": {
+      "title": "This page could not be loaded",
+      "text": "The server did not answer. Nothing is lost: check your connection, then try again.",
+      "retry": "Try again"
+    },
+    "unsaved": {
+      "title": "Leave without saving?",
+      "text": "Your changes on this page are not saved yet. They will be lost.",
+      "leave": "Leave without saving",
+      "stay": "Stay on the page"
+    },
+    "session": {
+      "title": "Your session has expired",
+      "text": "Sign in again to continue. In a new tab, this page stays open with what you were writing.",
+      "newTab": "Sign in in a new tab",
+      "here": "Sign in here",
+      "back": "You are signed in again"
     }
   },
   "nav": {
@@ -651,7 +672,12 @@
       "learnedFailed": "The suggestions could not be computed.",
       "learnedLast": "Learned from {inc} inclusions and {exc} exclusions, {date}.",
       "learnedQuality": "Estimated reliability: {level} (AUC {auc}).",
-      "learnedLevel": { "low": "low", "fair": "fair", "good": "good", "high": "very good" },
+      "learnedLevel": {
+        "low": "low",
+        "fair": "fair",
+        "good": "good",
+        "high": "very good"
+      },
       "learnedNew": "{n, plural, one {# decision} other {# decisions}} since then: compute again to learn from {n, plural, one {it} other {them}}.",
       "learnedTerms": "Words that weigh most",
       "learnedTermsInclude": "Toward inclusion:",
@@ -662,7 +688,6 @@
       "learnedListMark": "From your decisions: {decision}",
       "aiChip": "AI: {decision} ({n}%)",
       "myDecisionChip": "You: {decision}",
-      "filters": "Filters",
       "filtersReset": "Reset",
       "filtersShow": "{n, plural, =0 {No reference} one {Show # reference} other {Show # references}}",
       "details": "Reason, labels, note",
@@ -1032,5 +1057,57 @@
       "direct": "Direct or internal",
       "empty": "Nothing counted yet."
     }
+  },
+  "apiErrors": {
+    "unknown": "Something went wrong and the action did not complete. Try again; if it happens again, write to us from the Contact page.",
+    "offline": "The server cannot be reached. Check your connection, then try again.",
+    "server": "The server ran into a problem. Try again in a moment.",
+    "forbidden": "Your role in this review does not allow this.",
+    "missing": "This no longer exists, or you do not have access to it.",
+    "invalid": "One of the fields is not filled in as expected. Check what you entered.",
+    "field_email": "This email address is not valid. Example: name@university.org.",
+    "field_password": "The password needs at least 8 characters.",
+    "field_title": "The title is required.",
+    "field_name": "This name is not valid.",
+    "field_key": "This key is not valid. Copy the whole key from the provider's site.",
+    "not_signed_in": "Your session has expired. Sign in again to continue.",
+    "bad_credentials": "Wrong email or password.",
+    "account_disabled": "This account is disabled. Write to us from the Contact page to have it reopened.",
+    "account_exists": "An account already exists for this email. Sign in, or ask for a sign-in link.",
+    "google_off": "Sign-in with Google is not enabled on this server. Use your email.",
+    "link_invalid": "This link has expired or was already used. Ask for a new one.",
+    "invitation_invalid": "This invitation has expired or was withdrawn. Ask the person who invited you to send a new one.",
+    "email_failed": "The email could not be sent. Try again in a few minutes.",
+    "review_missing": "This review does not exist, or you do not have access to it.",
+    "record_missing": "This reference no longer exists: it may have been deleted with its import.",
+    "import_missing": "This import no longer exists.",
+    "job_missing": "This task no longer exists.",
+    "member_missing": "This person is no longer part of the review.",
+    "pair_missing": "This pair of duplicates has already been settled.",
+    "extraction_missing": "There is no extraction for this study yet.",
+    "not_a_member": "You are not part of this review. Ask its owner for an invitation.",
+    "role_needed": "Only {role, select, owner {the owner} admin {the admins} reviewer {the reviewers} other {another role}} of the review can do this.",
+    "admins_only": "Only the admins of the review can remove another member.",
+    "consensus_admins": "Only the admins of the review can settle a decision for the team.",
+    "operators_only": "This page is for the administrators of the server.",
+    "not_your_job": "This task was started by someone else.",
+    "owner_leaves": "The owner cannot leave their own review.",
+    "owner_role": "The owner's role cannot be changed.",
+    "already_member": "This person is already part of the review.",
+    "nothing_to_undo": "There is nothing left to undo: this decision has already been taken back.",
+    "learn_too_few": "At least {min} decisions are needed, with {each} includes and {each} excludes, to learn from your choices.",
+    "ai_key_needed": "The AI needs an API key: add yours in your settings.",
+    "not_a_doi": "This is not a DOI. A DOI starts with 10., for example 10.1016/j.rser.2020.109990.",
+    "not_a_link": "Paste a DOI (10.…), a handle or a web address that starts with https://.",
+    "not_a_pdf": "This file is not a PDF.",
+    "pdf_unreadable": "This PDF cannot be read: it may be damaged or protected by a password.",
+    "pdf_missing": "This reference has no PDF. Add it from your computer.",
+    "pdf_not_found_online": "No open-access version was found. Add the PDF from your computer.",
+    "pdf_fetch_failed": "The open-access PDF could not be downloaded. Try again, or add it from your computer.",
+    "file_too_large": "This file is over the limit of {mb} MB.",
+    "file_too_large_any": "This file is too large.",
+    "form_empty": "No field was found in this file. Its first row must hold the names of the columns: Key, Label, Kind, Options, Hint.",
+    "form_unreadable": "This file could not be read. Save it as CSV or Excel (.xlsx), then try again.",
+    "form_invalid": "The form cannot be saved: {errors}"
   }
 }
