@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { useEffect, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { Check, CircleHelp, Keyboard, Pencil, Undo2, X } from "lucide-react";
 import type { Decision } from "@/lib/api";
@@ -56,7 +56,7 @@ export function Votes({ votes, me }: { votes: Decision[]; me?: string }) {
 }
 
 export type BarProps = {
-  barRef: Ref<HTMLDivElement>;
+  barRef: RefObject<HTMLDivElement | null>;
   narrow: boolean;
   /** The decision there is already, whose button is filled. */
   current: string | undefined;
@@ -95,7 +95,7 @@ export function DecisionBar(p: BarProps) {
   const button = (d: Choice) => {
     const on = p.current === d;
     return (
-      <Button key={d} variant={d} aria-pressed={on} className={cn(p.narrow ? "h-12 px-2 [@media(max-height:30rem)]:h-11" : "pointer-coarse:h-12", on && FILLED[d])}
+      <Button key={d} variant={d} aria-pressed={on} className={cn(p.narrow ? "h-auto min-h-12 min-w-0 px-1 short:min-h-11 short:text-[0.8125rem] @max-[21rem]:[&_svg]:hidden short:@max-[24rem]:[&_svg]:hidden" : "pointer-coarse:h-12", on && FILLED[d])}
               onKeyDown={(e: KeyboardEvent) => { if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault(); }}
               onClick={() => p.onDecide(d)}>
         {p.narrow ? <DecisionIcon decision={d} /> : on && <DecisionIcon decision={d} />}{word(d)}
@@ -109,7 +109,7 @@ export function DecisionBar(p: BarProps) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="text-sm font-semibold">{p.settle.settled ? t("settle.current", { decision: word(p.settle.settled.decision as Choice) }) : t("settle.title")}</p>
         {p.settle.settled && <Button variant="link" size="xs" className="h-auto min-h-6 px-0 pointer-coarse:min-h-9" onClick={p.settle.onClear}>{t("settle.clear")}</Button>}
-        {p.settle.onOwn && <Button variant="link" size="xs" className="h-auto min-h-6 px-0 text-muted-foreground pointer-coarse:min-h-9" onClick={p.settle.onOwn}>{t("settle.own")}</Button>}
+        {p.settle.onOwn && <Button variant="link" size="xs" className="h-auto min-h-6 px-0 whitespace-normal text-left text-muted-foreground pointer-coarse:min-h-9" onClick={p.settle.onOwn}>{t("settle.own")}</Button>}
       </div>
       <Votes votes={p.settle.votes} me={p.settle.me} />
     </div>
@@ -120,8 +120,8 @@ export function DecisionBar(p: BarProps) {
     </p>
   );
   const undo = p.undo && (
-    <Button variant="ghost" size="sm" className={cn("shrink-0", p.narrow && "min-h-11 px-2 text-[13px] [@media(max-height:30rem)]:hidden")} onClick={p.undo.run} aria-disabled={p.undo.busy} title={t("undoHint")}>
-      <Undo2 aria-hidden /><span className="min-w-0 truncate">{t("undoLast", { decision: p.undo.label })}</span>
+    <Button variant="ghost" size="sm" className={cn("shrink-0", p.narrow && "min-h-11 px-2 text-[0.8125rem] short:min-w-11 short:@max-[18rem]:hidden")} onClick={p.undo.run} aria-disabled={p.undo.busy} title={t("undoHint")}>
+      <Undo2 aria-hidden /><span className={cn("min-w-0 truncate", p.narrow && "short:sr-only")}>{t("undoLast", { decision: p.undo.label })}</span>
     </Button>
   );
   const Bar = p.narrow ? PhoneBar : DesktopBar;
@@ -143,7 +143,7 @@ function DesktopBar({ barRef, ...p }: Laid) {
       <div className="flex items-center gap-2">
         {p.buttons}
         <button type="button" aria-expanded={open === "yes"} aria-controls="decision-details" onClick={() => setOpen(open === "yes" ? "no" : "yes")}
-                className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-[13px] text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-12">
+                className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-[0.8125rem] text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-12">
           <Pencil className="size-3.5 shrink-0" aria-hidden /><span className={cn("min-w-0 truncate", p.typed && open === "no" && "text-foreground")}>{(open === "no" && p.typed) || t("details")}</span>
         </button>
         {p.undoButton}
@@ -164,29 +164,41 @@ function PhoneBar({ barRef, ...p }: Laid) {
   const close = () => { p.onLabelsDone(); setOpen(false); };
   useBackCloses(open, close);
   useBackCloses(p.asking, p.onStopAsking);
+  // The bar holds to the bottom as long as it leaves the window to the record: with a very large text,
+  // it stands after it instead of hiding it.
+  const [tall, setTall] = useState(false);
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return undefined;
+    const watch = new ResizeObserver(() => setTall(bar.offsetHeight > window.innerHeight * 0.55));
+    watch.observe(bar);
+    return () => watch.disconnect();
+  }, [barRef]);
   return (
-    // In a window with no height to spare (a phone on its side), everything is on one row.
+    // In a window with little height (a small phone, or one on its side), everything is on one row.
     <div ref={barRef} data-decision-bar=""
-         className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 mt-auto flex flex-col gap-2 rounded-b-lg border-t border-border bg-card p-3 [@media(max-height:30rem)]:flex-row [@media(max-height:30rem)]:items-center [@media(max-height:30rem)]:py-1.5">
+         className={cn("@container z-10 mt-auto flex flex-col gap-2 rounded-b-lg border-t border-border bg-card p-3 short:gap-1.5 short:py-1.5", !tall && "sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))]")}>
       {p.notice}
       {p.hint}
       {p.settling}
       {p.own}
-      <div className="flex items-center gap-2">
-        <Sheet open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
-          <SheetTrigger className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md text-left text-[13px] text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(max-height:30rem)]:min-w-11 [@media(max-height:30rem)]:justify-center">
-            <Pencil className="size-4 shrink-0" aria-hidden /><span className={cn("min-w-0 truncate [@media(max-height:30rem)]:sr-only", p.typed && "text-foreground")}>{p.typed || t("details")}</span>
-          </SheetTrigger>
-          <SheetContent title={t("details")} closeLabel={c("close")} footer={<SheetClose asChild><Button className="h-11 flex-1">{t("detailsDone")}</Button></SheetClose>}>
-            <Details {...p} big />
-          </SheetContent>
-        </Sheet>
-        {p.undoButton}
+      <div className="flex flex-col gap-2 short:flex-row short:items-center short:gap-1">
+        <div className="flex min-w-0 items-center gap-2 short:gap-0">
+          <Sheet open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
+            <SheetTrigger className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md text-left text-[0.8125rem] text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring short:min-w-11 short:justify-center">
+              <Pencil className="size-4 shrink-0" aria-hidden /><span className={cn("min-w-0 truncate short:sr-only", p.typed && "text-foreground")}>{p.typed || t("details")}</span>
+            </SheetTrigger>
+            <SheetContent title={t("details")} closeLabel={c("close")} footer={<SheetClose asChild><Button className="h-11 flex-1">{t("detailsDone")}</Button></SheetClose>}>
+              <Details {...p} big />
+            </SheetContent>
+          </Sheet>
+          {p.undoButton}
+        </div>
+        <div className="grid auto-cols-fr grid-flow-col gap-2 short:flex-1 short:gap-1.5 @max-[13rem]:grid-flow-row">{p.buttons}</div>
       </div>
       <Sheet open={p.asking} onOpenChange={(o) => { if (!o) p.onStopAsking(); }}>
         <SheetContent title={t("why.title")} closeLabel={c("close")}><Reasons big reasons={p.reasons} onPick={p.onAnswer} /></SheetContent>
       </Sheet>
-      <div className="grid auto-cols-fr grid-flow-col gap-2 [@media(max-height:30rem)]:flex-1">{p.buttons}</div>
     </div>
   );
 }

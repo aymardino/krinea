@@ -49,7 +49,7 @@ export function LearnedCard({ reviewId, onReady }: { reviewId: string; onReady: 
 
   return (
     <section className="rounded-lg border border-border bg-card p-4" aria-labelledby="learned-title">
-      <h2 id="learned-title" className="flex items-center gap-2 text-[13px] font-semibold"><Lightbulb className="size-3.5 text-muted-foreground" aria-hidden />{t("learnedTitle")}</h2>
+      <h2 id="learned-title" className="flex items-center gap-2 text-[0.8125rem] font-semibold"><Lightbulb className="size-3.5 text-muted-foreground" aria-hidden />{t("learnedTitle")}</h2>
       {!s.ready ? (
         <div className="mt-2 space-y-1.5 text-xs text-muted-foreground">
           <p className="leading-snug">{t("learnedIntro")}</p>

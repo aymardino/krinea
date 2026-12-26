@@ -99,7 +99,7 @@ export function AiCard({ review, onRun, running, label, hint, options, status }:
 
   return (
     <section className="rounded-lg border border-border bg-card p-4" aria-labelledby="ai-title">
-      <h2 id="ai-title" className="flex items-center gap-2 text-[13px] font-semibold"><Bot className="size-3.5 text-muted-foreground" aria-hidden />{t("aiTitle")}</h2>
+      <h2 id="ai-title" className="flex items-center gap-2 text-[0.8125rem] font-semibold"><Bot className="size-3.5 text-muted-foreground" aria-hidden />{t("aiTitle")}</h2>
       <p className="mt-1 text-xs text-muted-foreground">
         {name}{known && <> · {mine ? t("aiKeyOn") : creditsLeft > 0 ? t("aiCredits", { n: formatNumber(creditsLeft, locale) }) : t("aiKeyOff")}</>}
       </p>

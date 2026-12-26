@@ -41,7 +41,7 @@ export function paragraphs(abstract: string): Part[] {
  *  apart from each other, with their names. */
 export function Abstract({ text, include, exclude, search, className }: { text: string; include?: string[]; exclude?: string[]; search?: string; className?: string }) {
   return (
-    <div data-swipe-text="" className={cn("max-w-[66ch] space-y-2.5 text-[15px] leading-[1.65] lg:text-base lg:leading-[1.65]", className)}>
+    <div data-swipe-text="" className={cn("max-w-[66ch] space-y-2.5 text-[0.9375rem] leading-[1.65] lg:text-base lg:leading-[1.65]", className)}>
       {paragraphs(text).map((p, i) => (
         <p key={i} className="whitespace-pre-line">
           {p.heading && <span className="mr-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{p.heading}</span>}

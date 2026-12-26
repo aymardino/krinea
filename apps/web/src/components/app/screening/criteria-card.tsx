@@ -32,7 +32,7 @@ export function CriteriaText({ review }: { review: Review }) {
   const settings = `/app/reviews/${review.id}/settings`;
   const owner = review.members.find((m) => m.role === "owner")?.name;
   return (
-    <div className="space-y-3 text-[13px] leading-relaxed">
+    <div className="space-y-3 text-[0.8125rem] leading-relaxed">
       {question && <p className="break-words font-medium">{question}</p>}
       <Criteria title={t("criteria.include")} text={inclusion} tone="text-include" />
       <Criteria title={t("criteria.exclude")} text={exclusion} tone="text-exclude" />
@@ -52,7 +52,7 @@ export function CriteriaCard({ review }: { review: Review }) {
     <section className="rounded-lg border border-border bg-card" aria-labelledby="criteria-title">
       <h2 id="criteria-title">
         <button type="button" aria-expanded={open === "yes"} aria-controls="criteria-text" onClick={() => setOpen(open === "yes" ? "no" : "yes")}
-                className="flex w-full items-center gap-2 rounded-lg p-4 text-left text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                className="flex w-full items-center gap-2 rounded-lg p-4 text-left text-[0.8125rem] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <ListChecks className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /><span className="min-w-0 flex-1">{t("criteria.title")}</span>
           <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open === "yes" && "rotate-180")} aria-hidden />
         </button>

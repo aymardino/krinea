@@ -551,7 +551,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   );
   const criteriaButton = (className?: string) => (
     <Sheet open={criteriaOpen} onOpenChange={setCriteriaOpen}>
-      <SheetTrigger asChild><Button variant="outline" className={className}><ListChecks aria-hidden />{t("criteria.short")}</Button></SheetTrigger>
+      <SheetTrigger asChild><Button variant="outline" className={className}><ListChecks aria-hidden /><span className="@max-[20rem]:sr-only">{t("criteria.short")}</span></Button></SheetTrigger>
       <SheetContent title={t("criteria.title")} closeLabel={c("close")}><CriteriaText review={review} /></SheetContent>
     </Sheet>
   );
@@ -564,7 +564,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
       {/* The PDFs of many studies at once, each sent to the study it belongs to (D-55). */}
       {editable && stage === "ft" && (
         <section className="rounded-lg border border-border bg-card p-4" aria-labelledby="pdfs-title">
-          <h2 id="pdfs-title" className="flex items-center gap-2 text-[13px] font-semibold"><FileText className="size-3.5 text-muted-foreground" aria-hidden />{tb("cardTitle")}</h2>
+          <h2 id="pdfs-title" className="flex items-center gap-2 text-[0.8125rem] font-semibold"><FileText className="size-3.5 text-muted-foreground" aria-hidden />{tb("cardTitle")}</h2>
           <p className="mt-2 text-xs leading-snug text-muted-foreground">{tb("cardText")}</p>
           <BulkPdfDialog reviewId={rid} className="mt-3 w-full" onDone={pdfChanged} />
         </section>
@@ -605,7 +605,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   );
   const abstract = rec && (rec.abstract
     ? <Abstract text={rec.abstract} include={inc} exclude={exc} search={list.search} />
-    : <p data-swipe-text="" className="max-w-[66ch] text-[15px] text-muted-foreground">{t("noAbstract")}</p>);
+    : <p data-swipe-text="" className="max-w-[66ch] text-[0.9375rem] text-muted-foreground">{t("noAbstract")}</p>);
   const failedToLoad = loadFailed(page);
 
   return (
@@ -634,17 +634,17 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
           filters. The message of a decision shows over the strip, never over the card. */}
       {narrow && (
         <div ref={stripRef} className="sticky top-14 z-20 -mx-4 -mb-1 -mt-3 bg-background px-3 sm:-mx-6 sm:px-5">
-          <div className="flex h-12 items-center justify-between gap-2">
+          <div className="@container flex min-h-12 flex-wrap items-center justify-between gap-x-2">
             <div className="flex items-center text-sm tabular-nums text-muted-foreground">
               <Button size="icon" variant="ghost" className="size-11" aria-label={c("previous")} onClick={() => goto(-1)} disabled={offset + index <= 0}><ChevronLeft aria-hidden /></Button>
               <span className={cn("whitespace-nowrap", page.isPlaceholderData && "opacity-60")}>{items.length ? `${place1} / ${total || items.length}` : "0"}</span>
               <Button size="icon" variant="ghost" className="size-11" aria-label={c("next")} onClick={() => goto(1)} disabled={offset + index >= total - 1}><ChevronRight aria-hidden /></Button>
             </div>
             <div className="flex min-w-0 items-center gap-2">
-              {criteriaButton("h-11 shrink-0 rounded-full px-3 text-[13px] max-[359px]:hidden")}
+              {criteriaButton("min-h-11 shrink-0 rounded-full px-3 text-[0.8125rem]")}
               <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
                 <SheetTrigger asChild>
-                  <Button variant="outline" className="h-11 min-w-0 rounded-full px-3 text-[13px]">
+                  <Button variant="outline" className="min-h-11 min-w-0 rounded-full px-3 text-[0.8125rem]">
                     <SlidersHorizontal aria-hidden /><span className="sr-only">{t("filters")}: </span><span className="min-w-0 truncate">{list.views.length ? list.views.map(viewName).join(", ") : t("views.all")}</span>
                     {nFilters > 0 && <span className="shrink-0 rounded-full bg-brand-600 px-1.5 text-xs font-semibold tabular-nums leading-[1.125rem] text-white">{nFilters}</span>}
                   </Button>
@@ -727,10 +727,10 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
                     {narrow && rec.learned && !rec.my_decision && <DecisionChip decision={rec.learned.decision} icon={<Lightbulb aria-hidden />}>{t("learnedChip", { decision: word(rec.learned.decision) })}</DecisionChip>}
                   </div>
                 )}
-                <h2 ref={titleRef} tabIndex={-1} className={cn("font-display font-semibold outline-none", narrow ? "text-[17px] leading-[1.3]" : "text-xl leading-[1.35]")}>
+                <h2 ref={titleRef} tabIndex={-1} className={cn("font-display font-semibold outline-none", narrow ? "text-[1.0625rem] leading-[1.3]" : "text-xl leading-[1.35]")}>
                   {rec.title ? <Highlight text={rec.title} include={inc} exclude={exc} search={list.search} /> : <span className="text-muted-foreground">{t("untitled")}</span>}
                 </h2>
-                <Authors authors={rec.authors} search={list.search} shown={narrow ? 2 : 4} className={cn("mt-1", narrow && "text-[13px]")} />
+                <Authors authors={rec.authors} search={list.search} shown={narrow ? 2 : 4} className={cn("mt-1", narrow && "text-[0.8125rem]")} />
                 {/* The year and the sources on a line of text, with the way to the article: above the
                     abstract, where the decision bar never hides it. */}
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
@@ -789,7 +789,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
                            undo={held ? { label: wordOf(held), busy: false, run: takeBack } : last ? { label: last.label, busy: undoing, run: takeBack } : null}
                            onHelp={() => setHelpOpen(true)} notice={notice}
                            hint={narrow && swipeSeen === "no" ? (
-                             <p className="flex items-center gap-3 rounded-md bg-brand-50 py-1 pl-3 pr-1 text-[13px] leading-snug text-brand-900 [@media(max-height:30rem)]:hidden">
+                             <p className="flex items-center gap-3 rounded-md bg-brand-50 py-1 pl-3 pr-1 text-[0.8125rem] leading-snug text-brand-900 [@media(max-height:30rem)]:hidden">
                                <span className="min-w-0 flex-1">{t("swipeFirst")}</span><Button size="sm" variant="ghost" className="shrink-0" onClick={() => setSwipeSeen("yes")}>{t("gotIt")}</Button>
                              </p>
                            ) : inPdf && !narrow ? <p className="text-xs text-muted-foreground">{t("pdfHasKeys")}</p> : undefined} />

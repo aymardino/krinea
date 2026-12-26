@@ -2,6 +2,8 @@
 @import "@fontsource-variable/inter";
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* A window with little height: a small phone with the bars of its browser, or a phone on its side. */
+@custom-variant short (@media (max-height: 38rem));
 
 /* Krinea design tokens. One blue family (brand), one warm ink family (ink). The marketing
    pages are white; the application sits on a quiet canvas (further down). The semantic
