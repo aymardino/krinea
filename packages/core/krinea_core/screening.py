@@ -27,32 +27,6 @@ DEFAULT_EXCLUSION_REASONS = [
     "Duplicate",
     "Other",
 ]
-# The same reasons, in the same order, for the reviews created in French.
-DEFAULT_EXCLUSION_REASONS_FR = [
-    "Population ou contexte non éligible",
-    "Intervention ou sujet non éligible",
-    "Critère de jugement non éligible",
-    "Type d'étude non éligible",
-    "Pas une étude primaire (éditorial, résumé seul, revue)",
-    "Langue",
-    "Texte intégral indisponible",
-    "Doublon",
-    "Autre",
-]
-
-
-def default_reasons(locale: str = "en") -> list[str]:
-    """The exclusion reasons a review starts with, in the language it is created in."""
-    return list(DEFAULT_EXCLUSION_REASONS_FR if str(locale or "").startswith("fr") else DEFAULT_EXCLUSION_REASONS)
-
-
-def translate_reason(reason: str, locale: str = "en") -> str:
-    """A default reason in another language; a reason the team wrote is returned as it is."""
-    for known in (DEFAULT_EXCLUSION_REASONS, DEFAULT_EXCLUSION_REASONS_FR):
-        if reason in known:
-            return default_reasons(locale)[known.index(reason)]
-    return reason
-
 
 DEFAULT_CRITERIA = {
     "question": "",
@@ -74,16 +48,13 @@ def run_instructions(text) -> str:
     return str(text or "").strip()[:AI_INSTRUCTIONS_MAX]
 
 
-def criteria_with_defaults(criteria: dict | None, locale: str = "en") -> dict:
-    """The criteria of a review, completed; `locale` is the language of the reasons given to a
-    review that has none."""
+def criteria_with_defaults(criteria: dict | None) -> dict:
     out = {k: (list(v) if isinstance(v, list) else v) for k, v in DEFAULT_CRITERIA.items()}
-    out["exclusion_reasons"] = default_reasons(locale)
     for k, v in (criteria or {}).items():
         if v is not None:
             out[k] = v
     if not out.get("exclusion_reasons"):
-        out["exclusion_reasons"] = default_reasons(locale)
+        out["exclusion_reasons"] = list(DEFAULT_EXCLUSION_REASONS)
     try:
         out["required_reviewers"] = max(1, int(out.get("required_reviewers") or 1))
     except (TypeError, ValueError):

@@ -98,6 +98,6 @@ def verify_id_token(id_token: str, nonce: str | None = None) -> dict:
 def safe_next(path: str | None) -> str:
     """Only relative paths inside the web app are allowed as a post-login target."""
     p = (path or "/app").strip()
-    if not p.startswith("/") or p.startswith("//") or "\\" in p or any(ord(c) < 32 for c in p):
+    if not p.startswith("/") or p.startswith("//") or "\\" in p:
         return "/app"
     return p

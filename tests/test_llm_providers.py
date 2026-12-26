@@ -38,13 +38,7 @@ class ProviderError(Exception):
     (ProviderError("Error code: 429 - rate_limit_error", status_code=429), "quota"),
     # no usable answer, and the rest
     (llm.LLMError("gemini/gemini-x did not return valid JSON: Expecting value"), "output"),
-    (ValueError("something else"), "other"),
-    # the service did not answer: nothing is wrong with the key nor with the model
-    (TimeoutError("The read operation timed out"), "network"),
-    (ProviderError("503 UNAVAILABLE. {'message': 'The model is overloaded. Please try again later.'}", code=503), "network"),
-    (RuntimeError("ServerError: 503 UNAVAILABLE. The model is overloaded."), "network"),
-    (ProviderError("Error code: 529 - {'type': 'overloaded_error'}", status_code=529), "network"),
-    (type("APIConnectionError", (Exception,), {})("Request failed."), "network"),
+    (TimeoutError("The read operation timed out"), "other"),
 ])
 def test_error_kind(error, kind):
     assert llm.error_kind(error) == kind

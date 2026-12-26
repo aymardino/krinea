@@ -5,10 +5,9 @@ import * as SeparatorPrimitive from "@radix-ui/react-separator";
 import * as AvatarPrimitive from "@radix-ui/react-avatar";
 import { cn } from "@/lib/utils";
 
-/** A bar of progress. Give it an `aria-label`: what it measures is told to screen readers. */
 export const Progress = React.forwardRef<React.ElementRef<typeof ProgressPrimitive.Root>, React.ComponentPropsWithoutRef<typeof ProgressPrimitive.Root> & { tone?: "brand" | "include" | "amber" }>(
   ({ className, value, tone = "brand", ...props }, ref) => (
-    <ProgressPrimitive.Root ref={ref} value={value} className={cn("relative h-2 w-full overflow-hidden rounded-full bg-muted", className)} {...props}>
+    <ProgressPrimitive.Root ref={ref} className={cn("relative h-2 w-full overflow-hidden rounded-full bg-muted", className)} {...props}>
       <ProgressPrimitive.Indicator
         className={cn("h-full w-full flex-1 rounded-full transition-all", tone === "brand" && "bg-brand-500", tone === "include" && "bg-include", tone === "amber" && "bg-amber-500")}
         style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
@@ -39,14 +38,14 @@ export function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivEl
 }
 
 export function Kbd({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <kbd className={cn("inline-flex h-5 min-w-5 items-center justify-center rounded border border-border bg-muted px-1.5 font-mono text-xs font-medium text-muted-foreground", className)}>{children}</kbd>;
+  return <kbd className={cn("inline-flex h-5 min-w-5 items-center justify-center rounded border border-border bg-muted px-1.5 font-mono text-[11px] font-medium text-muted-foreground", className)}>{children}</kbd>;
 }
 
 export function EmptyState({ icon, title, description, action, className }: { icon?: React.ReactNode; title: string; description?: string; action?: React.ReactNode; className?: string }) {
   return (
     <div className={cn("flex flex-col items-center justify-center rounded-lg border border-dashed border-ink-300 bg-card/60 px-6 py-14 text-center", className)}>
       {icon && <div className="mb-3 text-brand-600 [&_svg]:size-8">{icon}</div>}
-      <h2 className="text-base font-semibold">{title}</h2>
+      <p className="text-base font-semibold">{title}</p>
       {description && <p className="mt-1 max-w-md text-sm text-muted-foreground">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
@@ -58,7 +57,7 @@ export function Stat({ label, value, hint, tone, bare, className }: { label: str
   return (
     <div className={cn("bg-card px-4 py-3.5", bare ? "min-w-40 flex-1" : "rounded-lg border border-border", className)}>
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className={cn("mt-1.5 font-display text-2xl font-semibold leading-none tabular-nums", tone === "include" && "text-include", tone === "maybe" && "text-maybe-ink", tone === "exclude" && "text-exclude", tone === "conflict" && "text-conflict", tone === "brand" && "text-brand-700 dark:text-brand-300")}>{value}</p>
+      <p className={cn("mt-1.5 font-display text-2xl font-semibold leading-none tabular-nums", tone === "include" && "text-include", tone === "maybe" && "text-maybe", tone === "exclude" && "text-exclude", tone === "conflict" && "text-conflict", tone === "brand" && "text-brand-700 dark:text-brand-300")}>{value}</p>
       {hint && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
