@@ -533,14 +533,6 @@ def decode_bytes(data: bytes) -> str:
 _TABLE_NAMES = {n for names in _COLUMN_SYNONYMS.values() for n in names} | set(_PAGE_START) | set(_PAGE_END)
 
 
-class NoTitleColumn(ValueError):
-    """A table without a column of titles or of DOIs; `columns` holds the names it has."""
-
-    def __init__(self, columns: list[str]):
-        self.columns = columns[:15]
-        super().__init__("No title or DOI column found. Columns seen: " + ", ".join(self.columns))
-
-
 def _table_frames(stream, filename: str, encoding: str):
     """The table as data frames of the columns read: an Excel sheet at once, a CSV file 2,000
     rows at a time."""
@@ -589,7 +581,8 @@ def iter_table(stream, filename: str = "", encoding: str = "utf-8") -> Iterator[
             p_start = next((cols[n] for n in _PAGE_START if n in cols), None)
             p_end = next((cols[n] for n in _PAGE_END if n in cols), None)
             if "title" not in mapping and "doi" not in mapping:
-                raise NoTitleColumn(_table_columns(stream, filename, encoding))
+                raise ValueError("No title or DOI column found. Columns seen: "
+                                 + ", ".join(_table_columns(stream, filename, encoding)[:15]))
         for _, row in df.iterrows():
             rec = {f: str(row[c]) for f, c in mapping.items()}
             if not rec.get("pages") and p_start and str(row[p_start]).strip():
@@ -604,7 +597,7 @@ def iter_table(stream, filename: str = "", encoding: str = "utf-8") -> Iterator[
     if mapping is None:                     # no row at all: fine with a title or DOI column
         columns = _table_columns(stream, filename, encoding)
         if not {c.strip().lower() for c in columns} & set(_COLUMN_SYNONYMS["title"] + _COLUMN_SYNONYMS["doi"]):
-            raise NoTitleColumn(columns)
+            raise ValueError("No title or DOI column found. Columns seen: " + ", ".join(columns[:15]))
 
 
 def parse_table(data: bytes, filename: str = "") -> list[dict]:

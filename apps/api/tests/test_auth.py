@@ -27,36 +27,12 @@ def test_magic_link(client):
     assert r.status_code == 200
     assert "dev_link" not in r.json()                  # BASE_URL is not a local address
     link = last_link("magic@example.org")
-    assert link.startswith("http://web.test/fr/auth/magic?token=") and "next=" not in link
+    assert link.startswith("http://web.test/auth/magic?token=")
     token = link.split("token=")[1]
-    r = client.post("/auth/magic-link/verify", json={"token": token, "locale": "fr"})
+    r = client.post("/auth/magic-link/verify", json={"token": token})
     assert r.status_code == 200 and r.json()["email_verified"] is True
-    # The account the link creates is in the language of the page, and has no password
-    assert r.json()["locale"] == "fr" and r.json()["has_password"] is False and r.json()["password_cleared"] is False
     assert client.get("/auth/me").json()["email"] == "magic@example.org"
     assert client.post("/auth/magic-link/verify", json={"token": token}).status_code == 400   # single use
-
-
-def test_magic_link_leads_to_the_page_asked_for(client):
-    """An invitation is not lost on the way through the e-mail; an address out of Krinea is."""
-    client.post("/auth/magic-link", json={"email": "next@example.org", "next": "/invite/abc-1"})
-    assert last_link("next@example.org").endswith("&next=%2Finvite%2Fabc-1")
-    for bad in ("https://evil.example", "//evil.example", "/\t/evil.example", "/\\evil.example"):
-        client.post("/auth/magic-link", json={"email": "next@example.org", "next": bad})
-        assert "next=" not in last_link("next@example.org"), bad
-
-
-def test_disabled_account_is_told_so_by_its_link(client):
-    from krinea_api import db as dbmod
-    from krinea_api import models
-
-    register(client, "closed@example.org")
-    with dbmod.session_factory()() as db:
-        db.query(models.User).filter_by(email="closed@example.org").update({"is_active": False})
-        db.commit()
-    client.post("/auth/magic-link", json={"email": "closed@example.org"})
-    r = client.post("/auth/magic-link/verify", json={"token": last_link("closed@example.org").split("token=")[1]})
-    assert r.status_code == 403 and r.json()["code"] == "account_disabled"
 
 
 def test_provider_keys_and_usage(client):
@@ -101,7 +77,7 @@ def test_google_sign_in(client, monkeypatch):
 
     # Wrong state -> back to sign-in with an error
     r = client.get("/auth/google/callback", params={"code": "abc", "state": "nope"}, follow_redirects=False)
-    assert r.status_code == 302 and r.headers["location"].endswith("/fr/sign-in?error=google&next=%2Fapp%2Freviews%2Fx")
+    assert r.status_code == 302 and r.headers["location"].endswith("/fr/sign-in?error=google")
 
     # A failed attempt clears the pending state: start again, then stub Google's side
     r = client.get("/auth/google/start", params={"next": "/app/reviews/x", "locale": "fr"}, follow_redirects=False)
@@ -186,8 +162,6 @@ def test_magic_link_evicts_whoever_registered_the_address_first(client, client2)
     token = last_link("victim@example.org").split("token=")[1]
     r = victim.post("/auth/magic-link/verify", json={"token": token})
     assert r.status_code == 200 and r.json()["email_verified"] is True
-    # The password may have been the person's own: the page is told that it is gone
-    assert r.json()["password_cleared"] is True and r.json()["has_password"] is False
 
     assert attacker.get("/auth/me").status_code == 401                 # old session closed
     r = attacker.post("/auth/login", json={"email": "victim@example.org", "password": "attacker-password"})
@@ -201,12 +175,10 @@ def test_magic_link_evicts_whoever_registered_the_address_first(client, client2)
     assert second_device.post("/auth/magic-link/verify", json={"token": token}).status_code == 200
     assert victim.get("/auth/me").status_code == 200
     # ...and a password the verified owner sets keeps working
-    r = victim.patch("/auth/me", json={"password": "victim-password"})
-    assert r.status_code == 200 and r.json()["has_password"] is True
+    assert victim.patch("/auth/me", json={"password": "victim-password"}).status_code == 200
     victim.post("/auth/magic-link", json={"email": "victim@example.org"})
     token = last_link("victim@example.org").split("token=")[1]
-    r = victim.post("/auth/magic-link/verify", json={"token": token})
-    assert r.status_code == 200 and r.json()["password_cleared"] is False
+    assert victim.post("/auth/magic-link/verify", json={"token": token}).status_code == 200
     r = victim.post("/auth/login", json={"email": "victim@example.org", "password": "victim-password"})
     assert r.status_code == 200
 
@@ -228,8 +200,7 @@ def test_google_sign_in_evicts_whoever_registered_the_address_first(client, clie
     r = victim.get("/auth/google/start", follow_redirects=False)
     state = parse_qs(urlparse(r.headers["location"]).query)["state"][0]
     r = victim.get("/auth/google/callback", params={"code": "abc", "state": state}, follow_redirects=False)
-    # The page that says the password is gone comes first
-    assert r.status_code == 302 and r.headers["location"] == "http://web.test/auth/password?cleared=1"
+    assert r.status_code == 302 and r.headers["location"] == "http://web.test/app"
     assert victim.get("/auth/me").json()["email_verified"] is True
 
     assert attacker.get("/auth/me").status_code == 401

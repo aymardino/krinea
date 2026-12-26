@@ -125,10 +125,9 @@ def test_full_flow(client, client2, pdf_bytes, monkeypatch):
     client2.post(f"/reviews/{rid}/records/{europe}/decision", json={"stage": "ta", "decision": "exclude", "reason": "Wrong population / setting"})
     client.post(f"/reviews/{rid}/records/{nigeria}/decision", json={"stage": "ta", "decision": "include"})
     client2.post(f"/reviews/{rid}/records/{nigeria}/decision", json={"stage": "ta", "decision": "exclude", "reason": "Wrong outcome"})
-    # Blind mode: Bob sees only his decision, and nothing says that Alice (owner) disagrees; she sees both
+    # Blind mode: Bob sees only his decision, Alice (owner) sees both
     rec_bob = client2.get(f"/reviews/{rid}/records/{nigeria}").json()
-    assert rec_bob["ta_status"] == "exclude" and len(rec_bob["decisions"]) == 1
-    assert client.get(f"/reviews/{rid}/records/{nigeria}").json()["ta_status"] == "conflict"
+    assert rec_bob["ta_status"] == "conflict" and len(rec_bob["decisions"]) == 1
     rec_alice = client.get(f"/reviews/{rid}/records/{nigeria}").json()
     assert len(rec_alice["decisions"]) == 2
     assert client2.post(f"/reviews/{rid}/records/{nigeria}/decision",
@@ -162,8 +161,8 @@ def test_full_flow(client, client2, pdf_bytes, monkeypatch):
     for c in (client, client2):
         c.post(f"/reviews/{rid}/records/{kenya}/decision", json={"stage": "ft", "decision": "include"})
     prisma = client.get(f"/reviews/{rid}/prisma").json()
-    assert prisma == {**prisma, "identified": 6, "duplicates_removed": 2, "screened": 3, "ta_excluded": 1,
-                      "ta_pending": 1, "sought": 2, "not_retrieved": 1, "assessed": 1, "included": 1}
+    assert prisma == {**prisma, "identified": 6, "duplicates_removed": 2, "screened": 4, "ta_excluded": 1,
+                      "sought": 2, "not_retrieved": 1, "assessed": 1, "included": 1}
     svg = client.get(f"/reviews/{rid}/prisma.svg", params={"variant": "new_v2", "lang": "fr"})
     assert svg.status_code == 200 and svg.text.startswith("<svg") and "Doublons" in svg.text
 
@@ -199,8 +198,6 @@ def test_full_flow(client, client2, pdf_bytes, monkeypatch):
         {"authors": {"value": "Moner-Girona et al.", "quote": "M Moner-Girona"},
          "key_result": {"value": "Mini-grids are least cost.", "quote": "mini-grids are least cost"}}, llm.Usage(5000, 400)))
     r = client2.post(f"/reviews/{rid}/extraction/run", json={"record_ids": [kenya]})
-    assert r.status_code == 409 and r.json()["code"] == "extraction_replaces"     # Alice verified it
-    r = client2.post(f"/reviews/{rid}/extraction/run", json={"record_ids": [kenya], "replace": True})
     assert r.json()["status"] == "done" and r.json()["result"]["ok"] == 1
     ex = client2.get(f"/reviews/{rid}/extraction/{kenya}").json()
     assert ex["status"] == "draft" and ex["values"]["key_result"] == "Mini-grids are least cost."

@@ -214,14 +214,13 @@ def test_an_extraction_form_comes_from_a_spreadsheet(client):
     fields = r.json()["fields"]
     assert [(f["name"], f["kind"], f.get("searches")) for f in fields] == [("main_strand", "text", [file_a]), ("tariff", "number", None)]
     assert r.json()["warnings"] == ["Field 'tariff': no imported file is named 'query9.ris'"]
-    assert r.json()["notes"] == [{"code": "search_unknown", "field": "Tariff", "value": "query9.ris"}]
     assert client.get(f"/reviews/{rid}").json()["extraction_schema"][0]["name"] != "main_strand"     # not saved
 
     assert client.patch(f"/reviews/{rid}", json={"extraction_schema": fields}).status_code == 200
     xlsx = client.get(f"/reviews/{rid}/extraction-schema.xlsx")
     assert xlsx.status_code == 200
     again = client.post(f"/reviews/{rid}/extraction-schema/import", files={"file": ("form.xlsx", xlsx.content, "application/octet-stream")})
-    assert again.json() == {"fields": fields, "warnings": [], "notes": []}
+    assert again.json() == {"fields": fields, "warnings": []}
     assert "query1.ris" in client.get(f"/reviews/{rid}/extraction-schema.csv").text
     bad = client.post(f"/reviews/{rid}/extraction-schema/import", files={"file": ("empty.csv", b"nothing here\n", "text/csv")})
     assert bad.status_code == 400
@@ -250,8 +249,7 @@ def test_ai_runs_ignore_records_of_other_reviews(client, monkeypatch):
         job = models.Job(review_id=mine, user_id=user.id, kind="extract", payload={"record_ids": foreign})
         db.add(job)
         db.commit()
-        res = jobs._run_extract(db, job)
-        assert (res["ok"], res["failed"], res["total"]) == (0, 0, len(foreign))
+        assert jobs._run_extract(db, job) == {"ok": 0, "failed": 0, "total": len(foreign)}
         assert db.query(models.Extraction).filter(models.Extraction.record_id.in_(foreign)).count() == 0
     finally:
         db.close()
@@ -355,12 +353,6 @@ def test_restore_all_gives_records_back_as_imported(client):
     assert client.post(f"/reviews/{rid}/records/{y_a}/restore").json() == {"ok": True}
     back = client.get(f"/reviews/{rid}/records/{y_b}").json()
     assert (back["abstract"], back["journal"], back["source_db"]) == (before_b["abstract"], before_b["journal"], "PubMed")
-    # A record brought back stays so at the next detection, until its pair is asked again.
-    client.post(f"/reviews/{rid}/dedup/run", json={"auto_threshold": 95, "review_threshold": 85})
-    assert client.get(f"/reviews/{rid}/records/{y_a}").json()["duplicate_of"] is None
-    answered = {(c["a"]["id"], c["b"]["id"]): c["id"] for c in client.get(f"/reviews/{rid}/dedup/candidates?status=ignored").json()}
-    assert set(answered) == {(x_a, x_b), (y_a, y_b)}
-    client.post(f"/reviews/{rid}/dedup/candidates/{answered[(y_a, y_b)]}/reopen")
     client.post(f"/reviews/{rid}/dedup/run", json={"auto_threshold": 95, "review_threshold": 85})
     assert client.get(f"/reviews/{rid}/records/{y_a}").json()["duplicate_of"] == y_b
     assert client.post(f"/reviews/{rid}/dedup/restore-all").json() == {"restored": 1}

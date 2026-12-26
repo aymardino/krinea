@@ -20,7 +20,6 @@ from sqlalchemy.orm import Session as DBSession
 from krinea_api import models
 from krinea_api.db import get_db
 from krinea_api.deps import ReviewAccess, current_user
-from krinea_api.services import dedup as dedup_service
 from krinea_api.services import prisma as prisma_service
 from krinea_api.services import screening as scr
 from krinea_core import biblio, extraction_schema, prisma as prisma_core
@@ -268,29 +267,18 @@ def _extraction_pairs(db: DBSession, review: models.Review, role: str, user_id: 
 
 # ── Endpoints ────────────────────────────────────────────────────────────────────
 @router.get("/prisma")
-def prisma(lang: str = "", access=Depends(ReviewAccess("viewer")), db: DBSession = Depends(get_db)):
-    """The PRISMA counts of the review, as they are stored or, with a language, with the sources
-    and the reasons named as in the diagram. `n_unnamed` and `n_no_reason`: the records whose
-    database has no name, and the reports excluded without a reason, which the diagram prints
-    as such."""
-    review, m = access
-    c = prisma_service.counts(db, review, role=m.role)
-    gaps = {"n_unnamed": c["by_source"].get(prisma_core.UNNAMED, 0),
-            "n_no_reason": c["ft_excluded_reasons"].get(prisma_core.NO_REASON, 0)}
-    return {**(prisma_core.localised(c, lang) if lang else c), **gaps}
+def prisma(access=Depends(ReviewAccess("viewer")), db: DBSession = Depends(get_db)):
+    review, _ = access
+    return prisma_service.counts(db, review)
 
 
 @router.get("/prisma.svg")
 def prisma_svg(variant: str = "new_v1", lang: str = "en", download: bool = False,
                access=Depends(ReviewAccess("viewer")), db: DBSession = Depends(get_db)):
-    review, m = access
+    review, _ = access
     if variant not in prisma_core.VARIANTS:
         raise HTTPException(400, f"variant must be one of {', '.join(prisma_core.VARIANTS)}")
-    c = prisma_service.counts(db, review, role=m.role)
-    # While work remains, the figure says so itself, with the date: it leaves the page.
-    twins = dedup_service.state(db, review.id)
-    note = prisma_core.provisional_note(c, models.now().date(), lang, twins["pairs"], twins["not_compared"])
-    svg = prisma_core.render_svg(c, variant=variant, lang=lang, note=note)
+    svg = prisma_core.render_svg(prisma_service.counts(db, review), variant=variant, lang=lang)
     headers = {"Content-Disposition": f'{"attachment" if download else "inline"}; filename="prisma-2020.svg"'}
     return Response(svg, media_type="image/svg+xml", headers=headers)
 
@@ -458,8 +446,8 @@ def export_prisma(fmt: str, import_id: list[str] = Query(default=[]), access=Dep
     """The PRISMA counts of the review, or of the searches of the files given (D-57), as CSV
     or Excel."""
     _table_format(fmt)
-    review, m = access
+    review, _ = access
     rows = []
-    for k, v in prisma_service.counts(db, review, _values(import_id), m.role).items():
+    for k, v in prisma_service.counts(db, review, _values(import_id)).items():
         rows += [[f"{k}:{kk}", vv] for kk, vv in v.items()] if isinstance(v, dict) else [[k, v]]
     return _table(fmt, "prisma_counts", ["item", "n"], rows)

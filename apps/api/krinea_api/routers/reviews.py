@@ -9,13 +9,15 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DBSession
 
 from krinea_api import models, schemas
+from krinea_api.config import get_settings
 from krinea_api.urls import public_base_url
 from krinea_api.db import get_db
-from krinea_api.errors import Refusal
-from krinea_api.deps import ROLE_RANK, ReviewAccess, current_user, log_activity, optional_user
+from krinea_api.deps import ROLE_RANK, ReviewAccess, current_user, log_activity
+from krinea_api.security import expires_in, new_token, token_hash
 from krinea_api.services import dedup as dedup_service
-from krinea_api.services import default_texts, invitations as invites, storage, waiting
+from krinea_api.services import email as email_service
 from krinea_api.services import screening as scr
+from krinea_api.services import storage
 from krinea_core import extraction_schema, llm
 from krinea_core import screening as core_screening
 
@@ -25,12 +27,6 @@ DEFAULT_SETTINGS = {"required_reviewers": 1, "blind": True, "ai_provider": llm.D
                     "ai_model_screening": "", "ai_model_extraction": "", "keeper_rule": "complete",
                     "file_priority": [], "source_priority": [],
                     "dedup_auto_threshold": 95, "dedup_review_threshold": 85}
-
-
-def _locale(review: models.Review) -> str:
-    """The language a review was created in, or put in since; English for those made before the
-    reasons and the form followed the language."""
-    return "fr" if (review.settings or {}).get("locale") == "fr" else "en"
 
 
 def _threshold(value, default: float) -> float:
@@ -62,7 +58,7 @@ def review_out(db: DBSession, review: models.Review, role: str, with_counts: boo
                user: models.User | None = None) -> schemas.ReviewOut:
     return schemas.ReviewOut(
         id=review.id, title=review.title, description=review.description, question=review.question,
-        review_type=review.review_type, criteria=core_screening.criteria_with_defaults(review.criteria or {}, _locale(review)),
+        review_type=review.review_type, criteria=core_screening.criteria_with_defaults(review.criteria or {}),
         settings={**DEFAULT_SETTINGS, **(review.settings or {}), "keeper_rule": dedup_service.keeper_rule(review.settings)},
         extraction_schema=extraction_schema.from_json(review.extraction_schema or []),
         is_archived=review.is_archived, created_at=review.created_at, updated_at=review.updated_at,
@@ -75,33 +71,28 @@ def list_reviews(user: models.User = Depends(current_user), db: DBSession = Depe
     rows = db.execute(select(models.Review, models.Membership.role)
                       .join(models.Membership, models.Membership.review_id == models.Review.id)
                       .where(models.Membership.user_id == user.id).order_by(models.Review.updated_at.desc())).all()
-    waits = waiting.counts(db, [review for review, _ in rows], user)
     out = []
     for review, role in rows:
         n_records = db.scalar(select(func.count()).where(models.Record.review_id == review.id,
                                                           models.Record.is_duplicate.is_(False))) or 0
         n_members = db.scalar(select(func.count()).where(models.Membership.review_id == review.id)) or 1
-        w, screens = waits[review.id], ROLE_RANK[role] >= ROLE_RANK["reviewer"]
+        my_done = db.scalar(select(func.count()).where(models.Decision.review_id == review.id,
+                                                        models.Decision.reviewer == user.id,
+                                                        models.Decision.stage == "ta")) or 0
         out.append(schemas.ReviewSummary(id=review.id, title=review.title, review_type=review.review_type,
                                          my_role=role, is_archived=review.is_archived, updated_at=review.updated_at,
                                          n_records=int(n_records), n_members=int(n_members),
-                                         progress=round(w["ta_done"] / n_records, 3) if n_records else 0.0,
-                                         left_ta=max(0, int(n_records) - w["ta_done"]) if screens else 0,
-                                         left_ft=max(0, w["ft_pool"] - w["ft_done"]) if screens else 0,
-                                         conflicts=w["conflicts"] if ROLE_RANK[role] >= ROLE_RANK["admin"] else 0))
+                                         progress=round(min(1.0, my_done / n_records), 3) if n_records else 0.0))
     return out
 
 
 @router.post("", response_model=schemas.ReviewOut, status_code=201)
 def create_review(body: schemas.ReviewCreate, user: models.User = Depends(current_user),
                   db: DBSession = Depends(get_db)):
-    # The reasons and the form it starts with are in the language of the page, else of the account.
-    locale = "fr" if (body.locale or user.locale) == "fr" else "en"
     review = models.Review(owner_id=user.id, title=body.title.strip(), description=body.description,
                            question=body.question, review_type=body.review_type,
-                           criteria=core_screening.criteria_with_defaults({}, locale),
-                           settings={**DEFAULT_SETTINGS, "required_reviewers": body.required_reviewers, "locale": locale},
-                           extraction_schema=extraction_schema.default_schema(locale))
+                           criteria=core_screening.criteria_with_defaults({}), settings=dict(DEFAULT_SETTINGS),
+                           extraction_schema=[dict(f) for f in extraction_schema.DEFAULT_SCHEMA])
     db.add(review)
     db.flush()
     db.add(models.Membership(review_id=review.id, user_id=user.id, role="owner"))
@@ -111,8 +102,8 @@ def create_review(body: schemas.ReviewCreate, user: models.User = Depends(curren
 
 
 @router.get("/templates/extraction")
-def extraction_templates(locale: str = "en"):
-    out = {"default": extraction_schema.default_schema(locale)}
+def extraction_templates():
+    out = {"default": extraction_schema.DEFAULT_SCHEMA}
     try:
         out["energy"] = extraction_schema.energy_template()
     except Exception:            # noqa: BLE001 — the legacy module is optional
@@ -135,19 +126,18 @@ async def import_extraction_schema(file: UploadFile = File(...), access=Depends(
     review, _ = access
     data = await file.read()
     if len(data) > 5 * 1024 * 1024:
-        raise Refusal(413, "file_too_large", "The file is larger than 5 MB", mb=5)
+        raise HTTPException(413, "The file is larger than 5 MB")
     warnings: list[str] = []
-    notes: list[dict] = []       # the same, as codes the page puts in the reader's language
     try:
         if (file.filename or "").lower().endswith((".xlsx", ".xls")):
-            fields = extraction_schema.from_excel(data, warnings, notes)
+            fields = extraction_schema.from_excel(data, warnings)
         else:
             text = next((data.decode(enc) for enc in ("utf-8-sig", "cp1252") if _decodes(data, enc)), data.decode("latin-1"))
-            fields = extraction_schema.from_csv(text, warnings, notes)
+            fields = extraction_schema.from_csv(text, warnings)
     except Exception as e:       # noqa: BLE001 — a file that cannot be read is the user's to fix
-        raise Refusal(400, "form_unreadable", f"This file cannot be read as CSV or Excel: {e}")
+        raise HTTPException(400, f"This file cannot be read as CSV or Excel: {e}")
     if not fields:
-        raise Refusal(400, "form_empty", "No field found: the first row must hold the column names (Key, Label, Kind...)")
+        raise HTTPException(400, "No field found: the first row must hold the column names (Key, Label, Kind...)")
     by_name = {name.lower(): iid for iid, name in _search_names(db, review.id).items()}
     ids = set(by_name.values())
     for f in fields:
@@ -158,11 +148,10 @@ async def import_extraction_schema(file: UploadFile = File(...), access=Depends(
                 known.append(iid)
             else:
                 warnings.append(f"Field '{f['name']}': no imported file is named '{s}'")
-                notes.append({"code": "search_unknown", "field": f["label"], "value": s})
         if known:
             f["searches"] = list(dict.fromkeys(known))
     warnings += extraction_schema.validate_schema(fields)
-    return {"fields": fields, "warnings": warnings, "notes": notes}
+    return {"fields": fields, "warnings": warnings}
 
 
 def _decodes(data: bytes, encoding: str) -> bool:
@@ -212,7 +201,7 @@ def update_review(body: schemas.ReviewUpdate, access=Depends(ReviewAccess("admin
         if v is not None:
             setattr(review, f, v.strip() if isinstance(v, str) and f == "title" else v)
     if body.criteria is not None:
-        review.criteria = core_screening.criteria_with_defaults({**(review.criteria or {}), **body.criteria}, _locale(review))
+        review.criteria = core_screening.criteria_with_defaults({**(review.criteria or {}), **body.criteria})
     if body.settings is not None:
         current = {**DEFAULT_SETTINGS, **(review.settings or {}), "keeper_rule": dedup_service.keeper_rule(review.settings)}
         merged = {**current, **body.settings}
@@ -236,23 +225,10 @@ def update_review(body: schemas.ReviewUpdate, access=Depends(ReviewAccess("admin
                   if str(f.get("name") or f.get("label") or "").strip()]
         errors = extraction_schema.validate_schema(fields)
         if errors:
-            raise Refusal(422, "form_invalid", "; ".join(errors), errors="; ".join(errors))
+            raise HTTPException(422, "; ".join(errors))
         review.extraction_schema = fields
     log_activity(db, review.id, user.id, "review_updated")
     db.commit()
-    return review_out(db, review, m.role, user=user)
-
-
-@router.post("/{review_id}/default-texts", response_model=schemas.ReviewOut)
-def translate_default_texts(body: schemas.LocaleIn, access=Depends(ReviewAccess("admin")),
-                            user: models.User = Depends(current_user), db: DBSession = Depends(get_db)):
-    """Puts the reasons and the form the review started with in another language, where nobody
-    changed them, together with the decisions that name these reasons."""
-    review, m = access
-    n = default_texts.translate(db, review, body.locale)
-    log_activity(db, review.id, user.id, "review_updated", locale=body.locale, decisions=n)
-    db.commit()
-    db.expire_all()
     return review_out(db, review, m.role, user=user)
 
 
@@ -301,12 +277,9 @@ def set_role(user_id: str, body: schemas.RoleIn, access=Depends(ReviewAccess("ad
     m = db.scalar(select(models.Membership).where(models.Membership.review_id == review.id,
                                                   models.Membership.user_id == user_id))
     if not m:
-        raise Refusal(404, "member_missing", "Member not found")
+        raise HTTPException(404, "Member not found")
     if m.role == "owner":
-        raise Refusal(400, "owner_role", "The owner's role cannot be changed")
-    if m.role != body.role:
-        who = db.get(models.User, user_id)
-        log_activity(db, review.id, me.user_id, "role_changed", name=who.name or who.email, role=body.role)
+        raise HTTPException(400, "The owner's role cannot be changed")
     m.role = body.role
     db.commit()
     return _members(db, review.id)
@@ -317,76 +290,54 @@ def remove_member(user_id: str, access=Depends(ReviewAccess("viewer")), user: mo
                   db: DBSession = Depends(get_db)):
     review, me = access
     if user_id != user.id and ROLE_RANK[me.role] < ROLE_RANK["admin"]:
-        raise Refusal(403, "admins_only", "Only admins remove other members")
+        raise HTTPException(403, "Only admins remove other members")
     m = db.scalar(select(models.Membership).where(models.Membership.review_id == review.id,
                                                   models.Membership.user_id == user_id))
     if not m:
-        raise Refusal(404, "member_missing", "Member not found")
+        raise HTTPException(404, "Member not found")
     if m.role == "owner":
-        raise Refusal(400, "owner_leaves", "The owner cannot leave the review; transfer it first")
-    # Their decisions stay, and count as before: only the access goes.
-    who = db.get(models.User, user_id)
-    if user_id == user.id:
-        log_activity(db, review.id, user.id, "member_left")
-    else:
-        log_activity(db, review.id, user.id, "member_removed", name=who.name or who.email)
+        raise HTTPException(400, "The owner cannot leave the review; transfer it first")
     db.delete(m)
     db.commit()
     return _members(db, review.id)
 
 
 # ── Invitations ──────────────────────────────────────────────────────────────────
-def _invite_out(inv: models.Invitation, url: str | None = None, sent: bool | None = None) -> schemas.InvitationOut:
+def _invite_out(inv: models.Invitation, token: str | None = None, base: str = "") -> schemas.InvitationOut:
+    s = get_settings()
     return schemas.InvitationOut(id=inv.id, email=inv.email, role=inv.role, created_at=inv.created_at,
-                                 expires_at=inv.expires_at, accepted_at=inv.accepted_at, accept_url=url, email_sent=sent)
-
-
-def _send_invitation(db: DBSession, review: models.Review, inv: models.Invitation, token: str, user: models.User,
-                     locale: str | None, request: Request) -> schemas.InvitationOut:
-    lang = invites.language(db, inv.email, locale or user.locale)
-    url = invites.link(public_base_url(request), lang, token)
-    return _invite_out(inv, url, invites.send(inv, review, user, url, lang))
+                                 expires_at=inv.expires_at, accepted_at=inv.accepted_at,
+                                 accept_url=f"{base or s.base_url}/invite/{token}" if token and s.debug else None)
 
 
 @router.post("/{review_id}/invitations", response_model=schemas.InvitationOut, status_code=201)
 def invite(body: schemas.InviteIn, request: Request, access=Depends(ReviewAccess("admin")),
            user: models.User = Depends(current_user), db: DBSession = Depends(get_db)):
-    """Invites an address, by e-mail. The answer carries the link too, for the person who
-    invites to send it another way: it is not known afterwards, only its hash is kept."""
     review, _ = access
     email = body.email.lower().strip()
     existing = db.scalar(select(models.Membership).join(models.User).where(models.Membership.review_id == review.id,
                                                                             models.User.email == email))
     if existing:
-        raise Refusal(409, "already_member", "This person is already a member")
-    inv, token = invites.make(db, review, email, body.role, user)
+        raise HTTPException(409, "This person is already a member")
+    token = new_token()
+    inv = models.Invitation(review_id=review.id, email=email, role=body.role, token_hash=token_hash(token),
+                            invited_by=user.id, expires_at=expires_in(days=14))
+    db.add(inv)
     log_activity(db, review.id, user.id, "invited", email=email, role=body.role)
     db.commit()
-    return _send_invitation(db, review, inv, token, user, body.locale, request)
+    base = public_base_url(request)
+    url = f"{base}/invite/{token}"
+    email_service.send_invitation(email, user.name or user.email, review.title, body.role, url, user.locale)
+    return _invite_out(inv, token, base)
 
 
 @router.get("/{review_id}/invitations", response_model=list[schemas.InvitationOut])
 def invitations(access=Depends(ReviewAccess("admin")), db: DBSession = Depends(get_db)):
-    """The invitations not accepted yet, those that have expired included."""
     review, _ = access
     rows = db.scalars(select(models.Invitation).where(models.Invitation.review_id == review.id,
                                                       models.Invitation.accepted_at.is_(None))
                       .order_by(models.Invitation.created_at.desc())).all()
     return [_invite_out(i) for i in rows]
-
-
-@router.post("/{review_id}/invitations/{inv_id}/resend", response_model=schemas.InvitationOut)
-def resend_invitation(inv_id: str, request: Request, body: schemas.LocaleIn | None = None,
-                      access=Depends(ReviewAccess("admin")), user: models.User = Depends(current_user),
-                      db: DBSession = Depends(get_db)):
-    """Sends an invitation again, with a new link: the one before stops working."""
-    review, _ = access
-    inv = db.get(models.Invitation, inv_id)
-    if not inv or inv.review_id != review.id or inv.accepted_at:
-        raise Refusal(404, "invitation_gone", "This invitation was accepted or withdrawn")
-    token = invites.renew(inv, user)
-    db.commit()
-    return _send_invitation(db, review, inv, token, user, body.locale if body else None, request)
 
 
 @router.delete("/{review_id}/invitations/{inv_id}", response_model=schemas.Ok)
@@ -399,59 +350,30 @@ def revoke_invitation(inv_id: str, access=Depends(ReviewAccess("admin")), db: DB
     return schemas.Ok()
 
 
-def _inviter(db: DBSession, inv: models.Invitation) -> str:
-    who = db.get(models.User, inv.invited_by)
-    return (who.name or who.email) if who else ""
-
-
-def _join(db: DBSession, inv: models.Invitation, user: models.User) -> schemas.ReviewOut:
-    m = invites.accept(db, inv, user)
-    log_activity(db, inv.review_id, user.id, "joined", role=m.role)
-    db.commit()
-    return review_out(db, db.get(models.Review, inv.review_id), m.role, user=user)
-
-
 @router.post("/invitations/accept", response_model=schemas.ReviewOut)
 def accept_invitation(body: schemas.TokenIn, user: models.User = Depends(current_user),
                       db: DBSession = Depends(get_db)):
-    inv = invites.by_token(db, body.token)
-    m = invites.membership(db, inv.review_id, user)
-    if m:                        # already in: the link of the e-mail still leads to the review
-        return review_out(db, db.get(models.Review, inv.review_id), m.role, user=user)
-    invites.check_open(inv)
-    return _join(db, inv, user)
-
-
-@router.get("/invitations/mine")
-def my_invitations(user: models.User = Depends(current_user), db: DBSession = Depends(get_db)):
-    """The invitations waiting for the address of the account. Their content is given only when
-    the address was proven (by an e-mail link or Google): anybody can register an address. Else
-    the answer says how many wait, and the link of the e-mail opens them."""
-    rows = invites.pending_for(db, user)
-    if not user.email_verified_at:
-        return {"items": [], "unproven": len(rows)}
-    return {"items": [{"id": i.id, "review_title": db.get(models.Review, i.review_id).title, "role": i.role,
-                       "inviter": _inviter(db, i), "expires_at": i.expires_at} for i in rows], "unproven": 0}
-
-
-@router.post("/invitations/{inv_id}/accept", response_model=schemas.ReviewOut)
-def accept_my_invitation(inv_id: str, user: models.User = Depends(current_user), db: DBSession = Depends(get_db)):
-    """Accepts an invitation without its link, for the proven address it was sent to."""
-    inv = db.get(models.Invitation, inv_id)
-    if not inv or not user.email_verified_at or inv.email != user.email.lower():
-        raise Refusal(404, "invitation_gone", "This invitation was accepted or withdrawn")
-    invites.check_open(inv)
-    return _join(db, inv, user)
+    inv = db.scalar(select(models.Invitation).where(models.Invitation.token_hash == token_hash(body.token)))
+    if not inv or inv.accepted_at or inv.expires_at < models.now():
+        raise HTTPException(400, "This invitation is invalid or has expired")
+    review = db.get(models.Review, inv.review_id)
+    m = db.scalar(select(models.Membership).where(models.Membership.review_id == review.id,
+                                                  models.Membership.user_id == user.id))
+    if not m:
+        m = models.Membership(review_id=review.id, user_id=user.id, role=inv.role)
+        db.add(m)
+    inv.accepted_at = models.now()
+    log_activity(db, review.id, user.id, "joined", role=inv.role)
+    db.commit()
+    return review_out(db, review, m.role, user=user)
 
 
 @router.get("/invitations/{token}/preview")
-def invitation_preview(token: str, user: models.User | None = Depends(optional_user), db: DBSession = Depends(get_db)):
-    """What an invitation is about, before signing in. To a member of the review the link, used
-    or not, gives the review itself (`review_id`)."""
-    inv = invites.by_token(db, token)
-    member = invites.membership(db, inv.review_id, user)
-    if not member:
-        invites.check_open(inv)
+def invitation_preview(token: str, db: DBSession = Depends(get_db)):
+    inv = db.scalar(select(models.Invitation).where(models.Invitation.token_hash == token_hash(token)))
+    if not inv or inv.accepted_at or inv.expires_at < models.now():
+        raise HTTPException(400, "This invitation is invalid or has expired")
     review = db.get(models.Review, inv.review_id)
-    return {"review_title": review.title, "role": inv.role, "email": inv.email, "inviter": _inviter(db, inv),
-            "expires_at": inv.expires_at, "review_id": review.id if member else None}
+    inviter = db.get(models.User, inv.invited_by)
+    return {"review_title": review.title, "role": inv.role, "email": inv.email,
+            "inviter": (inviter.name or inviter.email) if inviter else ""}

@@ -152,28 +152,12 @@ def call_json(prompt: str, provider: str, api_key: str, model: str | None = None
 
 _KEY_WORDS = ("api key", "api_key", "x-api-key", "authentication", "unauthenticated", "access_token_type")
 _GONE_WORDS = ("not found", "no longer", "not available", "unavailable", "not supported", "not exist", "retired")
-# The service did not answer: down, overloaded ("503 UNAVAILABLE. The model is overloaded", which
-# says nothing against the model), too slow, or out of reach.
-_DOWN_CODES = (408, 500, 502, 503, 504, 529)
-_DOWN_WORDS = ("overloaded", "high demand", "503 unavailable", "service unavailable", "temporarily unavailable",
-               "timed out", "deadline_exceeded", "connection error", "connection reset", "connection refused",
-               "server disconnected")
-
-
-def _unanswered(e: BaseException, code: int | None, text: str) -> bool:
-    if code in _DOWN_CODES or isinstance(e, (TimeoutError, ConnectionError)) or any(w in text for w in _DOWN_WORDS):
-        return True
-    # The SDKs' own classes, known by name as the SDKs are not imported here: APIConnectionError,
-    # APITimeoutError, httpx's ConnectError, ReadTimeout, RemoteProtocolError...
-    return any(re.search(r"Timeout|Connect(ion)?Error|NetworkError|TransportError|ProtocolError", c.__name__)
-               for c in type(e).__mro__)
 
 
 def error_kind(e: BaseException) -> str:
     """What a failed provider call means for the user, so that the application can say what to
     do: "key" (the key is refused), "model" (unknown, retired, or not open to this key), "quota"
-    (a rate or usage limit), "credit" (no balance left), "network" (the service did not answer:
-    down, overloaded, too slow or out of reach), "output" (no usable answer) or "other".
+    (a rate or usage limit), "credit" (no balance left), "output" (no usable answer) or "other".
     Read from the HTTP status the SDKs carry (`status_code` for Anthropic and OpenAI, `code` for
     Google) and from the provider's message."""
     code = next((c for c in (getattr(e, "status_code", None), getattr(e, "code", None))
@@ -183,8 +167,6 @@ def error_kind(e: BaseException) -> str:
         return "credit"
     if code == 429 or "resource_exhausted" in text or "rate limit" in text or "quota" in text:
         return "quota"
-    if _unanswered(e, code, text):
-        return "network"
     if code == 401 or any(w in text for w in _KEY_WORDS):
         return "key"
     if code == 404 or ("model" in text and any(w in text for w in _GONE_WORDS)):

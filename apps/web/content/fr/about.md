@@ -1,6 +1,6 @@
 ## Pourquoi Krinea
 
-Krinea est né d'un besoin concret. Le mainteneur menait une revue systématique sur les modèles de systèmes énergétiques à long terme en Afrique et devait extraire des données structurées de centaines de PDF, sans jamais perdre la trace du passage d'où venait chaque valeur. Le script d'extraction s'est doté d'un formulaire, puis d'un mécanisme pour citer la source à côté de chaque valeur extraite, puis d'une étape de tri pour que l'équipe décide d'abord quels articles lire.
+Krinea est né d'un besoin concret. Le mainteneur menait une revue systématique sur les modèles de systèmes énergétiques à long terme en Afrique et devait extraire des données structurées de centaines de PDF, sans jamais perdre la trace du passage d'où venait chaque valeur. Le script d'extraction s'est doté d'un formulaire, puis d'un mécanisme pour citer la source à côté de chaque valeur extraite, puis d'une étape de sélection pour que l'équipe décide d'abord quels articles lire.
 
 Un jour, il a fallu admettre que ce n'était plus un script. Une revue a besoin d'un lieu unique où les références, les décisions, les conflits, les extractions et les effectifs PRISMA vivent ensemble ; où deux personnes peuvent trier en aveugle puis comparer ; où le diagramme final se calcule au lieu de se recopier à la main. Krinea est ce lieu. Il est conçu par quelqu'un qui fait des revues, pour celles et ceux qui en font.
 
@@ -14,7 +14,7 @@ Krinea est un établi de travail. Vous l'utilisez pour :
 
 - importer des références (RIS, BibTeX, PubMed, Web of Science, CSV Scopus, Excel) ;
 - supprimer les doublons ;
-- trier sur titre et résumé, puis sur texte intégral, seul ou en équipe : simple ou double lecture, mode aveugle, résolution des conflits ;
+- sélectionner sur titre et résumé, puis sur texte intégral, seul ou en équipe : simple ou double lecture, mode aveugle, résolution des conflits ;
 - extraire des données avec une IA qui remplit le formulaire que vous avez conçu et cite les passages sur lesquels elle s'appuie ;
 - produire les effectifs et le diagramme de flux PRISMA 2020 ;
 - exporter votre travail en RIS, CSV ou Excel, à tout moment.
@@ -27,9 +27,9 @@ Pour la restitution, Krinea suit la déclaration PRISMA 2020. Les gabarits sont 
 
 ## Logiciel libre
 
-L'application est publiée sous licence AGPL-3.0. Le moteur, c'est-à-dire le paquet Python `krinea_core` (analyseurs de fichiers, dédoublonnage, règles de tri, schéma d'extraction), est publié sous licence MIT afin de pouvoir être réutilisé dans d'autres outils.
+L'application est publiée sous licence AGPL-3.0. Le moteur, c'est-à-dire le paquet Python `krinea_core` (analyseurs de fichiers, dédoublonnage, règles de sélection, schéma d'extraction), est publié sous licence MIT afin de pouvoir être réutilisé dans d'autres outils.
 
-Le code source est disponible sur [github.com/aymardino/krinea](https://github.com/aymardino/krinea). Chacun peut héberger Krinea sur sa propre infrastructure, avec Docker Compose ou le blueprint Render. Signalements et contributions sont les bienvenus sur GitHub.
+Le code source est disponible sur [github.com/aymardino/krinea](https://github.com/aymardino/krinea). Chacun peut héberger Krinea sur sa propre infrastructure, avec Docker Compose ou le blueprint Render. Signalements, contributions et discussions sont les bienvenus sur GitHub.
 
 ## L'édition hébergée
 
@@ -49,8 +49,8 @@ Krinea est un projet indépendant, porté par un développeur-chercheur basé en
 
 Citez Krinea avec son DOI. Le DOI de concept [10.5281/zenodo.24380293](https://doi.org/10.5281/zenodo.24380293) couvre toutes les versions et renvoie vers la dernière. Chaque version a aussi son propre DOI sur Zenodo, à citer pour indiquer la version utilisée (elle figure en pied de page du site). Le fichier `CITATION.cff` du dépôt contient toutes les métadonnées de citation, que GitHub propose via « Cite this repository ».
 
-> Plakoo, K. A. (2026). Krinea [logiciel]. Zenodo. https://doi.org/10.5281/zenodo.24380293
+> Plakoo, K. A. (2026). Krinea (version 0.1.0) [logiciel]. Zenodo. https://doi.org/10.5281/zenodo.24380294
 
 ## Contact
 
-Pour les bugs et les questions publiques, ouvrez un [ticket sur GitHub](https://github.com/aymardino/krinea/issues). Pour les sujets privés, rendez-vous sur la page [contact](/contact). Les failles de sécurité se signalent en privé, jamais dans un ticket public : voir la page [sécurité](/security).
+Pour les bugs et les questions publiques, utilisez les issues et discussions GitHub. Pour les sujets privés, rendez-vous sur la page [contact](/contact). Les failles de sécurité se signalent en privé, jamais dans un ticket public : voir la page [sécurité](/security).

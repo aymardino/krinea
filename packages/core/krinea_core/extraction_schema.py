@@ -69,63 +69,6 @@ DEFAULT_SCHEMA = [
     {"name": "limitations", "label": "Limitations", "kind": "list", "options": [],
      "hint": "limitations acknowledged by the authors", "required": False},
 ]
-# The words of the same form in French, by key: the reviews created in French start with them.
-# The keys, which name the columns of the exports, are the same in both languages.
-DEFAULT_SCHEMA_FR = {
-    "authors": {"label": "Auteurs", "hint": "premier auteur suivi de « et al. » s'il y a plus de deux auteurs"},
-    "year": {"label": "Année"},
-    "country": {"label": "Pays ou contexte", "hint": "pays ou régions où l'étude a eu lieu"},
-    "study_design": {"label": "Type d'étude",
-                     "options": ["expérimentale", "quasi-expérimentale", "observationnelle", "modélisation",
-                                 "qualitative", "revue", "autre"]},
-    "population": {"label": "Population", "hint": "qui ou ce qui est étudié"},
-    "intervention": {"label": "Intervention ou exposition"},
-    "comparator": {"label": "Comparateur"},
-    "outcomes": {"label": "Critères de jugement mesurés"},
-    "sample_size": {"label": "Taille de l'échantillon", "hint": "nombre de participants ou d'unités"},
-    "key_result": {"label": "Résultat principal",
-                   "hint": "le résultat principal, directement, sans « Les auteurs montrent que »"},
-    "funding_declared": {"label": "Financement déclaré"},
-    "limitations": {"label": "Limites", "hint": "limites reconnues par les auteurs"},
-}
-
-
-def default_schema(locale: str = "en") -> list[dict]:
-    """The form a review starts with, in the language it is created in."""
-    words = DEFAULT_SCHEMA_FR if str(locale or "").startswith("fr") else {}
-    form = [{**f, **words.get(f["name"], {})} for f in DEFAULT_SCHEMA]
-    return [{**f, "options": list(f["options"])} for f in form]
-
-
-def translate_schema(fields, locale: str = "en") -> tuple[list[dict], dict[str, dict[str, str]]]:
-    """A form with the words of the default form that nobody changed put in another language:
-    labels, instructions and options, one by one. Also returns, by field, the options that changed
-    (old answer -> new answer), for the values already recorded with them; the conditions that
-    name these answers (D-62) follow."""
-    target = {f["name"]: f for f in default_schema(locale)}
-    known = [{f["name"]: f for f in default_schema(lang)} for lang in ("en", "fr")]
-    out, renamed = [], {}
-    for f in fields:
-        f = dict(f)
-        to = target.get(f["name"])
-        for one in known:
-            was = one.get(f["name"])
-            if not was or not to:
-                continue
-            for part in ("label", "hint"):
-                if f.get(part) and f[part] == was[part]:
-                    f[part] = to[part]
-            names = {a: b for a, b in zip(was["options"], to["options"]) if a != b and a in (f.get("options") or [])}
-            if names:
-                renamed[f["name"]] = names
-                f["options"] = list(dict.fromkeys(names.get(o, o) for o in f["options"]))
-        out.append(f)
-    for f in out:
-        when = f.get("when")
-        if when and when["field"] in renamed:
-            answers = renamed[when["field"]]
-            f["when"] = {"field": when["field"], "values": [answers.get(a, a) for a in when["values"]]}
-    return out, renamed
 
 
 def slugify(label: str) -> str:
@@ -301,12 +244,11 @@ KIND_ALIASES = {"texte": "text", "phrases": "sentences", "nombre": "number", "an
                 "requête": "search", "requete": "search"}
 
 
-def from_rows(rows, warnings: list[str] | None = None, notes: list[dict] | None = None) -> list[dict]:
+def from_rows(rows, warnings: list[str] | None = None) -> list[dict]:
     """Fields from spreadsheet rows (dicts by column name, English or French names). Rows
     without a key or label are skipped; `searches` holds what the cells say (file names,
     separated by ";" or "|"); a condition reads `key = answer | answer` (D-62); an unknown
-    kind is read as text and noted in `warnings`, and in `notes` as a code with its values, for
-    an interface that writes its own sentence."""
+    kind is read as text and noted in `warnings`."""
     out = []
     for r in rows:
         r = {HEADERS.get(str(k).strip().lower(), str(k).strip().lower()): ("" if v is None else str(v)).strip()
@@ -316,23 +258,21 @@ def from_rows(rows, warnings: list[str] | None = None, notes: list[dict] | None 
         kind = KIND_ALIASES.get(r.get("kind", "").lower(), r.get("kind", "").lower())
         if kind and kind not in FIELD_KINDS and kind not in AUTO_KINDS and warnings is not None:
             warnings.append(f"Field '{r.get('name') or r.get('label')}': kind '{r['kind']}' is unknown, read as text")
-            if notes is not None:
-                notes.append({"code": "kind_unknown", "field": r.get("label") or r["name"], "value": r["kind"]})
         r["kind"] = kind or "text"
         r["searches"] = [s.strip() for s in re.split(r"[;|\n]", r.get("searches", "")) if s.strip()]
         out.append(normalise_field(r))
     return out
 
 
-def from_csv(text: str, warnings: list[str] | None = None, notes: list[dict] | None = None) -> list[dict]:
+def from_csv(text: str, warnings: list[str] | None = None) -> list[dict]:
     """A form from CSV text: comma, semicolon (as French spreadsheets write it) or tab."""
     text = text.lstrip("﻿")
     header = text.split("\n", 1)[0]                     # the separator is the one of the column names
     delimiter = max(",;\t", key=header.count)
-    return from_rows(csv.DictReader(io.StringIO(text), delimiter=delimiter), warnings, notes)
+    return from_rows(csv.DictReader(io.StringIO(text), delimiter=delimiter), warnings)
 
 
-def from_excel(data: bytes, warnings: list[str] | None = None, notes: list[dict] | None = None) -> list[dict]:
+def from_excel(data: bytes, warnings: list[str] | None = None) -> list[dict]:
     """A form from an Excel workbook: its "fields" sheet when it has one (as in the extraction
     exports), else its first sheet."""
     import pandas as pd
@@ -340,7 +280,7 @@ def from_excel(data: bytes, warnings: list[str] | None = None, notes: list[dict]
     if not sheets:
         return []
     frame = next((df for name, df in sheets.items() if str(name).strip().lower() == "fields"), next(iter(sheets.values())))
-    return from_rows(frame.fillna("").to_dict(orient="records"), warnings, notes)
+    return from_rows(frame.fillna("").to_dict(orient="records"), warnings)
 
 
 def energy_template() -> list[dict]:
@@ -471,32 +411,12 @@ def canonical(fields, values: dict) -> dict:
 
 
 # ── Generic consistency checks (schema-driven) ────────────
-# What a check says in English. An application that speaks another language has its own sentence
-# for each code (`check`), with the same parameters.
-CHECK_MESSAGES = {
-    "required": "Required field is empty",
-    "not_option": "'{value}' is not one of: {options}",
-    "not_options": "Not allowed: {value}",
-    "not_yes_no": "'{value}' should be yes or no",
-    "not_year": "'{value}' is not a 4-digit year",
-    "year_range": "Year {value} is outside the expected range",
-    "not_number": "'{value}' does not look like a plain number",
-    "no_quote": "No source quote, check the text",
-}
-
-
-def check(fields, values: dict, quotes: dict | None = None, typed=()) -> dict[str, dict]:
-    """{field: {"severity", "code", ...}}: "error" is invalid, "warning" deserves a look; the
-    code is a key of `CHECK_MESSAGES`, the rest what its sentence needs. A field that does not
-    apply to the study, given its answers, is not checked (D-62). `typed` names the fields a
-    person filled in: they had the text before them, so no quote is asked for."""
-    quotes, typed = quotes or {}, set(typed)
-    found: dict[str, dict] = {}
+def check_values(fields, values: dict, quotes: dict | None = None) -> dict:
+    """{field: (severity, message)} — 'error' is invalid, 'warning' deserves a look. A field
+    that does not apply to the study, given its answers, is not checked (D-62)."""
+    quotes = quotes or {}
+    flags = {}
     this_year = _dt.date.today().year
-
-    def flag(name: str, severity: str, code: str, **params) -> None:
-        found[name] = {"severity": severity, "code": code, **params}
-
     for f in applicable(fields, values):
         name, kind = f["name"], f["kind"]
         if kind in AUTO_KINDS:
@@ -504,39 +424,30 @@ def check(fields, values: dict, quotes: dict | None = None, typed=()) -> dict[st
         val = str(values.get(name, "") or "").strip()
         if not val:
             if f.get("required"):
-                flag(name, "error", "required")
+                flags[name] = ("error", "Required field is empty")
             continue
+        low = val.lower()
         keys = {_key(o) for o in f["options"]}
         if kind == "enum" and _key(val) not in keys:
-            flag(name, "error", "not_option", value=val, options=", ".join(f["options"]))
+            flags[name] = ("error", f"'{val}' is not one of: {', '.join(f['options'])}")
         elif kind == "multi":
             bad = [x.strip() for x in re.split(r"[,;]", val) if x.strip() and _key(x) not in keys]
             if bad:
-                flag(name, "error", "not_options", value=", ".join(bad))
-        elif kind == "yesno" and val.lower() not in ("yes", "no"):
-            flag(name, "error", "not_yes_no", value=val)
+                flags[name] = ("error", f"Not allowed: {', '.join(bad)}")
+        elif kind == "yesno" and low not in ("yes", "no"):
+            flags[name] = ("error", f"'{val}' should be yes or no")
         elif kind == "year":
             if not re.fullmatch(r"\d{4}", val):
-                flag(name, "error", "not_year", value=val)
+                flags[name] = ("error", f"'{val}' is not a 4-digit year")
             elif not (1900 <= int(val) <= this_year + 50):
-                flag(name, "warning", "year_range", value=val)
+                flags[name] = ("warning", f"Year {val} is outside the expected range")
         elif kind == "number":
             if not re.fullmatch(r"[-+]?\d[\d\s,]*(\.\d+)?", val):
-                flag(name, "warning", "not_number", value=val)
-        if name not in found and name not in typed and not str(quotes.get(name, "")).strip() \
+                flags[name] = ("warning", f"'{val}' does not look like a plain number")
+        if name not in flags and not str(quotes.get(name, "")).strip() \
                 and (kind in ("enum", "yesno", "multi") or f.get("required")):
-            flag(name, "warning", "no_quote")
-    return found
-
-
-def check_message(found: dict) -> str:
-    """A check of `check`, in English."""
-    return CHECK_MESSAGES[found["code"]].format(**found)
-
-
-def check_values(fields, values: dict, quotes: dict | None = None, typed=()) -> dict:
-    """{field: (severity, message)}: the checks of `check` with their English sentence."""
-    return {name: (c["severity"], check_message(c)) for name, c in check(fields, values, quotes, typed).items()}
+            flags[name] = ("warning", "No source quote, check the text")
+    return flags
 
 
 def summarise(flags: dict) -> tuple[int, int]:

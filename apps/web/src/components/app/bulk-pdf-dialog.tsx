@@ -4,11 +4,9 @@ import { useRef, useState, type ComponentProps } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { FileText, Upload } from "lucide-react";
-import { api } from "@/lib/api";
-import { useErrorText } from "@/lib/errors";
+import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/misc";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -47,8 +45,7 @@ export function BulkPdfDialog({ reviewId, onDone, className, size = "sm" }: { re
   const [busy, setBusy] = useState<"" | "reading" | "adding">("");
   const input = useRef<HTMLInputElement>(null);
   const update = (key: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-  const message = useErrorText();
-  const ask = useConfirm();
+  const message = (e: unknown) => (e instanceof ApiError ? e.message : c("error"));
 
   const read = async (files: File[]) => {
     if (!files.length) return;
@@ -98,13 +95,6 @@ export function BulkPdfDialog({ reviewId, onDone, className, size = "sm" }: { re
     }
   };
 
-  const close = () => { setOpen(false); setRows([]); };
-  // The files read and matched are lost with the window: it asks before it closes on them.
-  const leave = () => {
-    if (busy) return;
-    if (!chosen.length) return close();
-    ask.open({ title: t("leaveTitle", { n: chosen.length }), description: t("leaveText"), action: t("leave"), cancel: t("stay"), destructive: true, onConfirm: close });
-  };
   const reading = rows.filter((r) => r.state === "reading").length;
   const status = (r: Row) => {
     if (r.state === "reading") return <span>{t("reading")}</span>;
@@ -115,14 +105,13 @@ export function BulkPdfDialog({ reviewId, onDone, className, size = "sm" }: { re
     return (
       <>
         <span>{t(`how.${r.match?.record_id != null && r.match.how ? r.match.how : "none"}`)}</span>
-        {picked?.has_pdf && <span className="block text-maybe-ink">{t("replaces")}</span>}
+        {picked?.has_pdf && <span className="block text-maybe">{t("replaces")}</span>}
       </>
     );
   };
 
   return (
-    <>
-    <Dialog open={open} onOpenChange={(o) => { if (o) setOpen(true); else leave(); }}>
+    <Dialog open={open} onOpenChange={(o) => { if (busy) return; setOpen(o); if (!o) setRows([]); }}>
       <Button size={size} variant="outline" className={className} onClick={() => setOpen(true)}><Upload />{t("open")}</Button>
       <DialogContent wide className="max-h-[90vh] grid-rows-[auto_minmax(0,1fr)_auto]">
         <DialogHeader>
@@ -148,16 +137,16 @@ export function BulkPdfDialog({ reviewId, onDone, className, size = "sm" }: { re
               {rows.map((r) => (
                 <li key={r.key} className="grid gap-2 p-2.5 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] sm:items-center">
                   <div className="min-w-0">
-                    <p className="flex items-start gap-1.5 font-medium"><FileText className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden /><span className="min-w-0 break-words">{r.file.name}</span></p>
-                    <p className="mt-0.5 text-xs leading-snug text-muted-foreground">{status(r)}</p>
+                    <p className="flex items-center gap-1.5 font-medium"><FileText className="size-3.5 shrink-0 text-muted-foreground" /><span className="truncate" title={r.file.name}>{r.file.name}</span></p>
+                    <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{status(r)}</p>
                   </div>
                   {r.match && (r.state === "read" || r.state === "failed") && (
                     <Select value={r.choice} onValueChange={(v) => update(r.key, { choice: v })} disabled={!!busy}>
-                      <SelectTrigger aria-label={t("studyOf", { file: r.file.name })} className={cn(r.choice === SKIP && "text-muted-foreground")}><SelectValue /></SelectTrigger>
+                      <SelectTrigger aria-label={t("study")} className={cn(r.choice === SKIP && "text-muted-foreground")}><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {r.match.candidates.map((x) => (
                           <SelectItem key={x.id} value={String(x.id)} disabled={String(x.id) !== r.choice && chosen.some((o) => o.key !== r.key && o.choice === String(x.id))}>
-                            {x.title || t("untitled")}{x.year ? ` (${x.year})` : ""}{x.has_pdf ? ` · ${t("hasPdf")}` : ""}
+                            {x.title || "(untitled)"}{x.year ? ` (${x.year})` : ""}{x.has_pdf ? ` · ${t("hasPdf")}` : ""}
                           </SelectItem>
                         ))}
                         <SelectItem value={SKIP} className="text-muted-foreground">{t("skip")}</SelectItem>
@@ -172,13 +161,11 @@ export function BulkPdfDialog({ reviewId, onDone, className, size = "sm" }: { re
         <DialogFooter className="items-center sm:justify-between">
           <p className="text-xs text-muted-foreground">{rows.length ? t("summary", { n: chosen.length }) : ""}</p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            <Button variant="ghost" onClick={leave} disabled={!!busy}>{c("close")}</Button>
+            <Button variant="ghost" onClick={() => { setOpen(false); setRows([]); }} disabled={!!busy}>{c("close")}</Button>
             <Button onClick={add} disabled={!!busy || !chosen.length}><Upload />{t("add", { n: chosen.length })}</Button>
           </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
-    {ask.dialog}
-    </>
   );
 }

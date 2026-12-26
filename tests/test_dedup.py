@@ -104,15 +104,3 @@ def test_progress_is_reported_while_titles_are_compared():
     calls = []
     dedup.find_duplicates(many, on_progress=lambda done, total: calls.append(done))
     assert len(calls) <= 102                     # about a hundred, whatever the size
-
-
-def test_records_answered_different_are_never_grouped():
-    P = dedup.Pair
-    pairs = [P(0, 1, 100.0, "same DOI", True), P(1, 2, 100.0, "same DOI", True), P(2, 3, 97.0, "", True)]
-    assert dedup.cluster(pairs, 5) == [[0, 1, 2, 3]]
-    # 0 and 2 are different: 2 stays with 3, not with 0 through 1.
-    assert dedup.cluster(pairs, 5, apart=[(2, 0)]) == [[0, 1], [2, 3]]
-    # The other copies stay with the record they go with: only the one answered is left out.
-    everyone = [P(0, 1, 100.0, "", True), P(0, 2, 100.0, "", True), P(1, 2, 100.0, "", True)]
-    assert dedup.cluster(everyone, 3, apart=[(0, 2)]) == [[0, 1]]
-    assert dedup.cluster(everyone, 3, apart=[(0, 1), (0, 2)]) == [[1, 2]]

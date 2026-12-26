@@ -33,8 +33,8 @@ def test_reports_not_retrieved_leave_the_records_to_screen(client):
     client.post(f"/reviews/{rid}/records/{a}/decision", json={"stage": "ft", "decision": "include"})
     assert client.get(f"/reviews/{rid}/summary").json()["stages"]["ft"]["my_left"] == 1
 
-    # Unflagged, it is to screen again; PRISMA counts it among the reports left to assess.
+    # Unflagged, it is to screen again; PRISMA counts it as assessed.
     client.post(f"/reviews/{rid}/records/{b}/pdf/not-retrieved")
     assert _ids(client, rid, "todo") == [b, c]
     prisma = client.get(f"/reviews/{rid}/prisma").json()
-    assert (prisma["sought"], prisma["not_retrieved"], prisma["assessed"], prisma["ft_pending"]) == (3, 0, 1, 2)
+    assert (prisma["sought"], prisma["not_retrieved"], prisma["assessed"]) == (3, 0, 3)
