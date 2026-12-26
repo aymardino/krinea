@@ -41,23 +41,23 @@ export function SiteFooter() {
   return (
     <footer className="border-t border-border bg-ink-50">
       <div className="container-site pb-10 pt-14 lg:pt-16">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
-          <div className="space-y-4 sm:col-span-2 lg:col-span-1">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr] lg:gap-10">
+          <div className="col-span-2 space-y-4 lg:col-span-1">
             <KrineaWordmark size={24} />
             <p className="text-sm text-ink-700">{c("tagline")}</p>
-            <p className="max-w-xs text-[13px] leading-5 text-ink-500">{t("footer.independence")}</p>
-            <LanguageSwitch />
+            <p className="max-w-xs text-sm leading-6 text-ink-500">{t("footer.independence")}</p>
+            <LanguageSwitch className="no-print block" />
           </div>
           {groups.map((g) => (
-            <div key={g.key}>
-              <p className="text-[13px] font-medium text-ink-950">{g.title}</p>
-              <ul className="mt-3 space-y-2 text-sm text-ink-500">
+            <div key={g.key} className="no-print">
+              <p className="text-sm font-medium text-ink-950">{g.title}</p>
+              <ul className="mt-2 text-sm text-ink-700">
                 {g.links.map((l) => (
                   <li key={l.label}>
                     {l.external ? (
-                      <a href={l.href} target="_blank" rel="noreferrer" className="transition-colors duration-150 hover:text-ink-950">{l.label}</a>
+                      <a href={l.href} target="_blank" rel="noreferrer" className="inline-block py-1.5 transition-colors duration-150 hover:text-ink-950">{l.label}</a>
                     ) : (
-                      <Link href={l.href} className="transition-colors duration-150 hover:text-ink-950">{l.label}</Link>
+                      <Link href={l.href} className="inline-block py-1.5 transition-colors duration-150 hover:text-ink-950">{l.label}</Link>
                     )}
                   </li>
                 ))}
@@ -65,9 +65,9 @@ export function SiteFooter() {
             </div>
           ))}
         </div>
-        <div className="mt-10 flex flex-col gap-2 border-t border-border pt-6 text-[13px] text-ink-500 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-10 flex flex-col gap-2 border-t border-border pt-6 text-sm text-ink-500 sm:flex-row sm:items-center sm:justify-between">
           <p>{m("footer", { year })}</p>
-          <p>{t("footer.licences")} <span>· Krinea {APP_VERSION}</span></p>
+          <p>{t("footer.licences")} · Krinea {APP_VERSION}</p>
         </div>
       </div>
     </footer>

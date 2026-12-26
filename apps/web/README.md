@@ -24,6 +24,22 @@ pnpm build && pnpm test:e2e             # the screening page in Chromium (D-72)
 `playwright.config.ts` starts the API from `../api` (the Python environment must have it
 installed) on a throwaway SQLite database and the standalone build on port 3765.
 
+## Pictures of the application
+
+The pictures of the public site and of the video are taken from a fictitious sample review, so
+that they can be taken again after a change of the interface. On a copy of the site that is
+running (development or test, never the public one):
+
+```bash
+node scripts/sample.mjs http://127.0.0.1:3000                    # the sample reviews, in French and in English
+node scripts/captures.mjs http://127.0.0.1:3000 public/screens   # every picture, for a computer and a phone
+```
+
+`sample.mjs` only uses the API, like a person would. `captures.mjs` can be followed by `desktop`
+or `phone` and by names of steps (`import`, `dedup`, `screen`, `conflict`, `extract`, `report`) to
+take only those; the README of `apps/video` gives the line for the video. The picture that social
+networks show under a link is drawn from the messages: `node scripts/share-image.mjs public/brand`.
+
 ## Configuration
 
 Run time (read by the server, no rebuild needed):

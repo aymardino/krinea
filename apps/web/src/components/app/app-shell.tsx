@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { BookOpen, ChevronLeft, FileText, Languages, LogOut, Settings, ShieldCheck, Smartphone } from "lucide-react";
+import { BookOpen, ChevronLeft, FileText, Languages, LogOut, Mail, Settings, ShieldCheck, Smartphone } from "lucide-react";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { KrineaWordmark } from "@/components/brand/logo";
 import { LanguageSwitch } from "@/components/marketing/site-header";
@@ -45,7 +45,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     // Not on a "nobody" that is being asked again: the answer may be the user who just signed in.
-    if (!isFetching && me === null) router.replace({ pathname: "/sign-in", query: { next: pathname } });
+    if (!isFetching && me === null) router.replace({ pathname: "/sign-in", query: { next: pathname + window.location.search } });
   }, [isFetching, me, router, pathname]);
 
   if (!me && loadFailed(meQuery)) {
@@ -84,19 +84,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex shrink-0 items-center gap-3">
             <LanguageSwitch bare onDark className="hidden sm:block" />
             <DropdownMenu>
-              <DropdownMenuTrigger ref={menuRef} className="rounded-full outline-none ring-offset-2 ring-offset-brand-600 focus-visible:ring-2 focus-visible:ring-white"><Avatar name={me.name || me.email} /></DropdownMenuTrigger>
+              <DropdownMenuTrigger ref={menuRef} className="rounded-full outline-none ring-offset-2 ring-offset-brand-600 focus-visible:ring-2 focus-visible:ring-white"><span aria-hidden><Avatar name={me.name || me.email} /></span><span className="sr-only">{t("accountMenu", { name: me.name || me.email })}</span></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuLabel className="truncate font-normal">{me.name ? <span className="block text-sm font-medium text-foreground">{me.name}</span> : null}<span className="block truncate text-xs">{me.email}</span></DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {/* The links of the bar, which has no room for them on a narrow screen. */}
-                <DropdownMenuItem className="md:hidden" onSelect={() => router.push("/app")}><FileText />{t("reviews")}</DropdownMenuItem>
-                <DropdownMenuItem className="md:hidden" onSelect={() => router.push("/guide")}><BookOpen />{n("docs")}</DropdownMenuItem>
-                <DropdownMenuItem className="sm:hidden" lang={other.locale} onSelect={() => router.replace(pathname, { locale: other.locale })}><Languages />{other.name}</DropdownMenuItem>
-                <DropdownMenuSeparator className="md:hidden" />
-                <DropdownMenuItem onSelect={() => router.push("/app/settings")}><Settings />{t("settings")}</DropdownMenuItem>
-                {installable ? <DropdownMenuItem onSelect={() => void install()}><Smartphone />{n("install.action")}</DropdownMenuItem> : null}
-                {me.is_admin ? <DropdownMenuItem onSelect={() => router.push("/app/admin")}><ShieldCheck />{t("admin")}</DropdownMenuItem> : null}
-                <DropdownMenuItem onSelect={async () => { await signOut(); router.push("/"); }}><LogOut />{t("signOut")}</DropdownMenuItem>
+                {/* Links, and not actions: they open in another tab, and a page with changes that are
+                    not saved asks before it is left (useUnsaved). */}
+                <DropdownMenuItem className="md:hidden" asChild><Link href="/app"><FileText aria-hidden />{t("reviews")}</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link href="/app/settings"><Settings aria-hidden />{t("accountSettings")}</Link></DropdownMenuItem>
+                {me.is_admin ? <DropdownMenuItem asChild><Link href="/app/admin"><ShieldCheck aria-hidden />{t("admin")}</Link></DropdownMenuItem> : null}
+                {installable ? <DropdownMenuItem onSelect={() => void install()}><Smartphone aria-hidden />{n("install.action")}</DropdownMenuItem> : null}
+                <DropdownMenuItem className="sm:hidden" lang={other.locale} onSelect={() => router.replace(`${pathname}${window.location.search}${window.location.hash}`, { locale: other.locale })}><Languages aria-hidden />{other.name}</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild><Link href="/guide"><BookOpen aria-hidden />{t("guide")}</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link href="/contact"><Mail aria-hidden />{t("contact")}</Link></DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={async () => { await signOut(); router.push("/"); }}><LogOut aria-hidden />{t("signOut")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

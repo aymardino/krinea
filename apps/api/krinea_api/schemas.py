@@ -27,10 +27,12 @@ class LoginIn(BaseModel):
 class MagicLinkIn(BaseModel):
     email: EmailStr
     locale: str = "en"
+    next: str = Field(default="/app", max_length=500)      # the page to open once signed in
 
 
 class TokenIn(BaseModel):
     token: str
+    locale: str = "en"                 # the language of the page, for an account the link creates
 
 
 class UserOut(BaseModel):
@@ -42,9 +44,14 @@ class UserOut(BaseModel):
     created_at: dt.datetime
     email_verified: bool = False
     is_admin: bool = False
+    has_password: bool = False
 
     class Config:
         from_attributes = True
+
+
+class SignedInOut(UserOut):
+    password_cleared: bool = False     # the address was proven for the first time: see mark_email_verified
 
 
 class UserUpdate(BaseModel):
@@ -69,6 +76,8 @@ class ReviewCreate(BaseModel):
     description: str = ""
     question: str = ""
     review_type: str = "systematic"
+    locale: str | None = None          # the language of the reasons and the form it starts with
+    required_reviewers: int = Field(default=1, ge=1, le=5)
 
 
 class ReviewUpdate(BaseModel):
@@ -120,11 +129,21 @@ class ReviewSummary(BaseModel):
     n_records: int = 0
     n_members: int = 1
     progress: float = 0.0
+    # What waits for the person: references to screen, full texts to assess, and, for those who
+    # settle them, the conflicts.
+    left_ta: int = 0
+    left_ft: int = 0
+    conflicts: int = 0
+
+
+class LocaleIn(BaseModel):
+    locale: str = Field(pattern="^(en|fr)$")
 
 
 class InviteIn(BaseModel):
     email: EmailStr
     role: str = "reviewer"
+    locale: str | None = None          # the language of the page, for an address without an account
 
     @field_validator("role")
     @classmethod
@@ -141,7 +160,9 @@ class InvitationOut(BaseModel):
     created_at: dt.datetime
     expires_at: dt.datetime
     accepted_at: dt.datetime | None
+    # Known only when the link is made (its hash alone is stored), to the person who invites.
     accept_url: str | None = None
+    email_sent: bool | None = None
 
 
 class RoleIn(BaseModel):
@@ -241,6 +262,10 @@ class DedupRunIn(BaseModel):
     review_threshold: float = Field(85.0, ge=50, le=100)
 
 
+class ImportSourceIn(BaseModel):
+    source_db: str = Field(max_length=300)
+
+
 class SearchKeywordsIn(BaseModel):
     include: list[str] = []
     exclude: list[str] = []
@@ -322,14 +347,34 @@ class AIScreenIn(BaseModel):
 
 class ExtractionRunIn(BaseModel):
     record_ids: list[int] | None = None
+    replace: bool = False               # also the studies that a person verified, or typed in: they were asked
     provider: str | None = None
     model: str | None = None
+
+
+class ExtractionSaveIn(BaseModel):
+    values: dict[str, Any]              # the fields typed, not the others
 
 
 class ExtractionVerifyIn(BaseModel):
     values: dict[str, Any]
     quotes: dict[str, Any] = {}
     seconds: float | None = None
+    version: int | None = None          # the one the form was read at; None: written whatever changed since
+
+
+class ExtractionRestoreIn(BaseModel):
+    version_id: int
+    version: int | None = None
+
+
+class ExtractionVersionOut(BaseModel):
+    """Values that were replaced and that one can go back to."""
+    id: int
+    status: str
+    saved_by: str
+    saved_at: dt.datetime | None
+    replaced_at: dt.datetime
 
 
 class ExtractionOut(BaseModel):
@@ -343,7 +388,16 @@ class ExtractionOut(BaseModel):
     error: str
     created_at: dt.datetime
     verified_at: dt.datetime | None
-    flags: dict[str, Any] = {}
+    verified_by: str = ""               # a name, or an email address
+    flags: dict[str, Any] = {}          # {field: [severity, English sentence]}
+    checks: dict[str, Any] = {}         # {field: {severity, code, ...}}, for the reader's language
+    version: int = 0
+    typed: list[str] = []               # the fields whose value is a person's, not the AI's
+    pending: dict[str, Any] = {}        # typed over verified values, not verified yet
+    edited_at: dt.datetime | None = None
+    edited_by: str = ""
+    failure: dict[str, Any] | None = None    # {kind, detail, provider, model, ...}
+    versions: list[ExtractionVersionOut] = []
 
     class Config:
         from_attributes = True

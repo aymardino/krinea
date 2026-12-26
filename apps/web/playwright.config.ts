@@ -67,7 +67,7 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
       env: {
-        HOSTNAME: "127.0.0.1", PORT: String(WEB_PORT),
+        HOSTNAME: "0.0.0.0", PORT: String(WEB_PORT),
         API_URL: `http://127.0.0.1:${API_PORT}`, PROXY_KEY: KEY, NEXT_TELEMETRY_DISABLED: "1",
       },
     },

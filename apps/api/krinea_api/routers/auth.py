@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
@@ -39,19 +39,34 @@ def start_session(db: DBSession, user: models.User, request: Request, response: 
     return token
 
 
-def mark_email_verified(db: DBSession, user: models.User) -> None:
+def mark_email_verified(db: DBSession, user: models.User) -> bool:
     """The person signing in has just proven they control the address (magic link, Google).
 
     If the address was never verified before, whatever was set up on the account until now
     may come from someone else who registered it first (account pre-hijacking): their
-    password stops working and every open session is closed before the new one starts."""
+    password stops working and every open session is closed before the new one starts.
+    Returns whether a password was removed: it may also be the person's own, so the page tells
+    them and offers to choose another."""
     if user.email_verified_at:
-        return
-    if user.password_hash:
+        return False
+    cleared = bool(user.password_hash)
+    if cleared:
         log.info("first verification of %s: password cleared, other sessions closed", user.email)
     user.password_hash = None
     db.execute(delete(models.Session).where(models.Session.user_id == user.id))
     user.email_verified_at = models.now()
+    return cleared
+
+
+def _prefix(locale: str) -> str:
+    """The language in the address of a page of the site: English pages have none."""
+    return "/fr" if locale == "fr" else ""
+
+
+def _next(path: str) -> str:
+    """The page to open after signing in, as a parameter of an address; nothing for the usual one."""
+    path = oauth.safe_next(path)
+    return "" if path == "/app" else f"&next={quote(path, safe='')}"
 
 
 def _dev_link_allowed(url: str) -> bool:
@@ -63,7 +78,8 @@ def _dev_link_allowed(url: str) -> bool:
 def user_out(user: models.User) -> schemas.UserOut:
     return schemas.UserOut(id=user.id, email=user.email, name=user.name, locale=user.locale, plan=user.plan,
                            created_at=user.created_at, email_verified=user.email_verified_at is not None,
-                           is_admin=user.email.lower() in get_settings().admin_emails)
+                           is_admin=user.email.lower() in get_settings().admin_emails,
+                           has_password=bool(user.password_hash))
 
 
 @router.post("/register", response_model=schemas.UserOut, status_code=201)
@@ -111,16 +127,17 @@ def magic_link(body: schemas.MagicLinkIn, request: Request, db: DBSession = Depe
     db.add(models.LoginToken(email=email, token_hash=token_hash(token), purpose="login",
                              expires_at=expires_in(minutes=s.magic_link_minutes)))
     db.commit()
-    url = f"{public_base_url(request)}/auth/magic?token={token}"
-    email_service.send_magic_link(email, url, body.locale if body.locale in ("en", "fr") else "en")
+    locale = body.locale if body.locale in ("en", "fr") else "en"
+    url = f"{public_base_url(request)}{_prefix(locale)}/auth/magic?token={token}{_next(body.next)}"
+    email_service.send_magic_link(email, url, locale)
     log.info("magic link sent to %s via %s", email, s.email_provider)
-    out = {"ok": True}
+    out = {"ok": True, "minutes": s.magic_link_minutes}
     if _dev_link_allowed(url):
         out["dev_link"] = url       # local development only: no mail server needed
     return out
 
 
-@router.post("/magic-link/verify", response_model=schemas.UserOut)
+@router.post("/magic-link/verify", response_model=schemas.SignedInOut)
 def magic_verify(body: schemas.TokenIn, request: Request, response: Response, background: BackgroundTasks,
                  db: DBSession = Depends(get_db)):
     lt = db.scalar(select(models.LoginToken).where(models.LoginToken.token_hash == token_hash(body.token)))
@@ -132,13 +149,16 @@ def magic_verify(body: schemas.TokenIn, request: Request, response: Response, ba
     lt.used_at = now
     user = db.scalar(select(models.User).where(models.User.email == lt.email))
     if not user:
-        user = models.User(email=lt.email, name="", password_hash=None)
+        user = models.User(email=lt.email, name="", password_hash=None,
+                           locale=body.locale if body.locale in ("en", "fr") else "en")
         db.add(user)
         db.flush()
         background.add_task(notify.signup_notice, user.email, "", "e-mail link", user.locale)
-    mark_email_verified(db, user)
+    if not user.is_active:
+        raise Refusal(403, "account_disabled", "This account is disabled")
+    cleared = mark_email_verified(db, user)
     start_session(db, user, request, response)
-    return user_out(user)
+    return schemas.SignedInOut(**user_out(user).model_dump(), password_cleared=cleared)
 
 
 @router.get("/me", response_model=schemas.UserOut)
@@ -223,9 +243,9 @@ def google_callback(request: Request, background: BackgroundTasks, code: str = "
     except oauth.OAuthError:
         saved = {}
     locale = saved.get("locale", "en")
-    prefix = "" if locale == "en" else f"/{locale}"
+    prefix = _prefix(locale)
     base = public_base_url(request)
-    failure = RedirectResponse(f"{base}{prefix}/sign-in?error=google", status_code=302)
+    failure = RedirectResponse(f"{base}{prefix}/sign-in?error=google{_next(saved.get('next', '/app'))}", status_code=302)
     failure.delete_cookie(oauth.STATE_COOKIE, path="/")
     if error or not code or not saved or saved.get("state") != state:
         return failure
@@ -250,10 +270,13 @@ def google_callback(request: Request, background: BackgroundTasks, code: str = "
         db.add(models.OAuthAccount(user_id=user.id, provider="google", subject=str(claims["sub"]), email=email))
     if not user or not user.is_active:
         return failure
-    mark_email_verified(db, user)
+    cleared = mark_email_verified(db, user)
     if not user.name and claims.get("name"):
         user.name = str(claims["name"]).strip()[:200]
-    resp = RedirectResponse(f"{base}{prefix}{saved.get('next', '/app')}", status_code=302)
+    target = saved.get("next", "/app")
+    if cleared:                  # the page that says so, then the one that was asked for
+        target = f"/auth/password?cleared=1{_next(target)}"
+    resp = RedirectResponse(f"{base}{prefix}{target}", status_code=302)
     resp.delete_cookie(oauth.STATE_COOKIE, path="/")
     start_session(db, user, request, resp)
     return resp

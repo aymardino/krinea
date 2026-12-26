@@ -59,3 +59,14 @@ def test_parse_suggestion():
     assert s == {"decision": "exclude", "reason": "Language", "rationale": "", "confidence": 1.0}
     assert screening.parse_suggestion("not json")["decision"] == "maybe"
     assert screening.parse_suggestion({"decision": "weird"})["decision"] == "maybe"
+
+
+def test_reasons_in_the_language_of_the_review():
+    en, fr = screening.default_reasons("en"), screening.default_reasons("fr")
+    assert en == screening.DEFAULT_EXCLUSION_REASONS and len(en) == len(fr)
+    assert screening.criteria_with_defaults({}, "fr")["exclusion_reasons"] == fr
+    assert screening.criteria_with_defaults(None)["exclusion_reasons"] == en
+    assert screening.criteria_with_defaults({"exclusion_reasons": ["Mine"]}, "fr")["exclusion_reasons"] == ["Mine"]
+    assert [screening.translate_reason(r, "fr") for r in en] == fr
+    assert [screening.translate_reason(r, "en") for r in fr] == en
+    assert screening.translate_reason("Mine", "fr") == "Mine"

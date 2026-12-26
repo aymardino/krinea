@@ -11,10 +11,13 @@ Variants: new_v1 (databases and registers only), new_v2 (+ other methods),
 updated_v1 / updated_v2 (updated reviews, with the previous-version column).
 `counts` is the dict produced by the application (identified, by_source,
 duplicates_removed, screened, ta_excluded, sought, not_retrieved, assessed,
-ft_excluded, ft_excluded_reasons, included …). Missing keys read as 0.
+ft_excluded, ft_excluded_reasons, included …). Missing keys read as 0. While
+records wait for a decision (`unsettled`), `provisional_note` gives the line
+to print above the diagram (`note`).
 """
 from __future__ import annotations
 
+import datetime as dt
 import html
 import re
 import unicodedata
@@ -54,6 +57,7 @@ _L = {
         "prev_reports": "Reports of studies included in previous version of review",
         "other_identified": "Records identified from:", "websites": "Websites", "organisations": "Organisations",
         "citation": "Citation searching", "n": "n",
+        "reason": "Reason", "unnamed": "Database not named", "no_reason": "No reason given",
     },
     "fr": {
         "id_header_db": "Identification des études via bases de données et registres",
@@ -62,22 +66,107 @@ _L = {
         "id_header_other_new": "Identification des nouvelles études via d'autres méthodes",
         "prev_header": "Études précédentes",
         "identification": "Identification", "screening": "Sélection", "included": "Inclusion",
-        "identified": "Notices identifiées depuis :", "databases": "Bases de données", "registers": "Registres",
-        "removed": "Notices retirées avant la sélection :",
+        "identified": "Notices identifiées depuis\u00a0:", "databases": "Bases de données", "registers": "Registres",
+        "removed": "Notices retirées avant la sélection\u00a0:",
         "dup": "Doublons retirés", "auto": "Notices jugées inéligibles par des outils automatiques",
         "other_removed": "Notices retirées pour d'autres raisons",
         "screened": "Notices triées", "excluded": "Notices exclues",
         "sought": "Rapports recherchés", "not_retrieved": "Rapports non récupérés",
-        "assessed": "Rapports évalués pour éligibilité", "reports_excluded": "Rapports exclus :",
+        "assessed": "Rapports évalués pour éligibilité", "reports_excluded": "Rapports exclus\u00a0:",
         "included_studies": "Études incluses dans la revue", "included_reports": "Rapports des études incluses",
         "new_included_studies": "Nouvelles études incluses", "new_included_reports": "Rapports des nouvelles études incluses",
         "total_studies": "Total des études incluses", "total_reports": "Rapports du total des études incluses",
         "prev_studies": "Études incluses dans la version précédente",
         "prev_reports": "Rapports des études de la version précédente",
-        "other_identified": "Notices identifiées depuis :", "websites": "Sites web", "organisations": "Organisations",
+        "other_identified": "Notices identifiées depuis\u00a0:", "websites": "Sites web", "organisations": "Organisations",
         "citation": "Recherche de citations", "n": "n",
+        "reason": "Motif", "unnamed": "Base non précisée", "no_reason": "Sans motif",
     },
 }
+
+# What stands in the counts for a record whose database has no name, and for a report excluded
+# without a reason; the diagram says it in its language.
+UNNAMED = "(unspecified)"
+NO_REASON = "(no reason given)"
+# The default exclusion reasons of a review (krinea_core.screening), in both languages: a review
+# created in one language keeps its reasons as they were recorded, and its diagram in the other
+# language says them in that one. A reason the team wrote itself is printed as it is.
+DEFAULT_REASONS = [
+    ("Wrong population / setting", "Population ou contexte inadapté"),
+    ("Wrong intervention / topic", "Intervention ou sujet inadapté"),
+    ("Wrong outcome", "Critère de jugement inadapté"),
+    ("Wrong study design", "Type d'étude inadapté"),
+    ("Not a primary study (editorial, abstract only, review)", "Pas une étude primaire (éditorial, résumé seul, revue)"),
+    ("Language", "Langue"),
+    ("Full text not available", "Texte intégral indisponible"),
+    ("Duplicate", "Doublon"),
+    ("Other", "Autre"),
+]
+_REASONS = {lang: {pair[1 - i]: pair[i] for pair in DEFAULT_REASONS} for i, lang in enumerate(("en", "fr"))}
+_MONTHS = ("janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split(),
+           "January February March April May June July August September October November December".split())
+
+
+def source_label(source: str, lang: str = "en") -> str:
+    """A source of the counts as the diagram prints it."""
+    return _L.get(lang, _L["en"])["unnamed"] if source == UNNAMED else source
+
+
+def reason_label(reason: str, lang: str = "en") -> str:
+    """An exclusion reason of the counts as the diagram prints it."""
+    return _L.get(lang, _L["en"])["no_reason"] if reason == NO_REASON else _REASONS.get(lang, {}).get(reason, reason)
+
+
+def _labelled(counts: dict, label, lang: str) -> dict[str, int]:
+    """Counts by name, under the names of the diagram: two that read the same are added up."""
+    out: dict[str, int] = {}
+    for name, n in (counts or {}).items():
+        out[label(name, lang)] = out.get(label(name, lang), 0) + n
+    return out
+
+
+def localised(counts: dict, lang: str = "en") -> dict:
+    """The counts with their sources and their reasons named as in the diagram."""
+    return {**counts, "by_source": _labelled(counts.get("by_source"), source_label, lang),
+            "ft_excluded_reasons": _labelled(counts.get("ft_excluded_reasons"), reason_label, lang)}
+
+
+def unsettled(counts: dict) -> int:
+    """How many records and reports still wait for a decision or for somebody to settle one."""
+    return sum(_n(counts, f"{stage}_{status}") for stage in ("ta", "ft") for status in ("pending", "maybe", "conflict"))
+
+
+def provisional_note(counts: dict, day: dt.date, lang: str = "en", pairs: int = 0, not_compared: int = 0) -> str:
+    """What the diagram says of itself while work remains ("" once everything is settled): the
+    date, and what is left at each stage. `pairs` of possible duplicates to check and records
+    `not_compared` with the others yet can still change the first boxes."""
+    if not unsettled(counts) and not pairs and not not_compared:
+        return ""
+    fr = lang == "fr"
+    left = {k: _n(counts, k) for k in ("ta_pending", "ta_maybe", "ta_conflict", "ft_pending", "ft_maybe", "ft_conflict")}
+    words = {"pending": ("en attente de décision", "awaiting a decision"),
+             "maybe": ("«\u00a0Peut-être\u00a0» à trancher", "marked \u201cMaybe\u201d to settle"),
+             "conflict": (("conflit à trancher", "conflits à trancher"), ("conflict to settle", "conflicts to settle"))}
+
+    def said(stage: str) -> str:
+        parts = []
+        for status, (french, english) in words.items():
+            n, word = left[f"{stage}_{status}"], french if fr else english
+            if n:
+                parts.append(f"{n}\u00a0{word if isinstance(word, str) else word[n > 1]}")
+        return ", ".join(parts)
+    twins = [f"{not_compared}\u00a0" + (("notices pas encore comparées" if not_compared > 1 else "notice pas encore comparée") if fr
+                                          else ("records not compared yet" if not_compared > 1 else "record not compared yet"))] if not_compared else []
+    twins += [f"{pairs}\u00a0" + (("paires à vérifier" if pairs > 1 else "paire à vérifier") if fr
+                                  else ("pairs to check" if pairs > 1 else "pair to check"))] if pairs else []
+    stages = [(", ".join(twins), ("Doublons\u00a0", "Duplicates")),
+              (said("ta"), ("Tri sur titre et résumé\u00a0", "Title and abstract screening")),
+              (said("ft"), ("Texte intégral\u00a0", "Full text"))]
+    detail = " ".join(f"{names[not fr]}: {what}." for what, names in stages if what)
+    if fr:
+        date = f"{'1er' if day.day == 1 else day.day} {_MONTHS[0][day.month - 1]} {day.year}"
+        return f"Diagramme provisoire au {date}. {detail}"
+    return f"Provisional diagram, {day.day} {_MONTHS[1][day.month - 1]} {day.year}. {detail}"
 
 
 _NBSP = "\u00a0"
@@ -93,6 +182,7 @@ _WIDTHS = {**dict.fromkeys(" !,./:;I[\\]ft", 278), **dict.fromkeys("ijl", 222), 
            **dict.fromkeys("+<=>~", 584), "L": 556, "W": 944, "%": 889, "@": 1015, "'": 191, '"': 355, "*": 389,
            "|": 260, "{": 334, "}": 334, "^": 469, _NBSP: 278}
 _SAFETY = 1.04                    # a little room for a fallback font, wider than Arial
+_BOLD = 1.08                      # bold letters are about this much wider
 
 
 def _text_w(text: str) -> float:
@@ -157,6 +247,14 @@ class _Canvas:
             ty += LINE_H
         return x, y, w, h
 
+    def note(self, text: str, x: int, y: int, w: int) -> int:
+        """A line above the diagram, broken to `w` pixels. Returns the height it takes."""
+        lines = _wrap(text, w / _BOLD)
+        for i, line in enumerate(lines):
+            self.parts.append(f'<text x="{x}" y="{y + FONT_PX - 1 + i * LINE_H}" font-family="{FONT}" font-size="{FONT_PX}" '
+                              f'font-weight="bold">{html.escape(line)}</text>')
+        return LINE_H * len(lines) + 10
+
     def band(self, x: int, y_top: int, y_bottom: int, label: str) -> None:
         h = y_bottom - y_top
         cx, cy = x + BAND_W / 2, y_top + h / 2
@@ -193,14 +291,14 @@ def _n(c: dict, key: str) -> int:
         return 0
 
 
-def render_svg(counts: dict, variant: str = "new_v1", lang: str = "en") -> str:
-    """The flow diagram of `counts`. Every box is at least as tall as in the template and as
+def render_svg(counts: dict, variant: str = "new_v1", lang: str = "en", note: str = "") -> str:
+    """The flow diagram of `counts`, under a line of text when `note` has one. Every box is at least as tall as in the template and as
     tall as its text needs: a row takes the height of its tallest box, and the rows below move
     down, so that long source names or exclusion reasons never run out of their box."""
     if variant not in VARIANTS:
         raise ValueError(f"variant must be one of {VARIANTS}")
     L = _L.get(lang, _L["en"])
-    c = counts or {}
+    c = localised(counts or {}, lang)
     updated, other = variant.startswith("updated"), variant.endswith("v2")
     cv = _Canvas()
     N = L["n"]
@@ -232,8 +330,8 @@ def render_svg(counts: dict, variant: str = "new_v1", lang: str = "en") -> str:
     reasons = c.get("ft_excluded_reasons") or {}
     excluded = [L["reports_excluded"]] + [f"{k} ({N} = {v})" for k, v in reasons.items()]
     if not reasons:
-        excluded += [f"Reason {i} ({N} = 0)" for i in (1, 2, 3)]
-    other_excluded = [L["reports_excluded"], f"Reason 1 ({N} = 0)", f"Reason 2 ({N} = 0)"]
+        excluded += [f"{L['reason']} {i} ({N} = 0)" for i in (1, 2, 3)]
+    other_excluded = [L["reports_excluded"], f"{L['reason']} 1 ({N} = 0)", f"{L['reason']} 2 ({N} = 0)"]
     headers = [(col1, wide, L["id_header_db_new"] if updated else L["id_header_db"])]
     if other:
         headers.append((col3, wide, L["id_header_other_new"] if updated else L["id_header_other"]))
@@ -262,7 +360,7 @@ def render_svg(counts: dict, variant: str = "new_v1", lang: str = "en") -> str:
     h_excl = row(max(round(1.24 * PX), h_assessed), excluded)
     h_excl_other = row(max(round(1.24 * PX), h_assessed), other_excluded)
     h_inc = row(ROW_H["inc"], included, *([total] if updated else []))
-    y_head = MARGIN
+    y_head = MARGIN + (cv.note(note, MARGIN, MARGIN, headers[0][0] + wide - MARGIN) if note else 0)
     y_id = y_head + h_head + 10
     y_scr = y_id + h_id + 40
     y_sought = y_scr + h_scr + 36

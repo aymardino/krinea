@@ -1550,3 +1550,55 @@ the full texts excluded by reason, and nothing asked for it at the time it is kn
 words in the message ("Settled: included"). The digits 1 to 9 exclude with a reason in one key,
 **A** accepts the AI's suggestion and **?** lists them; single-key shortcuts can be turned off for
 those who dictate (WCAG 2.1.4). Undo: `toSettle` answering false in `screening-workbench.tsx`.
+
+## D-78 · 2026-12-26 · decided · The home page opens on the extraction
+
+**Decision.** The first screen of the home page is an extraction to try: a value, the sentence it
+comes from, and the word of the person who checks it. The screening preview of D-25 is gone; the
+stages below are pictures of the application (`apps/web/scripts`, with a made-up review). The page
+goes from eleven sections to seven.
+
+**Why.** The title promises that the AI extracts and that a person checks, and the picture beside
+it showed screening. An example that is a drawing also drifts from the application it describes.
+
+**Consequences.** The pictures are to be taken again when these screens change. Undo: the hero of
+`app/[locale]/(marketing)/page.tsx`.
+
+## D-79 · 2026-12-26 · decided · What people answered on duplicates holds, and PRISMA counts settled work
+
+**Decision.** A new detection of duplicates never groups again two records answered "different" or
+restored, even through a third, and merges again those merged by hand. Under the "most complete"
+rule, a record that has a decision is kept first. The boxes of the PRISMA diagram count records
+included or excluded; what waits, the conflicts and the "Maybe" have counts of their own, and the
+diagram carries a dated note while one of them is not zero. To a blind reviewer the conflicts count
+as waiting, there as elsewhere (D-76).
+
+**Why.** Running the detection after a late import undid hours of answers. Records nobody had
+decided were counted as screened, in a figure meant to be published.
+
+**Consequences.** The numbers of a review under way are lower than before in "screened" and
+"assessed"; those of a finished review do not change. This replaces the advice never to run the
+detection again once screening has started.
+
+## D-80 · 2026-12-26 · decided · Nothing a person typed in an extraction is replaced unasked
+
+**Decision.** Typed values are saved field by field, as a draft kept beside the verified values if
+there are some. The AI replaces typed or verified values only when told to, and the values replaced
+are kept as former values that can be brought back. Two new tables hold this, `extraction_work` and
+`extraction_versions`, since existing tables get no new column.
+
+**Why.** Closing the page lost what had been typed, and running the AI again on a study erased the
+work of the person who had verified it.
+
+**Consequences.** Exports still hold the verified values only: a correction under way counts once
+verified. Former values are deleted with their record or their review.
+
+## D-81 · 2026-12-26 · decided · A new review asks how many people screen
+
+**Decision.** Creating a review asks whether one or two people screen each reference, with one
+chosen at first. Inviting a second reviewer to a review set to one offers to change to two.
+
+**Why.** The setting existed in the Team section, where a team found it after having screened
+hundreds of references once instead of twice.
+
+**Consequences.** The number stays editable in the settings.

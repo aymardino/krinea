@@ -29,7 +29,7 @@ For reporting, Krinea follows the PRISMA 2020 statement. The templates are repro
 
 The application is released under the AGPL-3.0 licence. The core engine, the Python package `krinea_core` with the parsers, deduplication, screening rules and extraction schema, is released under the MIT licence so that it can be reused in other tools.
 
-The source code is at [github.com/aymardino/krinea](https://github.com/aymardino/krinea). Anyone can self-host Krinea with Docker Compose or the Render blueprint. Issues, pull requests and discussions are welcome.
+The source code is at [github.com/aymardino/krinea](https://github.com/aymardino/krinea). Anyone can self-host Krinea with Docker Compose or the Render blueprint. Issues and pull requests are welcome.
 
 ## The hosted edition
 
@@ -49,8 +49,8 @@ Krinea is an independent project by an individual developer-researcher based in 
 
 Cite Krinea with its DOI. The concept DOI [10.5281/zenodo.24380293](https://doi.org/10.5281/zenodo.24380293) covers every version and resolves to the latest; each release also has its own DOI on Zenodo, to cite when you need to say which version you used (it is shown in the site footer). A `CITATION.cff` file in the repository holds the full citation metadata, and GitHub offers it as "Cite this repository".
 
-> Plakoo, K. A. (2026). Krinea (Version 0.1.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24380294
+> Plakoo, K. A. (2026). Krinea [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24380293
 
 ## Contact
 
-For bugs and public questions, use GitHub issues and discussions. For private matters, see the [contact page](/contact). Security issues are reported privately, never in a public issue: see the [security page](/security).
+For bugs and public questions, use [GitHub issues](https://github.com/aymardino/krinea/issues). For private matters, see the [contact page](/contact). Security issues are reported privately, never in a public issue: see the [security page](/security).

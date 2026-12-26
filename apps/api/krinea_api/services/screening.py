@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from krinea_api import models
 from krinea_api.deps import ROLE_RANK
+from krinea_api.services import progress
 from krinea_core import screening as core
 
 STAGES = ("ta", "ft")
@@ -164,7 +165,7 @@ def summary(db: Session, review: models.Review, user: models.User | None) -> dic
         "not_retrieved": int(db.scalar(select(func.count()).where(models.Record.review_id == review.id,
                                                                    models.Record.pdf_status == "not_retrieved")) or 0),
     }
-    return out
+    return progress.complete(db, review, user, c, not_retrieved, out)
 
 
 def _kw_regex(kw: str) -> re.Pattern:

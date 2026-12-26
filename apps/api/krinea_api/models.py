@@ -293,6 +293,41 @@ class Extraction(Base):
     verified_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class ExtractionWork(Base):
+    """What goes with an extraction besides its values: the work of the people on it, and why the
+    AI last failed. A table of its own because `extractions` cannot get a new column."""
+    __tablename__ = "extraction_work"
+    record_id: Mapped[int] = mapped_column(ForeignKey("records.id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    review_id: Mapped[str] = mapped_column(ForeignKey("reviews.id", ondelete="CASCADE"), index=True)
+    # One more at every change: a form opened before a change by somebody else is recognised.
+    version: Mapped[int] = mapped_column(Integer, default=0)
+    edited: Mapped[dict] = mapped_column(JSON, default=dict)            # {field: when a person last typed it}
+    edited_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    edited_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    # Typed over verified values and not verified yet: the verified ones stay as they are.
+    pending: Mapped[dict] = mapped_column(JSON, default=dict)
+    # The last failure of the AI on this study: {kind, detail, provider, model, at, ...}.
+    failure: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class ExtractionVersion(Base):
+    """Values a person had verified or typed, kept when others took their place (a new draft of
+    the AI, a correction, a return to other values), so that one can go back to them."""
+    __tablename__ = "extraction_versions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    review_id: Mapped[str] = mapped_column(ForeignKey("reviews.id", ondelete="CASCADE"), index=True)
+    record_id: Mapped[int] = mapped_column(ForeignKey("records.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(10))                     # draft | verified
+    model: Mapped[str] = mapped_column(String(80), default="")
+    values: Mapped[dict] = mapped_column(JSON, default=dict)
+    quotes: Mapped[dict] = mapped_column(JSON, default=dict)
+    ai_values: Mapped[dict] = mapped_column(JSON, default=dict)
+    pending: Mapped[dict] = mapped_column(JSON, default=dict)
+    saved_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    saved_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)   # when it was verified, or last typed
+    replaced_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+
+
 class Job(Base):
     """Database-backed job queue (D-17): dedup, AI batches, extraction batches."""
     __tablename__ = "jobs"

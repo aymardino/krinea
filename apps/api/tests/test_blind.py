@@ -72,6 +72,14 @@ def test_nothing_tells_a_blind_reviewer_that_a_colleague_disagrees(client, clien
     assert stage["conflict"] == 0 and stage["pending"] == len(ids)
     assert _views(client, rid)["conflict"] == [a]
     assert client.get(f"/reviews/{rid}/summary").json()["stages"]["ta"]["conflict"] == 1
+    # Nor do the PRISMA counts, their file, or the note above the diagram.
+    prisma = client2.get(f"/reviews/{rid}/prisma").json()
+    assert prisma["ta_conflict"] == 0 and prisma["ta_pending"] == len(ids)
+    assert "ta_conflict,1" not in client2.get(f"/reviews/{rid}/export/prisma.csv").text
+    assert "conflict to settle" not in client2.get(f"/reviews/{rid}/prisma.svg").text
+    assert client.get(f"/reviews/{rid}/prisma").json()["ta_conflict"] == 1
+    assert "ta_conflict,1" in client.get(f"/reviews/{rid}/export/prisma.csv").text
+    assert "conflict to settle" in client.get(f"/reviews/{rid}/prisma.svg").text
 
 
 def test_what_a_consensus_has_settled_is_nobody_s_to_screen(client, client2):

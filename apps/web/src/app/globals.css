@@ -217,8 +217,6 @@ html:has(.app-ui) { scroll-padding-top: 4rem; }
 
   /* Site container and full-bleed helpers (marketing layout). */
   .container-site { width: min(100% - 2 * var(--gutter), var(--container)); margin-inline: auto; }
-  .bleed { width: 100vw; margin-inline: calc(50% - 50vw); }
-  .bleed-right { margin-right: calc(50% - 50vw); }
 
   /* Nav and text links grow a 1px underline from the left on hover. */
   .link-grow {
@@ -229,86 +227,74 @@ html:has(.app-ui) { scroll-padding-top: 4rem; }
     transition: background-size 150ms ease;
   }
   .link-grow:hover, .link-grow[aria-current="page"] { background-size: 100% 1px; }
-
-  /* Browser frame lift on hover: 2px, larger shadow. */
-  .frame-lift { transition: transform 150ms ease, box-shadow 150ms ease; }
-  .frame-lift:hover { transform: translateY(-2px); box-shadow: 0 28px 56px -24px rgb(15 31 58 / 0.3); }
 }
-
-/* Motion. Sections fade and lift once when they enter the viewport (the Reveal component
-   flips data-shown); the hero and tab panels animate on mount. Everything is off under
-   prefers-reduced-motion. */
-.reveal {
-  opacity: 0;
-  transform: translateY(12px);
-  transition: opacity 500ms cubic-bezier(0.16, 1, 0.3, 1), transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.reveal[data-shown] { opacity: 1; transform: none; }
-.reveal > .reveal-item { opacity: 0; transform: translateY(8px); transition: inherit; }
-.reveal[data-shown] > .reveal-item { opacity: 1; transform: none; }
-.reveal[data-shown] > .reveal-item:nth-child(2) { transition-delay: 60ms; }
-.reveal[data-shown] > .reveal-item:nth-child(3) { transition-delay: 120ms; }
-.reveal[data-shown] > .reveal-item:nth-child(4) { transition-delay: 180ms; }
-.reveal[data-shown] > .reveal-item:nth-child(5) { transition-delay: 240ms; }
-.reveal[data-shown] > .reveal-item:nth-child(n+6) { transition-delay: 300ms; }
-
-.hero-in { animation: hero-in 500ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-@keyframes hero-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-
-.tab-in { animation: tab-in 200ms ease-out both; }
-@keyframes tab-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 /* A job that has not reported progress yet: a segment slides along the bar. */
 .job-indeterminate { animation: job-slide 1.4s ease-in-out infinite; }
 @keyframes job-slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal, .reveal > .reveal-item { opacity: 1; transform: none; transition: none; }
-  .hero-in, .tab-in { animation: none; }
   .job-indeterminate { animation: none; transform: none; opacity: 0.6; }
   .link-grow { transition: none; }
-  .frame-lift, .frame-lift:hover { transition: none; transform: none; }
   details summary svg { transition: none; }
 }
 
-/* Reading pages (about, privacy, terms, legal notice, security). */
-.prose-krinea { @apply text-[15px] leading-7 text-foreground; }
-.prose-krinea > :first-child { @apply mt-0; }
-.prose-krinea h2 { @apply font-display mt-10 text-2xl font-semibold tracking-tight; }
-.prose-krinea h3 { @apply mt-7 text-lg font-semibold; }
-.prose-krinea h4 { @apply mt-5 text-base font-semibold; }
-.prose-krinea p { @apply mt-4; }
-.prose-krinea ul { @apply mt-4 list-disc space-y-1.5 pl-6; }
-.prose-krinea ol { @apply mt-4 list-decimal space-y-1.5 pl-6; }
-.prose-krinea li > p { @apply mt-1; }
-.prose-krinea a { @apply font-medium text-brand-700 underline underline-offset-4 hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200; }
-.prose-krinea strong { @apply font-semibold; }
-.prose-krinea blockquote { @apply mt-4 border-l-4 border-brand-300 bg-brand-50 px-4 py-3 text-foreground dark:bg-brand-950; }
-.prose-krinea hr { @apply my-8 border-border; }
-.prose-krinea code { @apply rounded bg-muted px-1.5 py-0.5 font-mono text-[13px]; }
-.prose-krinea table { @apply mt-4 w-full border-collapse text-sm; }
-.prose-krinea th { @apply border-b border-border py-2 pr-4 text-left font-semibold; }
-.prose-krinea td { @apply border-b border-border py-2 pr-4 align-top; }
-.prose-krinea h2 + p, .prose-krinea h3 + p { @apply mt-3; }
+/* Public site. The sizes of its titles and of its running text, with a name each: a page picks
+   one of these or a size of the scale (text-sm, text-base, text-lg), never a size of its own. */
+@utility title-hero { font-family: var(--font-display); font-size: clamp(2.125rem, 1.4rem + 1.75vw, 3.25rem); font-weight: 600; line-height: 1.07; letter-spacing: -0.025em; text-wrap: balance; }
+@utility title-page { font-family: var(--font-display); font-size: clamp(2rem, 1.7rem + 1.2vw, 2.75rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.025em; text-wrap: balance; }
+@utility title-section { font-family: var(--font-display); font-size: clamp(1.75rem, 1.45rem + 1.2vw, 2.5rem); font-weight: 600; line-height: 1.12; letter-spacing: -0.02em; text-wrap: balance; }
+@utility title-minor { font-family: var(--font-display); font-size: clamp(1.5rem, 1.4rem + 0.4vw, 1.75rem); font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+@utility lede { font-size: clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem); line-height: 1.5; text-wrap: pretty; }
+@utility reading { font-size: 1.0625rem; line-height: 1.65; text-wrap: pretty; }
 
-/* Marketing motion: the hero screening demo and the hero bleed. The card enters, leaves or
-   crossfades through a data attribute set by the ScreeningDemo component; decision buttons
-   and key caps change colour in place. Everything is off under prefers-reduced-motion. */
-.demo-card[data-anim="in"] { animation: demo-in 360ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-.demo-card[data-anim="out"] { animation: demo-out 240ms ease-in both; }
-.demo-card[data-anim="fade"] { animation: demo-fade 300ms ease both; }
-@keyframes demo-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-@keyframes demo-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-8px); } }
-@keyframes demo-fade { from { opacity: 0; } to { opacity: 1; } }
-.demo-decision { transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease; }
-.demo-kbd { transition: background-color 80ms ease, color 80ms ease, border-color 80ms ease; }
-
-/* The hero demo panel runs to the right edge of the viewport from lg, whatever the gutter. */
+/* The panel behind the example of the home page runs to the right edge of the window. */
 @media (min-width: 1024px) {
   .hero-bleed-right { margin-right: min(calc(-1 * var(--gutter)), calc((var(--container) - 100vw) / 2)); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .demo-card[data-anim] { animation: none; }
-  .demo-decision, .demo-kbd { transition: none; }
+/* The sentence behind the chosen value, in the example of the home page. It is highlighted from
+   the start; the marker only runs over it when another value is chosen. */
+.quote-mark { padding: 0.08em 0; color: inherit; background: linear-gradient(var(--brand-200), var(--brand-200)) 0 0 / 100% 100% no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+@media (prefers-reduced-motion: no-preference) {
+  .quote-mark-run { animation: quote-run 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+  @keyframes quote-run { from { background-size: 0 100%; } to { background-size: 100% 100%; } }
+}
+
+/* Reading pages (about, guide, privacy, terms, legal notice, security). Text keeps to about
+   seventy characters; tables, code and pictures may take the whole column. */
+.prose-krinea { @apply reading text-ink-800; }
+.prose-krinea > :first-child, .prose-krinea > .heading-row:first-child > h2 { @apply mt-0; }
+.prose-krinea .heading-row { @apply flex items-end gap-x-2; }
+.prose-krinea :is(h2, h3, h4, p, ul, ol, blockquote) { max-width: 36rem; }
+.prose-krinea :is(li, blockquote) > :is(p, ul, ol) { max-width: none; }
+.prose-krinea h2 { @apply title-minor mt-14 text-ink-950; }
+.prose-krinea h3 { @apply mt-9 text-lg font-semibold leading-snug text-ink-950; }
+.prose-krinea h4 { @apply mt-6 text-base font-semibold text-ink-950; }
+.prose-krinea p { @apply mt-4; }
+.prose-krinea ul { @apply mt-4 list-disc space-y-2 pl-5 marker:text-ink-400; }
+.prose-krinea ol { @apply mt-4 list-decimal space-y-2 pl-6 marker:text-ink-500; }
+.prose-krinea li > p { @apply mt-1; }
+.prose-krinea a:not(.heading-link) { @apply break-words font-medium text-brand-700 underline decoration-brand-300 underline-offset-4 hover:text-brand-800 hover:decoration-brand-700; }
+.prose-krinea strong { @apply font-semibold text-ink-950; }
+.prose-krinea blockquote { @apply mt-6 rounded-lg bg-brand-50 px-5 py-4; }
+.prose-krinea blockquote > :first-child { @apply mt-0; }
+.prose-krinea hr { @apply my-10 border-border; }
+.prose-krinea :not(pre) > code { @apply rounded bg-muted px-1.5 py-0.5 font-mono text-[0.875em] break-words; }
+.prose-krinea pre { @apply mt-4 overflow-x-auto rounded-lg bg-ink-100 p-4 font-mono text-sm leading-6; }
+.prose-krinea .table-scroll { @apply mt-5 overflow-x-auto; }
+.prose-krinea table { @apply w-full border-collapse text-base leading-normal; }
+.prose-krinea th { @apply border-b border-ink-300 py-2 pr-5 text-left font-semibold text-ink-950; }
+.prose-krinea td { @apply border-b border-border py-2.5 pr-5 align-top; }
+.prose-krinea .heading-row + p { @apply mt-3; }
+.prose-krinea figure { @apply mt-8 overflow-hidden rounded-xl border border-ink-200; }
+
+/* On paper: the text, without what is only for a screen, and the answers unfolded. */
+@media print {
+  .no-print { display: none !important; }
+  .print-static { position: static !important; }
+  .quote-mark { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  details::details-content { content-visibility: visible; block-size: auto; }
+  h2, h3 { break-after: avoid; }
+  figure, table, dl > div { break-inside: avoid; }
 }

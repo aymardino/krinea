@@ -14,6 +14,7 @@ def _codes() -> set[str]:
     for f in API.rglob("*.py"):
         text = f.read_text(encoding="utf-8")
         found |= set(re.findall(r'Refusal\(\s*[\w.]+,\s*"([a-z_]+)"', text))
+        found |= set(re.findall(r'ImportFailure\(\s*"([a-z_]+)"', text))
         found |= set(re.findall(r'"code": "([a-z_]+)"', text))
     return found
 

@@ -44,7 +44,9 @@ def upload_imports(files: list[UploadFile] = File(...), source_db: str = Form(""
                    access=Depends(ReviewAccess("admin")), user: models.User = Depends(current_user),
                    db: DBSession = Depends(get_db)):
     """Imports search exports. Each file is read from the disk copy the upload left, as it
-    streams (D-56), in a worker thread: the server keeps answering other requests meanwhile."""
+    streams (D-56), in a worker thread: the server keeps answering other requests meanwhile. A
+    file that gave no record leaves no import: its entry holds the `error` in English and, for
+    the web app, the `code` of its sentence with its `params`."""
     review, _ = access
     limit = get_settings().max_upload_mb * 1024 * 1024
     out = []
@@ -53,15 +55,17 @@ def upload_imports(files: list[UploadFile] = File(...), source_db: str = Form(""
         size = f.file.tell()
         f.file.seek(0)
         if size > limit:
-            out.append({"filename": f.filename, "error": f"File larger than {get_settings().max_upload_mb} MB"})
+            out.append({"filename": f.filename, "error": f"File larger than {get_settings().max_upload_mb} MB",
+                        "code": "file_too_large", "params": {"mb": get_settings().max_upload_mb}})
             continue
         try:
-            imp = import_service.import_file(db, review, user, f.filename or "export", f.file, source_db)
+            imp = import_service.import_file(db, review, user, f.filename or "export", f.file,
+                                             import_service.source_name(source_db))
             out.append({"id": imp.id, "filename": imp.filename, "format": imp.format, "source_db": imp.source_db,
                         "n_records": imp.n_records, "n_skipped": imp.n_skipped, "created_at": imp.created_at})
-        except Exception as e:                     # noqa: BLE001
+        except import_service.ImportFailure as e:       # nothing of this file is kept; the others go on
             db.rollback()
-            out.append({"filename": f.filename, "error": f"{type(e).__name__}: {e}"})
+            out.append({"filename": f.filename, "error": str(e), **e.failure})
     return out
 
 
@@ -73,18 +77,49 @@ def list_imports(access=Depends(ReviewAccess("viewer")), db: DBSession = Depends
     dups = dict(db.execute(select(models.Record.import_id, func.count()).where(models.Record.review_id == review.id,
                                                                              models.Record.is_duplicate.is_(True))
                            .group_by(models.Record.import_id)).all())
+    named = import_service.databases(db, review.id)
     return [{"id": i.id, "filename": i.filename, "format": i.format, "source_db": i.source_db,
+             **named.get(i.id, {"databases": [], "n_unnamed": 0}),
              "n_records": i.n_records, "n_skipped": i.n_skipped, "n_duplicates": int(dups.get(i.id, 0)),
              "created_at": i.created_at} for i in rows]
+
+
+def _import(db: DBSession, review: models.Review, import_id: str) -> models.Import:
+    imp = db.get(models.Import, import_id)
+    if not imp or imp.review_id != review.id:
+        raise Refusal(404, "import_missing", "Import not found")
+    return imp
+
+
+@router.patch("/imports/{import_id}")
+def rename_import_source(import_id: str, body: schemas.ImportSourceIn, access=Depends(ReviewAccess("admin")),
+                         user: models.User = Depends(current_user), db: DBSession = Depends(get_db)):
+    """Names the database a file was exported from, or corrects its name: PRISMA prints it."""
+    review, _ = access
+    imp = _import(db, review, import_id)
+    name = import_service.source_name(body.source_db)
+    if not name:
+        raise Refusal(400, "source_needed", "The name of the database is needed")
+    if name != imp.source_db:
+        import_service.rename_source(db, review, imp, name)
+        log_activity(db, review.id, user.id, "import_renamed", filename=imp.filename, source=name)
+        db.commit()
+    return {"id": imp.id, "source_db": imp.source_db}
+
+
+@router.get("/imports/{import_id}/contents")
+def import_contents(import_id: str, access=Depends(ReviewAccess("admin")), db: DBSession = Depends(get_db)):
+    """What deleting the import takes away, in numbers: asked before it is deleted."""
+    review, _ = access
+    return import_service.contents(db, review, _import(db, review, import_id))
 
 
 @router.delete("/imports/{import_id}")
 def delete_import(import_id: str, access=Depends(ReviewAccess("admin")), user: models.User = Depends(current_user),
                   db: DBSession = Depends(get_db)):
     review, _ = access
-    imp = db.get(models.Import, import_id)
-    if not imp or imp.review_id != review.id:
-        raise Refusal(404, "import_missing", "Import not found")
+    imp = _import(db, review, import_id)
+    filename = imp.filename
     n = import_service.delete_import(db, review, imp)
     crit = dict(review.criteria or {})
     # The search's own keywords go with it, and the criteria a search could have before D-61,
@@ -97,7 +132,7 @@ def delete_import(import_id: str, access=Depends(ReviewAccess("admin")), user: m
     settings = dict(review.settings or {})
     if import_id in (settings.get("file_priority") or []):   # and its place in the file order
         review.settings = {**settings, "file_priority": [f for f in settings["file_priority"] if f != import_id]}
-    log_activity(db, review.id, user.id, "import_deleted", filename=imp.filename, n=n)
+    log_activity(db, review.id, user.id, "import_deleted", filename=filename, n=n)
     db.commit()
     return {"deleted": n}
 
@@ -117,9 +152,7 @@ def set_search_keywords(import_id: str, body: schemas.SearchKeywordsIn, access=D
     """Highlight keywords of one search (imported file), added to the review's own keywords
     on the records that search found."""
     review, _ = access
-    imp = db.get(models.Import, import_id)
-    if not imp or imp.review_id != review.id:
-        raise Refusal(404, "import_missing", "Import not found")
+    imp = _import(db, review, import_id)
     crit = dict(review.criteria or {})
     sk = dict(crit.get("search_keywords") or {})
     entry = {"include": _clean_keywords(body.include), "exclude": _clean_keywords(body.exclude)}
@@ -790,22 +823,22 @@ def run_dedup(body: schemas.DedupRunIn, access=Depends(ReviewAccess("admin")),
 @router.get("/dedup/candidates", response_model=list[schemas.CandidateOut])
 def candidates(status: str = "pending", limit: int = Query(50, ge=1, le=500), access=Depends(ReviewAccess("viewer")),
                user: models.User = Depends(current_user), db: DBSession = Depends(get_db)):
+    """The pairs to check, or, with status "ignored", those answered "different", the most alike
+    first. How many there are in all is in the summary of the review (`dedup`)."""
     review, m = access
-    rows = db.scalars(select(models.DedupCandidate).where(models.DedupCandidate.review_id == review.id,
-                                                          models.DedupCandidate.status == status)
+    rows = db.scalars(dedup_service.pairs(review.id, status)
                       .order_by(models.DedupCandidate.score.desc(), models.DedupCandidate.id).limit(limit)).all()
     c = scr.compute(db, review)
     names = _names(db, review.id)
     prio = dedup_service.priority(review)
+    decided = set(c["decisions"]["ta"]) | set(c["decisions"]["ft"])
     out = []
     for cand in rows:
         a, b = db.get(models.Record, cand.record_a), db.get(models.Record, cand.record_b)
-        if not a or not b or a.is_duplicate or b.is_duplicate:
-            continue
         out.append(schemas.CandidateOut(id=cand.id, score=cand.score, reason=cand.reason, status=cand.status,
                                         a=record_out(a, c, user.id, True, names, None),
                                         b=record_out(b, c, user.id, True, names, None),
-                                        suggested_keep=dedup_service.suggested_keep(db, a, b, prio)))
+                                        suggested_keep=dedup_service.suggested_keep(db, a, b, prio, decided)))
     return out
 
 
@@ -813,20 +846,24 @@ def candidates(status: str = "pending", limit: int = Query(50, ge=1, le=500), ac
 def resolve_candidate(cand_id: int, action: str, keep: int | None = None, access=Depends(ReviewAccess("reviewer")),
                       user: models.User = Depends(current_user), db: DBSession = Depends(get_db)):
     """`merge` keeps the record given in `keep` (one of the pair), or lets the review's rule
-    choose; `ignore` keeps both records."""
+    choose; `ignore` keeps both records; `reopen` takes the answer back. `undoable` says whether
+    `reopen` can put everything back as it was."""
     review, _ = access
     cand = db.get(models.DedupCandidate, cand_id)
     if not cand or cand.review_id != review.id:
         raise Refusal(404, "pair_missing", "Candidate not found")
     if keep is not None and keep not in (cand.record_a, cand.record_b):
         raise HTTPException(400, "keep must be one of the two records of the pair")
+    undoable = True
     if action == "merge":
-        dedup_service.merge_candidate(db, cand, keep, dedup_service.priority(review))
+        undoable = dedup_service.merge_candidate(db, cand, keep, dedup_service.priority(review))
     elif action == "ignore":
         dedup_service.ignore_candidate(db, cand)
+    elif action == "reopen":
+        dedup_service.reopen_candidate(db, cand)
     else:
-        raise HTTPException(400, "action must be merge or ignore")
-    return {"ok": True, "status": cand.status}
+        raise HTTPException(400, "action must be merge, ignore or reopen")
+    return {"ok": True, "status": cand.status, "undoable": undoable}
 
 
 @router.get("/sources")
@@ -837,13 +874,15 @@ def list_sources(access=Depends(ReviewAccess("viewer")), db: DBSession = Depends
 
 
 @router.get("/dedup/duplicates")
-def duplicates(limit: int = Query(200, ge=1, le=2000), access=Depends(ReviewAccess("viewer")),
-               db: DBSession = Depends(get_db)):
+def duplicates(limit: int = Query(200, ge=1, le=2000), offset: int = Query(0, ge=0),
+               access=Depends(ReviewAccess("viewer")), db: DBSession = Depends(get_db)):
+    """The records set aside as duplicates, by the record they went into; how many there are in
+    all is in the summary of the review (`duplicates`)."""
     review, _ = access
     d = models.Record
     rows = db.execute(select(d.id, d.title, d.year, d.doi, d.source_db, d.dup_score, d.dup_reason, d.duplicate_of)
                       .where(d.review_id == review.id, d.is_duplicate.is_(True)).order_by(d.duplicate_of, d.id)
-                      .limit(limit)).all()
+                      .offset(offset).limit(limit)).all()
     keepers = {}
     ids = [r[7] for r in rows if r[7]]
     if ids:
