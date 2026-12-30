@@ -133,7 +133,7 @@ TEXT = SimpleNamespace(type="text", text='{"decision": "include"}')
 
 
 @pytest.mark.parametrize("model, purpose, effort", [
-    ("claude-haiku-5-5", "screening", {"effort": "low"}),
+    ("claude-haiku-5-5", "screening", {"effort": "high"}),
     ("claude-haiku-5-5", "extraction", None),
     ("claude-haiku-4-5", "screening", None),              # refuses the setting
     ("claude-sonnet-5-5", "screening", None),

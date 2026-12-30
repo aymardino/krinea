@@ -1519,7 +1519,7 @@ stay.
 **Decision.** A Claude call allows 16,384 output tokens for the thinking on top of the answer's
 (1,024 for a screening suggestion, 8,192 to 16,384 for an extraction), as Gemini calls have
 allowed 8,192 since D-35, and it is streamed, since the SDK refuses a plain call with a limit
-that high. For screening, `claude-haiku-5-5` is asked for a low effort
+that high. For screening, `claude-haiku-5-5` is asked for a high effort
 (`llm.CLAUDE_SCREENING_EFFORT`); no other model is sent the setting, as the older ones refuse it.
 The way a call ended is now read for the three providers: an answer cut off by the limit
 (`cut`) and one declined by the provider's safeguards (`refused`) have their own `error_kind`
@@ -1531,6 +1531,7 @@ empty and the reviewer read "did not return valid JSON", with the advice to run 
 paper that was perfectly readable.
 
 **Consequences.** The limit is a ceiling, not a cost: only the tokens written are billed. The
-low effort was chosen for a short, frequent task and was not measured against reviewers'
-decisions. `anthropic` 0.77 or later is needed. Undo: `CLAUDE_THINKING_TOKENS = 0` and an empty
+high effort (the model's own default is medium) puts the care of a suggestion before its speed
+and its price: a run is slower and writes more tokens. It was not measured against reviewers'
+decisions. Haiku stays the default for screening. `anthropic` 0.77 or later is needed. Undo: `CLAUDE_THINKING_TOKENS = 0` and an empty
 `CLAUDE_SCREENING_EFFORT` give the former requests back.

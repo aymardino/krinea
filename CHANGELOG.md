@@ -9,7 +9,7 @@ Zenodo with its own DOI.
 - **AI suggestions with Claude.** The recent Claude models think before they
   answer, and the limit set on the answer could be used up by the thinking
   alone: the suggestion failed with "did not return valid JSON". They now have
-  room for both, for screening and extraction, and Haiku 5.5 thinks less about
+  room for both, for screening and extraction, and Haiku 5.5 thinks more about
   each record to screen. When no answer comes, the AI panel says whether it was
   cut off or declined by the provider.
 - **Dark theme.** Krinea can be read on a dark ground: **Light**, **Dark** or

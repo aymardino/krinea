@@ -37,10 +37,11 @@ GEMINI_THINKING_TOKENS = 8192
 # The same for the Claude models, which think by default since Haiku 5.5 and Sonnet 5. It is a
 # ceiling: only the tokens the model writes are billed.
 CLAUDE_THINKING_TOKENS = 16384
-# How much a Claude model thinks about one record to screen, for the models listed here only:
+# How much a Claude model thinks about one record to screen (its own default is "medium" for
+# Haiku 5.5: a careful suggestion matters more than a fast one), for the models listed here only:
 # the older ones a review can name (Haiku 4.5...) refuse the setting. The others keep their own
 # default, as every model does for extraction.
-CLAUDE_SCREENING_EFFORT = {"claude-haiku-5-5": "low"}
+CLAUDE_SCREENING_EFFORT = {"claude-haiku-5-5": "high"}
 # The largest answer the DeepSeek models are asked for.
 DEEPSEEK_MAX_OUTPUT_TOKENS = 8192
 
