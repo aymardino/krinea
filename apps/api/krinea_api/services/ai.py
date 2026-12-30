@@ -28,6 +28,10 @@ class NoFullText(Exception):
 # Below this many characters a PDF's text is taken for a scan without a text layer (as for
 # extraction).
 MIN_FULL_TEXT = 500
+# The most text of a PDF sent for one screening suggestion, in characters; a longer document
+# keeps its beginning and its end. Meant to stay under 100,000 tokens, above which Claude Haiku
+# 5.5 costs five times as much a token (D-85).
+MAX_FULL_TEXT = 300_000
 
 
 def month_start() -> dt.datetime:
@@ -101,7 +105,7 @@ def screen_record(db: Session, review: models.Review, user: models.User, record:
         data = storage.read_pdf(record.pdf_key) if record.pdf_key else None
         if data is None:
             storage.forget_if_lost(db, record)       # a PDF lost from storage: add it again (D-45)
-        full_text = storage.pdf_text(data, max_chars=120_000) if data else ""
+        full_text = storage.pdf_text(data, max_chars=MAX_FULL_TEXT) if data else ""
         if len(full_text.strip()) < MIN_FULL_TEXT:
             raise NoFullText("No readable full text: no PDF, or a PDF without a text layer (a scan)")
     # The research question is the review's own field (General settings): the prompt reads it

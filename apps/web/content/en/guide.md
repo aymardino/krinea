@@ -94,7 +94,7 @@ The page has three columns: the list on the left, the reference in the middle, p
 - the list of exclusion reasons;
 - the record: title, abstract, keywords and so on.
 
-At full text it also gets the text of the PDF, up to 120,000 characters; for a longer document, the beginning and the end. It never receives the highlight keywords.
+At full text it also gets the text of the PDF, up to 300,000 characters; for a longer document, the beginning and the end. It does not see the figures. It never receives the highlight keywords.
 
 **Instructions for one run.** Above the button, a box takes what you want to tell the AI about the references of this run, on top of the question and the criteria: a borderline case to include, a detail about the search they come from. It is sent with every reference of the run and is not kept for the next one. The panel shows it under the result of your last run, where **Use them again** puts it back in the box. Up to 4,000 characters. What holds for the whole review belongs in its question and criteria (**Settings**): instructions that fit one search only can exclude a study another search should keep.
 
