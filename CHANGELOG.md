@@ -8,8 +8,15 @@ Zenodo with its own DOI.
 
 - **AI suggestions at full text.** With the whole paper to read, the AI is now
   asked to answer include or exclude, and to keep maybe for a criterion the
-  text does not settle, which it has to name. It receives up to 300,000
-  characters of the PDF instead of 120,000.
+  text does not settle, which it has to name. When only the text is sent
+  (below), it is up to 300,000 characters instead of 120,000.
+- **Figures.** For full-text suggestions and for extraction, Claude and Gemini
+  now receive the PDF itself, with its tables and figures, up to 40 pages and
+  10 MB. A larger PDF, or one they turn down, is sent as text, as before, and
+  so is every PDF with DeepSeek. This costs more per study. The privacy
+  policy, the terms and the security page say so.
+- **Settings.** The two model fields of a review name the model used when they
+  are left empty, for the AI provider chosen.
 - **AI suggestions with Claude.** The recent Claude models think before they
   answer, and the limit set on the answer could be used up by the thinking
   alone: the suggestion failed with "did not return valid JSON". They now have

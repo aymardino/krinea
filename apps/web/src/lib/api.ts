@@ -63,7 +63,9 @@ export type Criteria = { question: string; inclusion: string; exclusion: string;
 export type Settings = { required_reviewers: number; blind: boolean; ai_provider: string; ai_model_screening: string; ai_model_extraction: string; keeper_rule?: "complete" | "file" | "database"; file_priority?: string[]; source_priority?: string[]; dedup_auto_threshold?: number; dedup_review_threshold?: number };
 // `when`: the answers of a choice field that keep the field (D-62); absent, it always applies.
 export type Field = { name: string; label: string; kind: string; options: string[]; hint: string; required: boolean; searches?: string[]; when?: { field: string; values: string[] } };
-export type Review = { id: string; title: string; description: string; question: string; review_type: string; criteria: Criteria; settings: Settings; extraction_schema: Field[]; is_archived: boolean; created_at: string; updated_at: string; my_role: string; members: Member[]; counts: Summary };
+export type Review = { id: string; title: string; description: string; question: string; review_type: string; criteria: Criteria; settings: Settings; extraction_schema: Field[]; is_archived: boolean; created_at: string; updated_at: string; my_role: string; members: Member[]; counts: Summary;
+  /** The model used when the settings name none: by purpose, then by provider. */
+  default_models?: { [purpose: string]: { [provider: string]: string } } };
 export type Decision = { reviewer: string; name: string; decision: string; reason: string; note: string; decided_at: string };
 export type AISuggestion = { decision: string; reason: string; rationale: string; confidence: number; model: string };
 /** Your suggestion learned from your own title/abstract decisions (D-54): score 0 to 1. */

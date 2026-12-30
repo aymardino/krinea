@@ -21,10 +21,10 @@ If you prefer not to store a key at all, you can use the credits included in pai
 Only when a reviewer triggers it, and only for the review concerned:
 
 - title and abstract screening: the record's bibliographic fields (title, authors, year, journal, keywords, abstract), with the review question and the inclusion and exclusion criteria;
-- full-text screening: the same, plus the text of the record's PDF;
-- extraction: the text of the PDF, with the review question and the extraction form.
+- full-text screening: the same, plus the record's PDF: the file itself, figures included, for Claude and Gemini, or only its text for DeepSeek and for large PDFs;
+- extraction: the PDF, as a file or as text in the same way, with the review question and the extraction form.
 
-The provider you chose for that review is the only one contacted. Krinea stores the provider's answer (the suggestion and its rationale, or the extracted values and their quotes) and, for extraction, the PDF text that was sent, so that each value can be checked against its source. These are stored apart from human decisions; a suggestion never counts as a decision. Usage is metered by counting tokens. The [privacy policy](/privacy) gives the details.
+The provider you chose for that review is the only one contacted. Krinea stores the provider's answer (the suggestion and its rationale, or the extracted values and their quotes) and, for extraction, the text read from the PDF, so that each value can be checked against its source. These are stored apart from human decisions; a suggestion never counts as a decision. Usage is metered by counting tokens. The [privacy policy](/privacy) gives the details.
 
 ## Accounts and sessions
 

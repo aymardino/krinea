@@ -1,4 +1,4 @@
-*Version 0.1, en cours de relecture juridique. Dernière mise à jour : 12 octobre 2026.*
+*Version 0.1, en cours de relecture juridique. Dernière mise à jour : 30 décembre 2026.*
 
 ## En bref
 
@@ -53,7 +53,7 @@ Les suggestions de l'IA sont conservées à part des décisions humaines et ne v
 
 ## Fonctions IA
 
-Rien n'est envoyé à un fournisseur d'IA tant qu'un utilisateur disposant des droits de relecteur ne déclenche pas une suggestion ou une extraction dans une revue. Le fournisseur configuré pour cette revue, Anthropic (Claude), Google (Gemini) ou DeepSeek, reçoit alors : pour la sélection sur titre et résumé, les champs bibliographiques de la référence (titre, auteurs, année, revue, mots-clés, résumé) avec la question et les critères de la revue ; pour la sélection sur texte intégral, les mêmes éléments plus le texte du PDF ; pour l'extraction, le texte du PDF avec la question de la revue et le formulaire d'extraction.
+Rien n'est envoyé à un fournisseur d'IA tant qu'un utilisateur disposant des droits de relecteur ne déclenche pas une suggestion ou une extraction dans une revue. Le fournisseur configuré pour cette revue, Anthropic (Claude), Google (Gemini) ou DeepSeek, reçoit alors : pour la sélection sur titre et résumé, les champs bibliographiques de la référence (titre, auteurs, année, revue, mots-clés, résumé) avec la question et les critères de la revue ; pour la sélection sur texte intégral, les mêmes éléments plus le PDF (le fichier lui-même, figures comprises, pour Claude et Gemini, ou seulement son texte pour DeepSeek et pour les PDF volumineux) ; pour l'extraction, le PDF de la même façon, avec la question de la revue et le formulaire d'extraction.
 
 Aujourd'hui, les fonctions IA utilisent votre propre clé d'API. Elle est chiffrée au repos, jamais écrite dans les journaux, et vous pouvez la retirer à tout moment. Vous êtes responsable de cette clé, des coûts que le fournisseur vous facture et du respect de ses conditions. Krinea conserve les réponses du fournisseur (suggestions et justifications, valeurs extraites et citations) ainsi que le texte du PDF utilisé pour une extraction, et compte les jetons de chaque requête ; voir la [politique de confidentialité](/privacy). Sur les offres payantes, lorsqu'elles ouvriront, des clés détenues par le service pourront être utilisées à la place.
 

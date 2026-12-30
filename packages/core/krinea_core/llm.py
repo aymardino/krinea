@@ -16,6 +16,7 @@ would help.
 """
 from __future__ import annotations
 
+import base64
 import json
 import re
 from dataclasses import dataclass
@@ -30,6 +31,8 @@ DEFAULT_MODELS = {
     "extraction": {"claude": "claude-sonnet-5-5", "gemini": "gemini-3.8-flash", "deepseek": "deepseek-v4-pro"},
 }
 MARKER = "STUDY TEXT:"
+# The providers that read a PDF itself, figures included; the others get its text.
+PDF_PROVIDERS = ("claude", "gemini")
 # Gemini models think before they answer and the thinking counts against max_output_tokens:
 # under a small cap the call ends before the answer starts, with an empty reply, and a long
 # answer is cut off. The thinking gets this room on top of the answer's.
@@ -107,10 +110,14 @@ def _split(prompt: str) -> tuple[str, str]:
     return "", prompt
 
 
-def _call_claude(prompt: str, api_key: str, model: str, max_tokens: int, purpose: str) -> tuple[str, Usage, str]:
+def _call_claude(prompt: str, api_key: str, model: str, max_tokens: int, purpose: str,
+                 pdf: bytes | None = None) -> tuple[str, Usage, str]:
     from anthropic import Anthropic
     client = Anthropic(api_key=api_key)
     system, user = _split(prompt)
+    if pdf:
+        source = {"type": "base64", "media_type": "application/pdf", "data": base64.b64encode(pdf).decode("ascii")}
+        user = [{"type": "document", "source": source}, {"type": "text", "text": user}]
     kwargs = {"model": model, "max_tokens": max_tokens + CLAUDE_THINKING_TOKENS,
               "messages": [{"role": "user", "content": user}]}
     if system:
@@ -128,14 +135,16 @@ def _call_claude(prompt: str, api_key: str, model: str, max_tokens: int, purpose
     return text, usage, _ending(getattr(resp, "stop_reason", ""))
 
 
-def _call_gemini(prompt: str, api_key: str, model: str, max_tokens: int, purpose: str) -> tuple[str, Usage, str]:
+def _call_gemini(prompt: str, api_key: str, model: str, max_tokens: int, purpose: str,
+                 pdf: bytes | None = None) -> tuple[str, Usage, str]:
     from google import genai
     from google.genai import types
     # One client per call: the key goes with this request only, never into process-wide state,
     # so calls made at the same time with different users' keys cannot swap them. No
     # temperature: Gemini 3 models are meant to run at their default one.
+    contents = [types.Part.from_bytes(data=pdf, mime_type="application/pdf"), prompt] if pdf else prompt
     with genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=300_000)) as client:
-        resp = client.models.generate_content(model=model, contents=prompt, config=types.GenerateContentConfig(
+        resp = client.models.generate_content(model=model, contents=contents, config=types.GenerateContentConfig(
             response_mime_type="application/json", max_output_tokens=max_tokens + GEMINI_THINKING_TOKENS))
     um = getattr(resp, "usage_metadata", None)
     usage = Usage(int(getattr(um, "prompt_token_count", 0) or 0),          # thinking is billed as output
@@ -147,7 +156,8 @@ def _call_gemini(prompt: str, api_key: str, model: str, max_tokens: int, purpose
     return resp.text or "", usage, ending
 
 
-def _call_deepseek(prompt: str, api_key: str, model: str, max_tokens: int, purpose: str) -> tuple[str, Usage, str]:
+def _call_deepseek(prompt: str, api_key: str, model: str, max_tokens: int, purpose: str,
+                   pdf: bytes | None = None) -> tuple[str, Usage, str]:
     from openai import OpenAI
     client = OpenAI(api_key=api_key, base_url="https://api.deepseek.com")
     system, user = _split(prompt)
@@ -165,20 +175,24 @@ _CALLERS = {"claude": _call_claude, "gemini": _call_gemini, "deepseek": _call_de
 
 
 def call_json(prompt: str, provider: str, api_key: str, model: str | None = None,
-              purpose: str = "screening", max_tokens: int = 8192, max_retries: int = 1) -> tuple[dict, Usage]:
+              purpose: str = "screening", max_tokens: int = 8192, max_retries: int = 1,
+              pdf: bytes | None = None) -> tuple[dict, Usage]:
     """Call the provider and return (parsed JSON, usage summed over retries). `max_tokens` is the
     room for the answer; the models that think get theirs on top. A call the provider's
-    safeguards declined is not made again: the same text would be declined again."""
+    safeguards declined is not made again: the same text would be declined again. `pdf` is a
+    file sent with the prompt, to the PDF_PROVIDERS only."""
     if provider not in _CALLERS:
         raise LLMError(f"Unknown provider {provider!r}; use one of {', '.join(PROVIDERS)}")
     if not api_key:
         raise LLMError(f"No API key available for {provider}")
+    if pdf and provider not in PDF_PROVIDERS:
+        raise LLMError(f"{provider} does not take PDF files")
     model = model or DEFAULT_MODELS[purpose][provider]
     total = Usage()
     last_err: Exception | None = None
     ending = ""
     for _ in range(max_retries + 1):
-        text, usage, ending = _CALLERS[provider](prompt, api_key, model, max_tokens, purpose)
+        text, usage, ending = _CALLERS[provider](prompt, api_key, model, max_tokens, purpose, pdf)
         total.input_tokens += usage.input_tokens
         total.output_tokens += usage.output_tokens
         if ending == "refused":
@@ -196,18 +210,28 @@ _KEY_WORDS = ("api key", "api_key", "x-api-key", "authentication", "unauthentica
 _GONE_WORDS = ("not found", "no longer", "not available", "unavailable", "not supported", "not exist", "retired")
 
 
+def _status(e: BaseException) -> int | None:
+    """The HTTP status an SDK error carries: `status_code` for Anthropic and OpenAI, `code` for Google."""
+    return next((c for c in (getattr(e, "status_code", None), getattr(e, "code", None))
+                 if isinstance(c, int) and not isinstance(c, bool)), None)
+
+
+def pdf_refused(e: BaseException) -> bool:
+    """Whether a call that carried a PDF may work with its text instead: the request itself was
+    refused (file damaged, too long, not read by this model), not the key, its quota or its credit."""
+    return _status(e) in (400, 413, 422) and error_kind(e) not in ("key", "quota", "credit")
+
+
 def error_kind(e: BaseException) -> str:
     """What a failed provider call means for the user, so that the application can say what to
     do: "key" (the key is refused), "model" (unknown, retired, or not open to this key), "quota"
     (a rate or usage limit), "credit" (no balance left), "cut" (the output limit was reached
     before the answer), "refused" (declined by the provider's safeguards), "output" (no usable
     answer) or "other".
-    Read from the HTTP status the SDKs carry (`status_code` for Anthropic and OpenAI, `code` for
-    Google) and from the provider's message."""
+    Read from the HTTP status the SDKs carry and from the provider's message."""
     if isinstance(e, LLMError) and e.kind:
         return e.kind
-    code = next((c for c in (getattr(e, "status_code", None), getattr(e, "code", None))
-                 if isinstance(c, int) and not isinstance(c, bool)), None)
+    code = _status(e)
     text = str(e).lower()
     if code == 402 or "credit balance" in text or "insufficient balance" in text:
         return "credit"

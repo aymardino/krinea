@@ -95,12 +95,26 @@ def record_dict(r: models.Record) -> dict:
     return {k: getattr(r, k) for k in ("title", "abstract", "authors", "year", "journal", "keywords", "doi")}
 
 
+def ask_about_pdf(prompt, data: bytes, provider: str, key: str, model: str, purpose: str,
+                  max_tokens: int) -> tuple[dict, llm.Usage]:
+    """Ask about a study's PDF: the file itself, figures included, where the provider reads PDFs
+    and the file is not too large, else its text (D-86). `prompt(attached)` builds the prompt for
+    either. When the provider turns the file down, the text is sent instead."""
+    if provider in llm.PDF_PROVIDERS and storage.pdf_fits_ai(data):
+        try:
+            return llm.call_json(prompt(True), provider, key, model, purpose=purpose, max_tokens=max_tokens, pdf=data)
+        except Exception as e:                       # noqa: BLE001
+            if not llm.pdf_refused(e):
+                raise
+    return llm.call_json(prompt(False), provider, key, model, purpose=purpose, max_tokens=max_tokens)
+
+
 def screen_record(db: Session, review: models.Review, user: models.User, record: models.Record,
                   stage: str = "ta", provider: str | None = None, model: str | None = None,
                   instructions: str = "") -> models.AISuggestion:
     provider, model = provider_and_model(review, "screening", provider, model)
     key, source = resolve_key(db, user, provider)
-    full_text = ""
+    full_text, data = "", None
     if stage == "ft":
         data = storage.read_pdf(record.pdf_key) if record.pdf_key else None
         if data is None:
@@ -114,9 +128,13 @@ def screen_record(db: Session, review: models.Review, user: models.User, record:
     criteria["question"] = criteria.get("question") or review.question or ""
     # The criteria are those of the review, whichever search found the record (D-61); what the
     # reviewer typed for this run adds to them (D-66).
-    prompt = core_screening.build_screening_prompt(criteria, record_dict(record), stage=stage, full_text=full_text,
-                                                   instructions=instructions)
-    raw, usage = llm.call_json(prompt, provider, key, model, purpose="screening", max_tokens=1024)
+    def prompt(attached: bool) -> str:
+        return core_screening.build_screening_prompt(criteria, record_dict(record), stage=stage, full_text=full_text,
+                                                     instructions=instructions, attached=attached)
+    if data:
+        raw, usage = ask_about_pdf(prompt, data, provider, key, model, "screening", 1024)
+    else:
+        raw, usage = llm.call_json(prompt(False), provider, key, model, purpose="screening", max_tokens=1024)
     s = core_screening.parse_suggestion(raw)
     record_usage(db, user, review.id, provider, model, "screening", usage, source)
     sug = db.scalar(select(models.AISuggestion).where(models.AISuggestion.record_id == record.id,
@@ -151,9 +169,10 @@ def extract_record(db: Session, review: models.Review, user: models.User, record
         text = storage.pdf_text(data)
         if len(text) < 500:
             raise ValueError("Extracted text too short — the PDF may be scanned (needs OCR)")
-        prompt = extraction_schema.build_prompt(fields, text, context=review.question or "")
-        raw, usage = llm.call_json(prompt, provider, key, model, purpose="extraction",
-                                   max_tokens=extraction_schema.answer_tokens(fields))
+        def prompt(attached: bool) -> str:
+            return extraction_schema.build_prompt(fields, text, context=review.question or "", attached=attached)
+        raw, usage = ask_about_pdf(prompt, data, provider, key, model, "extraction",
+                                   extraction_schema.answer_tokens(fields))
         record_usage(db, user, review.id, provider, model, "extraction", usage, source)
         values, quotes = extraction_schema.clean_result(fields, raw)
         ex.values, ex.quotes, ex.ai_values, ex.text_extracted = values, quotes, dict(values), text

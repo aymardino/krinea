@@ -169,3 +169,13 @@ def test_endings_are_read_in_the_words_of_each_provider():
     assert llm._ending(types.FinishReason.MAX_TOKENS) == llm._ending("length") == "cut"
     assert llm._ending(types.FinishReason.SAFETY) == llm._ending("content_filter") == "refused"
     assert llm._ending(types.FinishReason.STOP) == llm._ending("stop") == llm._ending(None) == ""
+
+
+def test_a_pdf_goes_as_a_file_before_the_question(monkeypatch):
+    seen = fake_claude(monkeypatch, [([TEXT], "end_turn")])
+    llm.call_json("Criteria STUDY TEXT: the attached PDF", "claude", "k", pdf=b"%PDF-1.7")
+    document, text = seen[0]["messages"][0]["content"]
+    assert document["source"] == {"type": "base64", "media_type": "application/pdf", "data": "JVBERi0xLjc="}
+    assert text == {"type": "text", "text": "STUDY TEXT: the attached PDF"}
+    with pytest.raises(llm.LLMError, match="PDF"):
+        llm.call_json("p", "deepseek", "k", pdf=b"%PDF-1.7")

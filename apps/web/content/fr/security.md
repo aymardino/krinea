@@ -21,10 +21,10 @@ Si vous préférez ne stocker aucune clé, vous pourrez utiliser les crédits in
 Seulement quand un relecteur le déclenche, et seulement pour la revue concernée :
 
 - sélection sur titre et résumé : les champs bibliographiques de la référence (titre, auteurs, année, revue, mots-clés, résumé), avec la question de la revue et ses critères d'inclusion et d'exclusion ;
-- sélection sur texte intégral : les mêmes éléments, plus le texte du PDF de la référence ;
-- extraction : le texte du PDF, avec la question de la revue et le formulaire d'extraction.
+- sélection sur texte intégral : les mêmes éléments, plus le PDF de la référence : le fichier lui-même, figures comprises, pour Claude et Gemini, ou seulement son texte pour DeepSeek et pour les PDF volumineux ;
+- extraction : le PDF, de la même façon en fichier ou en texte, avec la question de la revue et le formulaire d'extraction.
 
-Seul le fournisseur choisi pour cette revue est contacté. Krinea conserve la réponse du fournisseur (la suggestion et sa justification, ou les valeurs extraites et leurs citations) et, pour l'extraction, le texte du PDF transmis, afin que chaque valeur puisse être vérifiée à la source. Ces éléments sont stockés à part des décisions humaines ; une suggestion ne compte jamais comme une décision. L'usage est mesuré en comptant les jetons. La [politique de confidentialité](/privacy) donne le détail.
+Seul le fournisseur choisi pour cette revue est contacté. Krinea conserve la réponse du fournisseur (la suggestion et sa justification, ou les valeurs extraites et leurs citations) et, pour l'extraction, le texte lu dans le PDF, afin que chaque valeur puisse être vérifiée à la source. Ces éléments sont stockés à part des décisions humaines ; une suggestion ne compte jamais comme une décision. L'usage est mesuré en comptant les jetons. La [politique de confidentialité](/privacy) donne le détail.
 
 ## Comptes et sessions
 

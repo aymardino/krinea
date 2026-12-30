@@ -332,16 +332,21 @@ def spec_line(f: dict) -> str:
     return f"- {f['name']}: short text{tail}"
 
 
-def build_prompt(fields, text: str, context: str = "") -> str:
+def build_prompt(fields, text: str, context: str = "", attached: bool = False) -> str:
+    """`attached`: the PDF goes with the prompt, in place of `text` (D-86)."""
     specs = "\n".join(spec_line(f) for f in fields if f["kind"] not in AUTO_KINDS)
     ctx = f"\nContext of the review: {context.strip()}\n" if context and context.strip() else ""
+    figure = ('; for a value read in a figure, the name of the figure, such as "Figure 3", and '
+              '"approximate" when it is read off a chart') if attached else ""
+    if attached:
+        text = "the attached PDF. Read its tables and figures too."
     return f"""You are extracting structured data from a document for a systematic review.{ctx}
 Extract ONLY what the text supports. If a field cannot be determined, use "" (empty string).
 
 Return a SINGLE JSON object. For EVERY field below, return an object with:
   "value": the extracted value; for a field with options, one of them (or several, if allowed),
            copied exactly as written above
-  "quote": a short verbatim snippet (< 25 words) from the text justifying it, or ""
+  "quote": a short verbatim snippet (< 25 words) from the text justifying it{figure}, or ""
 
 FIELDS:
 {specs}
