@@ -187,6 +187,11 @@ class RecordOut(BaseModel):
     class Config:
         from_attributes = True
     found_in: list[str] = []
+    open_access: dict[str, Any] | None = None   # outcome, version, url, host of the last lookup (D-88)
+
+
+class OpenAccessIn(BaseModel):
+    preprints: bool = False
 
 
 class RecordPage(BaseModel):

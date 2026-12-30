@@ -431,7 +431,8 @@
         "review_created": "created the review",
         "review_updated": "edited the settings",
         "invited": "invited a member",
-        "joined": "joined the review"
+        "joined": "joined the review",
+        "open_access": "looked for open-access PDFs"
       },
       "stage": {
         "ta": "Title & abstract",
@@ -517,7 +518,56 @@
       "added": "{n, plural, one {# PDF added} other {# PDFs added}}",
       "summary": "{n, plural, =0 {No PDF to add yet.} one {# PDF to add.} other {# PDFs to add.}}",
       "cardTitle": "PDFs",
-      "cardText": "Add the PDFs of many studies at once: Krinea finds the study of each one, and you check before they are added."
+      "cardText": "Add the PDFs of many studies at once: Krinea finds the study of each one, and you check before they are added. Or let Krinea look for the free ones."
+    },
+    "openAccess": {
+      "open": "Find open-access PDFs",
+      "title": "Find open-access PDFs",
+      "intro": "Krinea looks for a free copy of every study of this tab that has no PDF: the published version first, then the accepted manuscript. The PDFs found are added to their studies, each with its version.",
+      "scope": "{n, plural, =0 {No study to look for.} one {# study without a PDF to look for.} other {# studies without a PDF to look for.}}",
+      "noDoi": "{n, plural, one {# more has no DOI and is left out.} other {# more have no DOI and are left out.}}",
+      "preprints": "Also add preprints when nothing better can be had",
+      "preprintsHint": "A preprint can differ from the published article, numbers included. It is marked as a preprint in the list and above the PDF.",
+      "start": "Find PDFs",
+      "starting": "Looking for PDFs",
+      "running": "{done} of {total} looked up, {n, plural, one {# PDF added} other {# PDFs added}}",
+      "background": "The search goes on if you close this window. You can keep working.",
+      "added": "{n, plural, one {# open-access PDF added} other {# open-access PDFs added}}",
+      "nothing": "No open-access PDF could be added.",
+      "failed": "The search stopped before the end.",
+      "again": "The search did not get through all the studies. Start it again to go on.",
+      "last": "Last search: {n, plural, one {# PDF added} other {# PDFs added}} for {total, plural, one {# study} other {# studies}}.",
+      "count": {
+        "published": "{n, plural, one {# published version} other {# published versions}}",
+        "accepted": "{n, plural, one {# accepted manuscript} other {# accepted manuscripts}}",
+        "posted": "{n, plural, one {# preprint cited as such} other {# preprints cited as such}}",
+        "submitted": "{n, plural, one {# preprint} other {# preprints}}",
+        "unknown": "{n, plural, one {# of unknown version} other {# of unknown version}}"
+      },
+      "version": {
+        "published": "Published version",
+        "accepted": "Accepted manuscript",
+        "posted": "Preprint, as in the reference",
+        "submitted": "Preprint",
+        "unknown": "Version not stated"
+      },
+      "left": {
+        "blocked": "Free to read, to download yourself ({n})",
+        "preprint": "Only a preprint is free ({n})",
+        "none": "No free copy ({n})"
+      },
+      "leftHint": {
+        "blocked": "The site does not give the file to a program. Open the link and download the PDF, then use “Add several PDFs”.",
+        "preprint": "Not added. The published article is at its DOI.",
+        "none": "Get the article through your institution, at its DOI."
+      },
+      "note": {
+        "blocked": "A free copy exists, but its site does not give the file to a program. Open it, then upload the PDF:",
+        "preprint": "Only a preprint is free. “Find open-access PDF” adds it, marked as a preprint.",
+        "none": "No free copy found. Get the article at its DOI, then upload the PDF."
+      },
+      "blockedToast": "A free copy exists, but its site does not give the file to a program. The link is under the buttons.",
+      "preprintWarning": "It can differ from the published article:"
     },
     "screening": {
       "views": {

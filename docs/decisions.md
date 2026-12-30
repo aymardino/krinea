@@ -1598,3 +1598,27 @@ with the former "maybe" was that it did not say what the doubt was about.
 
 **Consequences.** More "maybe" than under D-84. Suggestions already saved stay as they are until
 they are asked for again. Undo: the sentence for the full text in `build_screening_prompt`.
+
+## D-88 · 2026-12-30 · decided · Open-access PDFs of all the studies at once, published version first
+
+**Decision.** **Find open-access PDFs**, in the PDFs panel of full-text screening, looks up every
+study without a PDF (not flagged not retrievable, with a DOI) in a background job, ten per turn of
+the worker. Unpaywall says which version each open copy is: the published version is tried first,
+then the accepted manuscript, on every site that has one and not only the first; a page without a
+link to its PDF is read for the one it declares (`citation_pdf_url`). A preprint is left out unless
+the reviewer ticks the box, except when the reference is itself a preprint. The button of a single
+study takes a preprint when there is nothing better. The version is kept (`open_access` table) and
+shown above the PDF; a preprint is marked there and in the list. The studies left without a PDF are
+listed with why: open but the site refuses programs, only a preprint, no open copy. A PDF added or
+removed by hand clears what the lookup had found.
+
+**Why.** The lookup existed for one study at a time, from the first full-text screen, and was never
+extended when many PDFs could be added at once (D-55). It tried only the copy Unpaywall ranks best
+and never said which version came: when only a preprint is open, that is the preprint, taken for the
+article. Extracted values can differ between the two.
+
+**Consequences.** Sites that refuse programs are not worked around: their link is given. Unpaywall
+receives the DOI and a contact address, that of the service (`UNPAYWALL_EMAIL`) or else that of the
+person searching; the privacy policy says so. PDFs found before this have no version shown. The
+server refuses links to its own network, and PDFs over 50 MB. Undo: the button and the job; the
+table can stay.

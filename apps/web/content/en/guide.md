@@ -116,7 +116,7 @@ This tab holds the references included at title and abstract.
 **Getting the PDFs:**
 
 - **Upload PDF**;
-- **Find open-access PDF** (needs a DOI);
+- **Find open-access PDF** (needs a DOI): the published version if it can be had, else the accepted manuscript, else a preprint, and Krinea says which;
 - once a PDF is there, **Replace PDF** or **Remove PDF**.
 
 **Many PDFs at once.** In the **PDFs** panel on the right, **Add several PDFs** takes as many files as you choose, or drop. Krinea reads each one and finds its study among those included at title and abstract:
@@ -126,6 +126,11 @@ This tab holds the references included at title and abstract.
 - otherwise by its file name, as Zotero or Mendeley write it (*Author - Year - Title.pdf*).
 
 Nothing is added yet: a list shows each file with the study found and how. Change a study or leave a file out, then click **Add**. When two studies fit as well, none is picked and both are offered first. A study already chosen for one file cannot be chosen for another, and a study that already has a PDF keeps it unless you choose it by hand. The same button is in the Extraction tab.
+
+**Open-access PDFs, all at once.** In the same panel, **Find open-access PDFs** looks for a free copy of every study without a PDF that has a DOI, and adds those it finds: the published version first, then the accepted manuscript. The search runs in the background, and you can keep working.
+
+- **Preprints** are left out, as they can differ from the published article. Tick **Also add preprints when nothing better can be had** to take them: each is then marked as a preprint in the list and above its PDF. A reference that is itself a preprint is always looked for.
+- **What is left** is listed afterwards: the articles that are free but whose site does not give the file to a program (open the link, download the PDF, then use **Add several PDFs**), those with only a preprint, and those with no free copy, to get through your institution.
 
 The views **No PDF yet** and **Not retrievable** list what is missing.
 
