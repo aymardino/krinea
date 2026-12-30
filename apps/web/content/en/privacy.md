@@ -100,12 +100,12 @@ Some of these companies are established in the United States. When data leaves t
 Data leaves Krinea for an AI provider only when a user with reviewer rights triggers a suggestion (screening) or an extraction in a review. Krinea then sends to the provider configured for that review:
 
 - for title and abstract screening: the record's bibliographic fields (title, authors, year, journal, keywords, abstract), with the review question and the inclusion and exclusion criteria;
-- for full-text screening: the same, plus the text of the record's PDF;
-- for extraction: the text of the PDF, with the review question and the extraction form designed by the authors.
+- for full-text screening: the same, plus the record's PDF: the file itself, figures included, for Claude and Gemini, or only its text for DeepSeek and for large PDFs;
+- for extraction: the PDF, as a file or as text in the same way, with the review question and the extraction form designed by the authors.
 
 The provider is Anthropic (Claude), Google (Gemini) or DeepSeek, as set in the review. The request uses your own API key or, on paid plans once they open, keys held by the service. Each provider applies its own terms: check them before using AI on sensitive material.
 
-Krinea stores the answers: the suggestion and its rationale for screening, the extracted values and their quotes for extraction, and the PDF text used for the extraction, so that reviewers can check each value against its source. It also counts the tokens of each request. AI output is stored apart from human decisions and never counts as a decision.
+Krinea stores the answers: the suggestion and its rationale for screening, the extracted values and their quotes for extraction, and the text read from the PDF for the extraction, so that reviewers can check each value against its source. It also counts the tokens of each request. AI output is stored apart from human decisions and never counts as a decision.
 
 ## How long we keep data
 

@@ -105,6 +105,8 @@ class ReviewOut(BaseModel):
     my_role: str = "viewer"
     members: list[MemberOut] = []
     counts: dict[str, Any] = {}
+    # purpose -> provider -> the model used when the settings name none (llm.DEFAULT_MODELS)
+    default_models: dict[str, dict[str, str]] = {}
 
     class Config:
         from_attributes = True

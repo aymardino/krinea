@@ -173,6 +173,28 @@ def delete_review_pdfs(review_id: str) -> None:
         shutil.rmtree(folder, ignore_errors=True)
 
 
+# The largest PDF sent to an AI provider as a file (D-86): beyond, its text goes instead. The
+# pages bound the cost, as each is read as text and as an image; the bytes, the memory a request
+# takes (D-56).
+MAX_AI_PDF_PAGES = 40
+MAX_AI_PDF_BYTES = 10_000_000
+
+
+def pdf_fits_ai(data: bytes) -> bool:
+    """Whether a PDF can go to an AI provider as a file, with its figures."""
+    import pymupdf
+
+    from krinea_core.pdftext import reading
+    if len(data) > MAX_AI_PDF_BYTES:
+        return False
+    with reading():
+        doc = pymupdf.open(stream=data, filetype="pdf")
+        try:
+            return not doc.is_encrypted and 0 < doc.page_count <= MAX_AI_PDF_PAGES
+        finally:
+            doc.close()
+
+
 _OMITTED = "\n\n[... middle of paper omitted to fit context ...]\n\n"
 
 

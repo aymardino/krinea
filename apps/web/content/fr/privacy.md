@@ -100,12 +100,12 @@ Certaines de ces sociétés sont établies aux États-Unis. Lorsque des données
 Des données ne partent vers un fournisseur d'IA que lorsqu'un utilisateur disposant des droits de relecteur déclenche, dans une revue, une suggestion (sélection) ou une extraction. Krinea transmet alors au fournisseur configuré pour cette revue :
 
 - pour la sélection sur titre et résumé : les champs bibliographiques de la référence (titre, auteurs, année, revue, mots-clés, résumé), avec la question de la revue et ses critères d'inclusion et d'exclusion ;
-- pour la sélection sur texte intégral : les mêmes éléments, plus le texte du PDF de la référence ;
-- pour l'extraction : le texte du PDF, avec la question de la revue et le formulaire d'extraction conçu par les auteurs.
+- pour la sélection sur texte intégral : les mêmes éléments, plus le PDF de la référence : le fichier lui-même, figures comprises, pour Claude et Gemini, ou seulement son texte pour DeepSeek et pour les PDF volumineux ;
+- pour l'extraction : le PDF, de la même façon en fichier ou en texte, avec la question de la revue et le formulaire d'extraction conçu par les auteurs.
 
 Le fournisseur est Anthropic (Claude), Google (Gemini) ou DeepSeek, selon le réglage de la revue. La requête utilise votre propre clé d'API ou, pour les offres payantes lorsqu'elles ouvriront, des clés détenues par le service. Chaque fournisseur applique ses propres conditions : consultez-les avant d'utiliser l'IA sur des documents sensibles.
 
-Krinea conserve les réponses : la suggestion et sa justification pour la sélection, les valeurs extraites et leurs citations pour l'extraction, ainsi que le texte du PDF utilisé pour l'extraction, afin que chaque valeur puisse être vérifiée à la source. Il compte aussi les jetons de chaque requête. Les résultats de l'IA sont stockés à part des décisions humaines et ne valent jamais décision.
+Krinea conserve les réponses : la suggestion et sa justification pour la sélection, les valeurs extraites et leurs citations pour l'extraction, ainsi que le texte lu dans le PDF pour l'extraction, afin que chaque valeur puisse être vérifiée à la source. Il compte aussi les jetons de chaque requête. Les résultats de l'IA sont stockés à part des décisions humaines et ne valent jamais décision.
 
 ## Combien de temps nous conservons vos données
 

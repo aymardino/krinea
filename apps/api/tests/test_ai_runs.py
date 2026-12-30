@@ -140,6 +140,7 @@ def test_full_text_runs_take_the_records_with_a_readable_pdf(client, monkeypatch
 
     def answer(prompt, provider, key, model=None, **kw):
         prompts.append(prompt)
+        assert kw["pdf"].startswith(b"%PDF")               # Gemini reads the file itself (D-86)
         return ANSWER, llm.Usage(10, 5)
 
     monkeypatch.setattr(llm, "call_json", answer)
@@ -148,7 +149,7 @@ def test_full_text_runs_take_the_records_with_a_readable_pdf(client, monkeypatch
     assert client.post(f"/reviews/{rid}/ai/screen/preview", json=body).json() == {"available": 2, "next": 2, "no_pdf": 1}
     res = client.post(f"/reviews/{rid}/ai/screen", json=body).json()["result"]
     assert (res["ok"], res["skipped"], res["failed"], res["total"], res["stopped"]) == (1, 1, 0, 2, False)
-    assert len(prompts) == 1 and "FULL TEXT:" in prompts[0] and "HOMER" in prompts[0]
+    assert len(prompts) == 1 and "FULL TEXT:\nthe attached PDF" in prompts[0] and "HOMER" not in prompts[0]
 
 
 def test_a_pdf_lost_from_storage_is_cleared_so_it_can_be_added_again(client, pdf_bytes):

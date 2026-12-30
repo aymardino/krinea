@@ -94,7 +94,7 @@ La page a trois colonnes : la liste à gauche, la référence au centre, les pa
 - la liste des motifs d'exclusion ;
 - la notice : titre, résumé, mots-clés, etc.
 
-Au texte intégral, elle reçoit aussi le texte du PDF, jusqu'à 120 000 caractères ; pour un document plus long, le début et la fin. Elle ne reçoit jamais les mots-clés surlignés.
+Au texte intégral, Claude et Gemini reçoivent aussi le PDF lui-même, avec ses tableaux et ses figures, jusqu'à 40 pages et 10 Mo. Pour un PDF plus gros, et avec DeepSeek, l'IA reçoit seulement le texte, jusqu'à 300 000 caractères ; pour un document plus long, le début et la fin. Elle ne reçoit jamais les mots-clés surlignés.
 
 **Une consigne pour un lancement.** Au-dessus du bouton, une zone reçoit ce que vous voulez dire à l'IA sur les références de ce lancement, en plus de la question et des critères : un cas limite à inclure, une précision sur la requête dont elles viennent. Elle est envoyée avec chaque référence du lancement et n'est pas gardée pour le suivant. Le panneau l'affiche sous le résultat de votre dernier passage, où **La reprendre** la remet dans la zone. 4 000 caractères au plus. Ce qui vaut pour toute la revue a sa place dans sa question et ses critères (**Paramètres**) : une consigne propre à une seule requête peut faire exclure une étude qu'une autre requête devrait garder.
 
@@ -180,7 +180,7 @@ Un champ *doi* est rempli par Krinea avec le lien du DOI de la notice de l'étud
 
 ### Extraire et vérifier
 
-**Comment l'IA extrait.** L'IA lit le PDF de chaque étude une seule fois, avec tous ses champs ensemble, et renvoie chaque valeur avec une courte citation exacte du texte. Une consigne peut donc faire référence à un autre champ par sa clé, par exemple « Volets touchés autres que main_strand » ; placez le champ cité en premier.
+**Comment l'IA extrait.** L'IA lit le PDF de chaque étude une seule fois, avec tous ses champs ensemble, et renvoie chaque valeur avec une courte citation exacte du texte. Une consigne peut donc faire référence à un autre champ par sa clé, par exemple « Volets touchés autres que main_strand » ; placez le champ cité en premier. Claude et Gemini lisent aussi les tableaux et les figures, jusqu'à 40 pages et 10 Mo ; au-delà, et avec DeepSeek, l'IA ne lit que le texte. Pour une valeur lue dans une figure, la citation nomme la figure : vérifiez-la sur le PDF, car une valeur lue sur un graphique est approximative.
 
 **Lancer l'IA.** **Extraire avec l'IA** traite les études affichées qui ont un PDF et pas encore de brouillon ; filtrez la liste pour en traiter moins. Les filtres par fichier, étiquette et statut acceptent plusieurs valeurs, comme au tri, et la liste peut suivre l'ordre d'import ou être classée par titre, année, premier auteur ou revue. Dans une étude ouverte, **Relancer l'IA** ne refait que celle-ci.
 

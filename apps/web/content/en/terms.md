@@ -1,4 +1,4 @@
-*Version 0.1, under legal review. Last updated: 12 October 2026.*
+*Version 0.1, under legal review. Last updated: 30 December 2026.*
 
 ## In short
 
@@ -53,7 +53,7 @@ AI suggestions are stored apart from human decisions and never count as a decisi
 
 ## AI features
 
-Nothing is sent to an AI provider unless a user with reviewer rights triggers a suggestion or an extraction in a review. Then the provider configured for that review, Anthropic (Claude), Google (Gemini) or DeepSeek, receives: for title and abstract screening, the record's bibliographic fields (title, authors, year, journal, keywords, abstract) with the review question and criteria; for full-text screening, the same plus the text of the PDF; for extraction, the text of the PDF with the review question and the extraction form.
+Nothing is sent to an AI provider unless a user with reviewer rights triggers a suggestion or an extraction in a review. Then the provider configured for that review, Anthropic (Claude), Google (Gemini) or DeepSeek, receives: for title and abstract screening, the record's bibliographic fields (title, authors, year, journal, keywords, abstract) with the review question and criteria; for full-text screening, the same plus the PDF (the file itself, figures included, for Claude and Gemini, or only its text for DeepSeek and for large PDFs); for extraction, the PDF in the same way, with the review question and the extraction form.
 
 Today, AI features run with your own API key. It is encrypted at rest, never written to logs, and you can remove it at any time. You are responsible for that key, for the costs the provider bills you, and for complying with the provider's terms. Krinea stores the provider's answers (suggestions and rationales, extracted values and quotes) and the PDF text used for an extraction, and counts the tokens of each request; see the [privacy policy](/privacy). On paid plans, once they open, keys held by the service may be used instead.
 

@@ -1535,3 +1535,53 @@ high effort (the model's own default is medium) puts the care of a suggestion be
 and its price: a run is slower and writes more tokens. It was not measured against reviewers'
 decisions. Haiku stays the default for screening. `anthropic` 0.77 or later is needed. Undo: `CLAUDE_THINKING_TOKENS = 0` and an empty
 `CLAUDE_SCREENING_EFFORT` give the former requests back.
+
+## D-84 · 2026-12-30 · decided · At full text the AI settles; "maybe" names what is missing
+
+**Decision.** The screening prompt of the full-text stage no longer repeats the caution of the
+title and abstract stage. It asks for include or exclude after each criterion is checked against
+the text, and keeps "maybe" for a deciding criterion that the text does not report, or that falls
+where the text is cut off or unreadable; the rationale then names the criterion and what is
+missing. A study is still never excluded only because information is missing. The prompt of the
+title and abstract stage is unchanged.
+
+**Why.** "Maybe" at title and abstract sends the study to the full text. At full text there is
+nothing further to read, so a "maybe" that does not say what is missing leaves the reviewer with
+the whole paper to read again.
+
+**Consequences.** Suggestions already saved stay as they are until they are asked for again.
+Undo: give both stages the same sentence again in `build_screening_prompt`.
+
+## D-85 · 2026-12-30 · decided · Up to 300,000 characters of a PDF for a screening suggestion
+
+**Decision.** A full-text suggestion sends up to 300,000 characters of the PDF
+(`ai.MAX_FULL_TEXT`) instead of 120,000. A longer document still keeps its beginning (70 %) and
+its end. Extraction keeps its own limit, 800,000.
+
+**Why.** A long article, a review or a report could pass 120,000 characters and lose its middle,
+methods and results included, just where a criterion is checked.
+
+**Consequences.** Nothing changes for a paper under the old limit. A longer one costs more, in
+proportion to its text. The new limit aims to stay under 100,000 tokens, above which Claude Haiku
+5.5 is billed at five times its price a token. Undo: put
+120,000 back.
+
+## D-86 · 2026-12-30 · decided · Claude and Gemini get the PDF itself, figures included
+
+**Decision.** For a full-text suggestion and for an extraction, the PDF goes to Claude and Gemini
+as a file (`llm.call_json(pdf=...)`), and the prompt asks for its tables and figures to be read.
+Up to 40 pages and 10 MB (`storage.pdf_fits_ai`); a larger or encrypted PDF is sent as text, as
+before. So is one the provider turns down (HTTP 400, 413 or 422), in a second call. DeepSeek
+gets the text. For a value read in a figure, the quote of the extraction names the figure, and
+says "approximate" when it was read off a chart. The text of the PDF is still read and stored
+with the extraction, to check the values against.
+
+**Why.** Results are often given in figures only, and tables lose their columns once turned into
+text. A reviewer expects an AI that reads the paper to see what they see in it.
+
+**Consequences.** A study costs more: Claude counts each page as text and as an image (up to
+1,568 tokens more a page). The page limit bounds it, and the byte limit keeps the request within
+the memory of the server (D-56). Past about 100,000 tokens, Haiku 5.5 costs five times as much a
+token. Scans without a text layer are still left aside (D-44), although these models could read
+them. The Streamlit edition still sends text. The privacy policy, the terms and the security page
+name the file. Undo: empty `llm.PDF_PROVIDERS`.

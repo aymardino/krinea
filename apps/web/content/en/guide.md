@@ -94,7 +94,7 @@ The page has three columns: the list on the left, the reference in the middle, p
 - the list of exclusion reasons;
 - the record: title, abstract, keywords and so on.
 
-At full text it also gets the text of the PDF, up to 120,000 characters; for a longer document, the beginning and the end. It never receives the highlight keywords.
+At full text, Claude and Gemini also get the PDF itself, with its tables and figures, up to 40 pages and 10 MB. For a larger PDF, and with DeepSeek, the AI gets the text only, up to 300,000 characters; for a longer document, the beginning and the end. It never receives the highlight keywords.
 
 **Instructions for one run.** Above the button, a box takes what you want to tell the AI about the references of this run, on top of the question and the criteria: a borderline case to include, a detail about the search they come from. It is sent with every reference of the run and is not kept for the next one. The panel shows it under the result of your last run, where **Use them again** puts it back in the box. Up to 4,000 characters. What holds for the whole review belongs in its question and criteria (**Settings**): instructions that fit one search only can exclude a study another search should keep.
 
@@ -180,7 +180,7 @@ A *doi* field is filled in by Krinea with the link of the DOI of the study's cit
 
 ### Extracting and verifying
 
-**How the AI extracts.** The AI reads each study's PDF once, with all of its fields together, and returns each value with a short verbatim quote. An instruction can therefore refer to another field by its key, for example "Strands touched other than main_strand"; place the field referred to first.
+**How the AI extracts.** The AI reads each study's PDF once, with all of its fields together, and returns each value with a short verbatim quote. An instruction can therefore refer to another field by its key, for example "Strands touched other than main_strand"; place the field referred to first. Claude and Gemini read the tables and figures too, up to 40 pages and 10 MB; beyond, and with DeepSeek, the AI reads the text only. For a value read in a figure, the quote names the figure: check it on the PDF, as a value read off a chart is approximate.
 
 **Running the AI.** **Extract with AI** runs on the studies shown that have a PDF and no draft yet; filter the list to run it on fewer. The file, label and status filters take several values, as in screening, and the list can be put in import order or ordered by title, year, first author or journal. In an open study, **Run AI again** redoes that one only.
 

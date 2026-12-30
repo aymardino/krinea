@@ -111,6 +111,11 @@ export default function SettingsPage() {
     inc: review.criteria.highlight_include.join(", "), exc: review.criteria.highlight_exclude.join(", "),
   });
   const [settings, setSettings] = useState({ ...review.settings });
+  // An empty model field shows the model that will be used, for the provider chosen on the page.
+  const defaultModel = (purpose: "screening" | "extraction") => {
+    const model = review.default_models?.[purpose]?.[settings.ai_provider];
+    return model ? t("aiModelDefaultNamed", { model }) : t("aiModelDefault");
+  };
   const [fields, setFields] = useState<Field[]>(review.extraction_schema);
   const [invite, setInvite] = useState({ email: "", role: "reviewer" });
   const [confirmTitle, setConfirmTitle] = useState("");
@@ -252,8 +257,8 @@ export default function SettingsPage() {
         <CardHeader><CardTitle>{t("ai")}</CardTitle></CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-3">
           <div className="space-y-1.5"><Label>{t("aiProvider")}</Label><Select value={settings.ai_provider} onValueChange={(v) => setSettings({ ...settings, ai_provider: v })} disabled={!editable}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{PROVIDERS.map((p) => <SelectItem key={p} value={p}>{PROVIDER_NAMES[p] ?? p}</SelectItem>)}</SelectContent></Select></div>
-          <div className="space-y-1.5"><Label>{t("aiModelScreening")}</Label><Input value={settings.ai_model_screening} onChange={(e) => setSettings({ ...settings, ai_model_screening: e.target.value })} disabled={!editable} placeholder={t("aiModelDefault")} /></div>
-          <div className="space-y-1.5"><Label>{t("aiModelExtraction")}</Label><Input value={settings.ai_model_extraction} onChange={(e) => setSettings({ ...settings, ai_model_extraction: e.target.value })} disabled={!editable} placeholder={t("aiModelDefault")} /></div>
+          <div className="space-y-1.5"><Label>{t("aiModelScreening")}</Label><Input value={settings.ai_model_screening} onChange={(e) => setSettings({ ...settings, ai_model_screening: e.target.value })} disabled={!editable} placeholder={defaultModel("screening")} /></div>
+          <div className="space-y-1.5"><Label>{t("aiModelExtraction")}</Label><Input value={settings.ai_model_extraction} onChange={(e) => setSettings({ ...settings, ai_model_extraction: e.target.value })} disabled={!editable} placeholder={defaultModel("extraction")} /></div>
           {editable && <div className="md:col-span-3"><Button onClick={() => patch.mutate({ settings })} disabled={patch.isPending}>{c("save")}</Button></div>}
         </CardContent>
       </Card>

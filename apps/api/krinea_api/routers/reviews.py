@@ -63,7 +63,8 @@ def review_out(db: DBSession, review: models.Review, role: str, with_counts: boo
         extraction_schema=extraction_schema.from_json(review.extraction_schema or []),
         is_archived=review.is_archived, created_at=review.created_at, updated_at=review.updated_at,
         my_role=role, members=_members(db, review.id),
-        counts=scr.summary(db, review, user) if with_counts else {})
+        counts=scr.summary(db, review, user) if with_counts else {},
+        default_models=llm.DEFAULT_MODELS)
 
 
 @router.get("", response_model=list[schemas.ReviewSummary])

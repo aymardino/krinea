@@ -862,6 +862,7 @@
       "aiModelScreening": "Screening model",
       "aiModelExtraction": "Extraction model",
       "aiModelDefault": "default",
+      "aiModelDefaultNamed": "{model} (default)",
       "navDuplicates": "Duplicates",
       "danger": "Danger zone",
       "archive": "Archive this review",

@@ -180,3 +180,10 @@ def test_check_values():
     assert "country" in flags                      # required and empty
     errors, warnings = es.summarise(flags)
     assert errors == 5 and warnings == 1
+
+
+def test_the_prompt_points_to_the_attached_pdf():
+    fields = es.template_fields("generic") if hasattr(es, "template_fields") else [{"name": "x", "kind": "text", "description": ""}]
+    prompt = es.build_prompt(fields, "THE TEXT", attached=True)
+    assert "THE TEXT" not in prompt and "the attached PDF" in prompt and '"Figure 3"' in prompt
+    assert "Figure 3" not in es.build_prompt(fields, "THE TEXT")
