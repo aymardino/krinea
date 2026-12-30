@@ -116,7 +116,7 @@ Cet onglet contient les références incluses au tri sur titre et résumé.
 **Obtenir les PDF :**
 
 - **Téléverser le PDF** ;
-- **Chercher un PDF en accès libre** (il faut un DOI) ;
+- **Chercher un PDF en accès libre** (il faut un DOI) : la version publiée si elle est accessible, sinon le manuscrit accepté, sinon un preprint, et Krinea dit laquelle ;
 - une fois le PDF en place, **Remplacer le PDF** ou **Retirer le PDF**.
 
 **Plusieurs PDF d'un coup.** Dans le panneau **PDF** à droite, **Ajouter plusieurs PDF** prend autant de fichiers que vous en choisissez, ou en déposez. Krinea lit chacun et retrouve son étude parmi celles incluses au tri sur titre et résumé :
@@ -126,6 +126,11 @@ Cet onglet contient les références incluses au tri sur titre et résumé.
 - sinon par le nom du fichier, tel que l'écrivent Zotero ou Mendeley (*Auteur - Année - Titre.pdf*).
 
 Rien n'est encore ajouté : une liste montre chaque fichier avec l'étude trouvée et comment. Changez une étude ou laissez un fichier de côté, puis cliquez sur **Ajouter**. Quand deux études conviennent autant, aucune n'est choisie et les deux sont proposées en premier. Une étude déjà choisie pour un fichier ne peut pas l'être pour un autre, et une étude qui a déjà un PDF le garde, sauf si vous la choisissez vous-même. Le même bouton se trouve dans l'onglet Extraction.
+
+**Les PDF en accès libre, tous d'un coup.** Dans le même panneau, **Chercher en accès libre** cherche une copie gratuite de chaque étude sans PDF qui a un DOI, et ajoute celles qui sont trouvées : la version publiée d'abord, puis le manuscrit accepté. La recherche se fait en arrière-plan, et vous pouvez continuer à travailler.
+
+- **Les preprints** sont laissés de côté, car ils peuvent différer de l'article publié. Cochez **Ajouter aussi les preprints quand il n'y a pas mieux** pour les prendre : chacun est alors signalé comme preprint dans la liste et au-dessus de son PDF. Une référence qui est elle-même un preprint est toujours cherchée.
+- **Ce qui reste** est listé ensuite : les articles gratuits dont le site ne donne pas le fichier à un programme (ouvrez le lien, téléchargez le PDF, puis passez par **Ajouter plusieurs PDF**), ceux dont seul un preprint est gratuit, et ceux sans copie gratuite, à obtenir par votre établissement.
 
 Les vues **Sans PDF** et **Introuvables** listent ce qui manque.
 

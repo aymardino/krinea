@@ -4,13 +4,12 @@ from __future__ import annotations
 import io
 import re
 import unicodedata
-import urllib.parse
 
-import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session as DBSession
+from sqlalchemy.orm import selectinload
 
 from krinea_api import models, schemas
 from krinea_api.config import get_settings
@@ -21,8 +20,8 @@ from krinea_api.services import imports as import_service
 from krinea_api.services import jobs as job_service
 from krinea_api.services import learned as learned_service
 from krinea_api.services import screening as scr
-from krinea_api.services import storage
-from krinea_core import biblio, pdfmatch
+from krinea_api.services import open_access, storage
+from krinea_core import biblio, pdfmatch, unpaywall
 
 router = APIRouter(prefix="/reviews/{review_id}", tags=["records"])
 
@@ -158,7 +157,8 @@ def record_out(rec: models.Record, computed: dict, user_id: str, blind: bool, na
         has_pdf=bool(rec.pdf_key), labels=rec.labels, notes=rec.notes, ta_status=ta, ft_status=ft,
         my_decision=_decision_dict(mine, names) if mine else None, decisions=visible, ai=ai,
         learned=learned if stage == "ta" else None,
-        found_in=list(dict.fromkeys([i for i in [rec.import_id, *(merged_from or [])] if i])))
+        found_in=list(dict.fromkeys([i for i in [rec.import_id, *(merged_from or [])] if i])),
+        open_access=open_access.shown(rec) if stage == "ft" else None)
 
 
 def _merged_from(db: DBSession, review: models.Review, ids: list[int]) -> dict[int, list[str]]:
@@ -352,7 +352,8 @@ def list_records(stage: str = "ta", view: list[str] = Query(default=["all"]), se
         page = rows[start:start + limit]
     # The records of the page, whole.
     page_ids = [r.id for r in page]
-    whole = {r.id: r for r in db.scalars(select(models.Record).where(models.Record.id.in_(page_ids)))} if page_ids else {}
+    whole = {r.id: r for r in db.scalars(select(models.Record).options(selectinload(models.Record.open_access))
+                                        .where(models.Record.id.in_(page_ids)))} if page_ids else {}
     page = [whole[i] for i in page_ids if i in whole]
     names = _names(db, review.id)
     ai = _ai_map(db, review.id, st_stage, [r.id for r in page])
@@ -397,6 +398,7 @@ def update_record(record_id: int, body: schemas.RecordUpdate, access=Depends(Rev
         doi, link = biblio.doi_or_link(body.link) if len(body.link) <= 2000 else ("", "")
         if not (doi or link):
             raise HTTPException(400, "This is neither a DOI (10.xxxx/...) nor a handle or a web address (https://...)")
+    before = rec.doi
     for f in ("labels", "notes", "title", "abstract", "year", "doi"):
         v = getattr(body, f)
         if v is not None:
@@ -406,6 +408,8 @@ def update_record(record_id: int, body: schemas.RecordUpdate, access=Depends(Rev
         rec.doi = doi
     elif link:
         rec.url = link
+    if rec.doi != before and not rec.pdf_key:
+        rec.open_access = None                    # it told of another article
     db.commit()
     if body.title is not None or body.abstract is not None:
         scr.forget_keyword_counts(review.id)      # a text edited to the same length looks unchanged
@@ -586,7 +590,7 @@ def upload_pdf(record_id: int, file: UploadFile = File(...), access=Depends(Revi
     if rec.pdf_key:
         storage.delete_pdf(rec.pdf_key)
     rec.pdf_key = storage.save_pdf(review.id, rec.id, data, file.filename or "paper.pdf")
-    rec.pdf_status = "available"
+    rec.pdf_status, rec.open_access = "available", None
     db.commit()
     return record_out(rec, scr.compute(db, review, only=rec), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
 
@@ -655,7 +659,7 @@ def delete_pdf(record_id: int, access=Depends(ReviewAccess("reviewer")), user: m
     review, m = access
     rec = _one(db, review, record_id)
     storage.delete_pdf(rec.pdf_key)
-    rec.pdf_key, rec.pdf_status = "", ""
+    rec.pdf_key, rec.pdf_status, rec.open_access = "", "", None
     db.commit()
     return record_out(rec, scr.compute(db, review, only=rec), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
 
@@ -670,48 +674,57 @@ def toggle_not_retrieved(record_id: int, access=Depends(ReviewAccess("reviewer")
     return record_out(rec, scr.compute(db, review, only=rec), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
 
 
-def fetch_open_access(doi: str, email: str) -> bytes:
-    """Unpaywall lookup, then download of the best open-access PDF."""
-    doi = doi.strip().lower().replace("https://doi.org/", "").replace("doi.org/", "")
-    if "/" not in doi:
-        raise ValueError("This record has no valid DOI")
-    api = f"https://api.unpaywall.org/v2/{urllib.parse.quote(doi, safe='/')}?email={email}"
-    with httpx.Client(timeout=30, follow_redirects=True, headers={"User-Agent": "Krinea/1.0 (research)"}) as c:
-        r = c.get(api)
-        r.raise_for_status()
-        data = r.json()
-        if not data.get("is_oa"):
-            raise FileNotFoundError("No open-access copy listed by Unpaywall")
-        best = data.get("best_oa_location") or {}
-        url = best.get("url_for_pdf") or best.get("url")
-        if not url:
-            raise FileNotFoundError("Open access, but no PDF link")
-        pdf = c.get(url, headers={"Accept": "application/pdf,*/*"})
-        pdf.raise_for_status()
-        if not pdf.content.startswith(b"%PDF"):
-            raise FileNotFoundError("The open-access link did not return a PDF")
-        return pdf.content
-
-
 @router.post("/records/{record_id}/pdf/fetch", response_model=schemas.RecordOut)
 def fetch_pdf(record_id: int, access=Depends(ReviewAccess("reviewer")), user: models.User = Depends(current_user),
               db: DBSession = Depends(get_db)):
+    """The open-access PDF of one record, a preprint included when nothing better is open. The
+    answer's `open_access` says which version was added, or why none was (D-88)."""
     review, m = access
-    rec = _one(db, review, record_id)
-    email = get_settings().unpaywall_email or user.email
+    if not unpaywall.bare_doi(_one(db, review, record_id).doi):
+        raise HTTPException(400, "This record has no valid DOI")
     try:
-        data = fetch_open_access(rec.doi, email)
-    except FileNotFoundError as e:
-        raise HTTPException(404, str(e))
-    except Exception as e:                 # noqa: BLE001
-        raise HTTPException(502, f"Could not fetch the PDF: {type(e).__name__}: {e}")
-    rec.pdf_key = storage.save_pdf(review.id, rec.id, data, f"{rec.doi.replace('/', '_')}.pdf")
-    rec.pdf_status = "available"
-    db.commit()
+        with open_access.browser() as get:
+            open_access.look_up(db, record_id, open_access.contact(user), get, preprints=True)
+    except unpaywall.LookupFailed as e:
+        raise HTTPException(502, str(e)) from e
+    rec = _one(db, review, record_id)
     return record_out(rec, scr.compute(db, review, only=rec), user.id, _blind(review, m.role), _names(db, review.id), None, "ft")
 
 
-# ── Suggestions learned from your decisions (D-54) ───────────────────────────────
+@router.get("/pdfs/open-access")
+def open_access_state(access=Depends(ReviewAccess("viewer")), db: DBSession = Depends(get_db)):
+    """What a run would look up, and what the lookups so far left without a PDF: the articles
+    open on a site that refuses programs first, then those with only a preprint, then the rest."""
+    review, _ = access
+    pool = scr.compute(db, review)["ft_pool"]
+    ids, no_doi = open_access.to_find(db, review.id, pool)
+    order = {"blocked": 0, "preprint": 1, "none": 2}
+    rows = db.execute(select(models.Record.id, models.Record.title, models.Record.year, models.Record.authors,
+                             models.Record.doi, models.OpenAccess.outcome, models.OpenAccess.version,
+                             models.OpenAccess.url, models.OpenAccess.host)
+                      .join(models.OpenAccess, models.OpenAccess.record_id == models.Record.id)
+                      .where(models.Record.review_id == review.id, models.OpenAccess.outcome.in_(order))).all()
+    wanted = set(ids)
+    left = sorted((r for r in rows if r.id in wanted), key=lambda r: (order[r.outcome], r.id))
+    return {"to_search": len(ids), "no_doi": no_doi, "left": [dict(r._mapping) for r in left]}
+
+
+@router.post("/pdfs/open-access", response_model=schemas.JobOut)
+def find_open_access(body: schemas.OpenAccessIn, access=Depends(ReviewAccess("reviewer")),
+                     user: models.User = Depends(current_user), db: DBSession = Depends(get_db)):
+    """Look for the open-access PDF of every study without one (D-88), in the background. A run
+    already under way in the review is given back instead of a second one."""
+    review, _ = access
+    live = db.scalar(select(models.Job).where(models.Job.review_id == review.id, models.Job.kind == "open_access",
+                                              models.Job.status.in_(("queued", "running"))).limit(1))
+    if live is not None:
+        return live
+    ids, _no_doi = open_access.to_find(db, review.id, scr.compute(db, review)["ft_pool"])
+    log_activity(db, review.id, user.id, "open_access", n=len(ids))
+    db.commit()
+    return job_service.enqueue(db, "open_access", {"record_ids": ids, "preprints": body.preprints}, review.id, user.id)
+
+
 @router.get("/learned", response_model=schemas.LearnedStatus)
 def learned_status(access=Depends(ReviewAccess("viewer")), user: models.User = Depends(current_user),
                    db: DBSession = Depends(get_db)):

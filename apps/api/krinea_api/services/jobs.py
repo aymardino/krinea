@@ -186,12 +186,51 @@ def _run_extract(db: Session, job: models.Job) -> dict:
     return {"ok": ok, "failed": failed, "total": len(ids)}
 
 
+# Records an open-access run looks up per turn of the worker: a few seconds each, up to a minute
+# or more when the sites are slow.
+OPEN_ACCESS_CHUNK = 10
+
+
+def _run_open_access(db: Session, job: models.Job) -> dict | Requeue:
+    """Open-access PDFs for the job's records (D-88). The result counts them by outcome, and the
+    PDFs added by version. Five lookups in a row without an answer from Unpaywall end the run:
+    it is down, or turns the service away."""
+    from krinea_api.services import open_access
+    from krinea_core import unpaywall
+    user = db.get(models.User, job.user_id)
+    p = job.payload or {}
+    ids = list(p.get("record_ids") or [])
+    out = {"total": len(ids), "done": 0, "added": 0, "blocked": 0, "preprint": 0, "none": 0, "skipped": 0,
+           "failed": 0, "versions": {}, "streak": 0, "error": "", "stopped": False, **(job.result or {})}
+    start = int(out["done"])
+    with open_access.browser() as get:
+        for i in range(start, len(ids)):
+            if i - start >= OPEN_ACCESS_CHUNK:
+                return Requeue(out)
+            try:
+                outcome, version = open_access.look_up(db, ids[i], open_access.contact(user), get,
+                                                       bool(p.get("preprints")))
+                out[outcome], out["streak"] = out[outcome] + 1, 0
+                if outcome == "added":
+                    out["versions"] = {**out["versions"], version: out["versions"].get(version, 0) + 1}
+            except unpaywall.LookupFailed as e:
+                db.rollback()
+                out["failed"], out["streak"], out["error"] = out["failed"] + 1, out["streak"] + 1, str(e)[:300]
+                out["stopped"] = out["streak"] >= 5
+            out["done"] = i + 1
+            _progress(db, job, i + 1, len(ids), dict(out))
+            if out["stopped"]:
+                break
+    return out
+
+
 def _run_learn(db: Session, job: models.Job) -> dict:
     from krinea_api.services import learned
     return learned.run(db, job.review_id, job.user_id)
 
 
-RUNNERS = {"dedup": _run_dedup, "ai_screen": _run_ai_screen, "extract": _run_extract, "learn": _run_learn}
+RUNNERS = {"dedup": _run_dedup, "ai_screen": _run_ai_screen, "extract": _run_extract, "learn": _run_learn,
+           "open_access": _run_open_access}
 
 
 def run_job(job_id: str) -> None:

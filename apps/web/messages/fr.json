@@ -431,7 +431,8 @@
         "review_created": "a créé la revue",
         "review_updated": "a modifié les paramètres",
         "invited": "a invité un membre",
-        "joined": "a rejoint la revue"
+        "joined": "a rejoint la revue",
+        "open_access": "a cherché les PDF en accès libre"
       },
       "stage": {
         "ta": "Titre & résumé",
@@ -517,7 +518,56 @@
       "added": "{n, plural, one {# PDF ajouté} other {# PDF ajoutés}}",
       "summary": "{n, plural, =0 {Aucun PDF à ajouter pour l'instant.} one {# PDF à ajouter.} other {# PDF à ajouter.}}",
       "cardTitle": "PDF",
-      "cardText": "Ajoutez les PDF de plusieurs études d'un coup : Krinea retrouve l'étude de chacun, et vous vérifiez avant l'ajout."
+      "cardText": "Ajoutez les PDF de plusieurs études d'un coup : Krinea retrouve l'étude de chacun, et vous vérifiez avant l'ajout. Ou laissez Krinea chercher ceux qui sont gratuits."
+    },
+    "openAccess": {
+      "open": "Chercher en accès libre",
+      "title": "Chercher les PDF en accès libre",
+      "intro": "Krinea cherche une copie gratuite de chaque étude de cet onglet qui n'a pas de PDF : la version publiée d'abord, puis le manuscrit accepté. Les PDF trouvés sont ajoutés à leurs études, avec leur version.",
+      "scope": "{n, plural, =0 {Aucune étude à chercher.} one {# étude sans PDF à chercher.} other {# études sans PDF à chercher.}}",
+      "noDoi": "{n, plural, one {# autre n'a pas de DOI et est laissée de côté.} other {# autres n'ont pas de DOI et sont laissées de côté.}}",
+      "preprints": "Ajouter aussi les preprints quand il n'y a pas mieux",
+      "preprintsHint": "Un preprint peut différer de l'article publié, chiffres compris. Il est signalé comme preprint dans la liste et au-dessus du PDF.",
+      "start": "Chercher les PDF",
+      "starting": "Recherche des PDF",
+      "running": "{done} sur {total} cherchées, {n, plural, one {# PDF ajouté} other {# PDF ajoutés}}",
+      "background": "La recherche continue si vous fermez cette fenêtre. Vous pouvez continuer à travailler.",
+      "added": "{n, plural, one {# PDF en accès libre ajouté} other {# PDF en accès libre ajoutés}}",
+      "nothing": "Aucun PDF en accès libre n'a pu être ajouté.",
+      "failed": "La recherche s'est arrêtée avant la fin.",
+      "again": "La recherche n'a pas pu traiter toutes les études. Relancez-la pour continuer.",
+      "last": "Dernière recherche : {n, plural, one {# PDF ajouté} other {# PDF ajoutés}} pour {total, plural, one {# étude} other {# études}}.",
+      "count": {
+        "published": "{n, plural, one {# version publiée} other {# versions publiées}}",
+        "accepted": "{n, plural, one {# manuscrit accepté} other {# manuscrits acceptés}}",
+        "posted": "{n, plural, one {# preprint cité comme tel} other {# preprints cités comme tels}}",
+        "submitted": "{n, plural, one {# preprint} other {# preprints}}",
+        "unknown": "{n, plural, one {# de version inconnue} other {# de version inconnue}}"
+      },
+      "version": {
+        "published": "Version publiée",
+        "accepted": "Manuscrit accepté",
+        "posted": "Preprint, comme la référence",
+        "submitted": "Preprint",
+        "unknown": "Version non précisée"
+      },
+      "left": {
+        "blocked": "Gratuits, à télécharger vous-même ({n})",
+        "preprint": "Seul un preprint est gratuit ({n})",
+        "none": "Aucune copie gratuite ({n})"
+      },
+      "leftHint": {
+        "blocked": "Le site ne donne pas le fichier à un programme. Ouvrez le lien et téléchargez le PDF, puis passez par « Ajouter plusieurs PDF ».",
+        "preprint": "Non ajoutés. L'article publié est à son DOI.",
+        "none": "Obtenez l'article par votre établissement, à son DOI."
+      },
+      "note": {
+        "blocked": "Une copie gratuite existe, mais son site ne donne pas le fichier à un programme. Ouvrez-la, puis téléversez le PDF :",
+        "preprint": "Seul un preprint est gratuit. « Chercher un PDF en accès libre » l'ajoute, signalé comme preprint.",
+        "none": "Aucune copie gratuite trouvée. Obtenez l'article à son DOI, puis téléversez le PDF."
+      },
+      "blockedToast": "Une copie gratuite existe, mais son site ne donne pas le fichier à un programme. Le lien est sous les boutons.",
+      "preprintWarning": "Il peut différer de l'article publié :"
     },
     "screening": {
       "views": {

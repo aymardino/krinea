@@ -20,6 +20,7 @@ import { attachSwipe, type SwipeDecision, type SwipeHandle } from "@/lib/swipe-c
 import { KeywordsCard } from "@/components/app/keywords-card";
 import { LearnedCard } from "@/components/app/learned-card";
 import { BulkPdfDialog } from "@/components/app/bulk-pdf-dialog";
+import { OpenAccessDialog, OpenAccessNote } from "@/components/app/open-access-dialog";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -82,6 +83,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
   const t = useTranslations("review.screening");
   const c = useTranslations("common");
   const tb = useTranslations("review.bulkPdf");
+  const to = useTranslations("review.openAccess");
   const { review, refresh } = useReview();
   const { data: me } = useMe();
   const qc = useQueryClient();
@@ -408,7 +410,8 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
     mutationFn: async ({ id, file }: { id: number; file: File }) => { const f = new FormData(); f.append("file", file); return api.upload<StudyRecord>(`/reviews/${rid}/records/${id}/pdf`, f); },
     onSuccess: pdfChanged, onError,
   });
-  const pdfFetch = useMutation({ mutationFn: (id: number) => api.post<StudyRecord>(`/reviews/${rid}/records/${id}/pdf/fetch`), onSuccess: pdfChanged, onError });
+  const pdfFetch = useMutation({ mutationFn: (id: number) => api.post<StudyRecord>(`/reviews/${rid}/records/${id}/pdf/fetch`),
+    onSuccess: (r) => { pdfChanged(); if (!r.has_pdf) toast.info(to(r.open_access?.outcome === "blocked" ? "blockedToast" : "note.none")); }, onError });
   const pdfRemove = useMutation({ mutationFn: (id: number) => api.delete<StudyRecord>(`/reviews/${rid}/records/${id}/pdf`), onSuccess: () => { setPdfVersion((v) => v + 1); refresh(); }, onError });
   // Flagged not retrievable, a report leaves "To screen" and "No PDF" (D-46): go on to the next.
   const notRetrieved = useMutation({
@@ -551,6 +554,8 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
             <p className="flex items-center gap-2 text-[13px] font-semibold"><FileText className="size-3.5 text-muted-foreground" />{tb("cardTitle")}</p>
             <p className="mt-2 text-[11px] leading-snug text-muted-foreground">{tb("cardText")}</p>
             <BulkPdfDialog reviewId={rid} className="mt-3 w-full" onDone={() => { setPdfVersion((v) => v + 1); refresh(); }} />
+            {/* The open-access PDFs of every study without one, best version first (D-88). */}
+            <OpenAccessDialog reviewId={rid} onAdded={pdfChanged} />
           </div>
         )}
         {editable && (
@@ -706,7 +711,9 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
                     </span>
                   )}
                   {r.my_decision && <span className={cn("ml-auto size-2 rounded-full", r.my_decision.decision === "include" && "bg-include", r.my_decision.decision === "maybe" && "bg-maybe", r.my_decision.decision === "exclude" && "bg-exclude")} />}
-                  {r.has_pdf && <FileText className="size-3" />}
+                  {r.has_pdf && (r.open_access?.version === "submitted"
+                    ? <span title={to("version.submitted")} className="inline-flex text-maybe"><FileText className="size-3" aria-hidden /><span className="sr-only">{to("version.submitted")}</span></span>
+                    : <FileText className="size-3" />)}
                 </p>
               </button>
             </li>
@@ -825,8 +832,9 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
                       </>
                     )}
                   </div>
+                  {rec.open_access && rec.pdf_status !== "not_retrieved" && <OpenAccessNote found={rec.open_access} doi={rec.doi} />}
                   {rec.has_pdf && <iframe title="pdf" src={api.url(`/reviews/${rid}/records/${rec.id}/pdf?v=${pdfVersion}`)} className="mt-3 h-[620px] w-full rounded-lg border border-border bg-white" />}
-                  {!rec.has_pdf && rec.pdf_status !== "not_retrieved" && <p className="mt-2 text-xs text-muted-foreground">{t("noPdf")}</p>}
+                  {!rec.has_pdf && !rec.open_access && rec.pdf_status !== "not_retrieved" && <p className="mt-2 text-xs text-muted-foreground">{t("noPdf")}</p>}
                 </div>
               )}
             </div>

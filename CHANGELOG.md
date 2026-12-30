@@ -6,6 +6,13 @@ Zenodo with its own DOI.
 
 ## [Unreleased]
 
+- **Open-access PDFs, all at once.** In full-text screening, **Find open-access
+  PDFs** looks for a free copy of every study without a PDF, in the background.
+  The published version comes first, then the accepted manuscript. Preprints
+  are left out unless you ask for them, and are then marked as such in the list
+  and above the PDF. The studies left without a PDF are listed with why, and a
+  link. The button of a single study follows the same order, tries every site
+  that has a copy instead of one, and says which version it added.
 - **AI suggestions at full text.** With the whole paper to read, the AI checks
   each criterion and answers include or exclude only when the text clearly
   supports it. When it is not sure it says maybe, and names the criterion in

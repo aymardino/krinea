@@ -14,7 +14,7 @@ Krinea API and the Streamlit edition use it.
 | `krinea_core.llm` | One `call_json` function for Anthropic (Claude), Google (Gemini) and DeepSeek that returns parsed JSON and token usage |
 | `krinea_core.prisma` | PRISMA 2020 flow diagram as SVG, following the four official templates (new or updated review, with or without other sources), in English or French |
 | `krinea_core.pdftext` | Plain text of a PDF (PyMuPDF), keeping the head and the tail of very long papers |
-| `krinea_core.unpaywall` | Open-access PDF lookup by DOI through Unpaywall (needs a contact e-mail) |
+| `krinea_core.unpaywall` | Open-access PDF lookup by DOI through Unpaywall, published version first, saying which version was found (needs a contact e-mail) |
 | `krinea_core/data/` | `energy_template.json` (the 51-field energy-modelling extraction template) and `prisma2020_templates.json` (layout and wording of the official PRISMA 2020 templates, reproduced under CC BY 4.0 from prisma-statement.org) |
 
 ## Install
