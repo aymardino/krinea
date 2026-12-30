@@ -90,3 +90,9 @@ def test_no_open_copy_and_no_answer_are_told_apart():
     assert "me@example.org" not in str(e.value)
     with pytest.raises(ValueError):
         find_pdf("not a doi", "me@example.org", web([]))
+
+
+def test_a_doi_of_arxiv_goes_to_arxiv():
+    get = web([], {"https://arxiv.org/pdf/2305.10601": PDF}, status=404)
+    f = find_pdf("10.48550/arXiv.2305.10601", "me@example.org", get, preprints=False)
+    assert (f.outcome, f.copy.version, f.copy.host) == ("added", "posted", "arxiv.org")

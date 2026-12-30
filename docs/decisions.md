@@ -1605,7 +1605,8 @@ they are asked for again. Undo: the sentence for the full text in `build_screeni
 study without a PDF (not flagged not retrievable, with a DOI) in a background job, ten per turn of
 the worker. Unpaywall says which version each open copy is: the published version is tried first,
 then the accepted manuscript, on every site that has one and not only the first; a page without a
-link to its PDF is read for the one it declares (`citation_pdf_url`). A preprint is left out unless
+link to its PDF is read for the one it declares (`citation_pdf_url`). DOIs of arXiv, which Unpaywall does not know,
+go to arXiv. A preprint is left out unless
 the reviewer ticks the box, except when the reference is itself a preprint. The button of a single
 study takes a preprint when there is nothing better. The version is kept (`open_access` table) and
 shown above the PDF; a preprint is marked there and in the list. The studies left without a PDF are

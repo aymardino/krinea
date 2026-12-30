@@ -134,3 +134,38 @@ def test_addresses_of_the_hosts_own_network_are_refused():
         for url in ("http://127.0.0.1:1/x.pdf", "http://169.254.169.254/latest", "http://[::1]/x"):
             with pytest.raises(httpx.RequestError, match="public"):
                 get(url)
+
+
+def test_a_pdf_behind_a_redirect_and_a_cookie_is_read_whole(monkeypatch):
+    """The real client, against a site of our own."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class Site(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen = "seen=1" in (self.headers.get("Cookie") or "")
+            body = PDF * 200_000 if seen else b""
+            self.send_response(200 if seen else 302)
+            if not seen:
+                self.send_header("Set-Cookie", "seen=1")
+                self.send_header("Location", "/file.pdf")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+    site = HTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=site.serve_forever, daemon=True).start()
+    monkeypatch.setattr(open_access, "_public_only", lambda request: None)
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    url = f"http://127.0.0.1:{site.server_port}"
+    try:
+        with open_access.browser() as get:
+            r = get(url + "/article")
+            assert (r.status, len(r.content), r.url) == (200, len(PDF) * 200_000, url + "/file.pdf")
+            monkeypatch.setattr(unpaywall, "MAX_BYTES", 1000)
+            with pytest.raises(ValueError):
+                get(url + "/article")
+    finally:
+        site.shutdown()

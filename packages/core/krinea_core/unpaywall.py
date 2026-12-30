@@ -94,6 +94,15 @@ def copies(data: dict) -> list[Copy]:
     return sorted(out, key=lambda c: (VERSIONS.index(c.version), not c.pdf_url))
 
 
+def _arxiv(doi: str) -> list[Copy]:
+    """The copy behind a DOI of arXiv, which Unpaywall does not know: the study is the preprint."""
+    prefix = "10.48550/arxiv."
+    if not doi.startswith(prefix):
+        return []
+    paper = urllib.parse.quote(doi.removeprefix(prefix), safe="/")
+    return [Copy("posted", f"https://arxiv.org/pdf/{paper}", f"https://arxiv.org/abs/{paper}", "arxiv.org")]
+
+
 _META = re.compile(rb"<meta\b[^>]*\bcitation_pdf_url\b[^>]*>", re.I)
 _CONTENT = re.compile(r"""\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)
 
@@ -137,19 +146,7 @@ def find_pdf(doi: str, email: str, get: Get, preprints: bool = True) -> Found:
     doi = bare_doi(doi)
     if not doi:
         raise ValueError("Doesn't look like a valid DOI (expected '10.xxxx/yyyy').")
-    try:
-        r = get(f"{API}{urllib.parse.quote(doi, safe='/')}?email={urllib.parse.quote(email)}")
-        if r.status == 404:               # a DOI Unpaywall does not know
-            return Found("none")
-        if r.status != 200:
-            raise LookupFailed(f"HTTP {r.status}")
-        data = json.loads(r.content)
-    except LookupFailed as e:
-        raise LookupFailed(f"Unpaywall lookup failed: {e}") from None
-    except Exception as e:                # noqa: BLE001  (its address holds the e-mail: only the kind)
-        raise LookupFailed(f"Unpaywall lookup failed: {type(e).__name__}") from None
-
-    every = copies(data)
+    every = _arxiv(doi) or _ask(doi, email, get)
     better = [c for c in every if c.version != "submitted"]
     tried: set[str] = set()
     for copy in every if preprints else better:
@@ -161,6 +158,22 @@ def find_pdf(doi: str, email: str, get: Get, preprints: bool = True) -> Found:
     if every:
         return Found("blocked" if preprints else "preprint", every[0])
     return Found("none")
+
+
+def _ask(doi: str, email: str, get: Get) -> list[Copy]:
+    """The open copies Unpaywall lists for a DOI, best version first."""
+    try:
+        r = get(f"{API}{urllib.parse.quote(doi, safe='/')}?email={urllib.parse.quote(email)}")
+        if r.status == 404:               # a DOI Unpaywall does not know
+            return []
+        if r.status != 200:
+            raise LookupFailed(f"HTTP {r.status}")
+        data = json.loads(r.content)
+    except LookupFailed as e:
+        raise LookupFailed(f"Unpaywall lookup failed: {e}") from None
+    except Exception as e:                # noqa: BLE001  (its address holds the e-mail: only the kind)
+        raise LookupFailed(f"Unpaywall lookup failed: {type(e).__name__}") from None
+    return copies(data)
 
 
 def _urllib_get() -> Get:
