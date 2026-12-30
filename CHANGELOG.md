@@ -16,7 +16,8 @@ Zenodo with its own DOI.
   so is every PDF with DeepSeek. This costs more per study. The privacy
   policy, the terms and the security page say so.
 - **Settings.** The two model fields of a review name the model used when they
-  are left empty, for the AI provider chosen.
+  are left empty, for the AI provider chosen. A name pasted there with a
+  space or a typographic hyphen, which the provider would not know, now works.
 - **AI suggestions with Claude.** The recent Claude models think before they
   answer, and the limit set on the answer could be used up by the thinking
   alone: the suggestion failed with "did not return valid JSON". They now have

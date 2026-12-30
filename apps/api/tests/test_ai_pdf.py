@@ -46,3 +46,9 @@ def test_a_file_the_provider_turns_down_goes_as_text(monkeypatch, pdf_bytes):
                   ProviderError(400, "Your credit balance is too low"), llm.LLMError("declined", "refused")):
         with pytest.raises(type(other)):                     # the text would fail the same way
             _ask(monkeypatch, "claude", pdf_bytes, other)
+
+
+def test_a_model_name_pasted_with_invisible_characters_is_cleaned():
+    for typed in (" claude-sonnet-5-6", "claude-sonnet-5-6\u00a0", "claude\u2011sonnet\u20115\u20116", "\u200bclaude-sonnet-5-6"):
+        assert ai.model_name(typed) == "claude-sonnet-5-6"
+    assert ai.model_name("  ") == ai.model_name(None) == ""

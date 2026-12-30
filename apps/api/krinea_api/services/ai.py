@@ -3,6 +3,7 @@ extraction drafts. The AI never writes a decision (D-10)."""
 from __future__ import annotations
 
 import datetime as dt
+import re
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -84,10 +85,18 @@ def record_usage(db: Session, user: models.User | None, review_id: str | None, p
                           input_tokens=usage.input_tokens, output_tokens=usage.output_tokens))
 
 
+def model_name(typed) -> str:
+    """A model name as typed in the settings, without what a copy from a web page can bring and
+    nobody sees on screen: spaces, invisible characters, typographic hyphens. The provider
+    answers "not found" to those."""
+    name = re.sub(r"[\u2010-\u2015\u2212]", "-", str(typed or ""))
+    return re.sub(r"[\s\u00ad\u200b-\u200f\u2060\ufeff]", "", name)
+
+
 def provider_and_model(review: models.Review, purpose: str, provider: str | None, model: str | None) -> tuple[str, str]:
     s = review.settings or {}
     provider = provider or s.get("ai_provider") or llm.DEFAULT_PROVIDER
-    model = model or s.get(f"ai_model_{purpose}") or llm.DEFAULT_MODELS[purpose][provider]
+    model = model_name(model) or model_name(s.get(f"ai_model_{purpose}")) or llm.DEFAULT_MODELS[purpose][provider]
     return provider, model
 
 
