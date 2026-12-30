@@ -65,7 +65,7 @@ type Undo = { id: number; consensus: boolean; key: string; offset: number; reaso
 
 const CHIP: { [decision: string]: string } = {
   include: "bg-include-bg text-include", exclude: "bg-exclude-bg text-exclude",
-  maybe: "bg-maybe-bg text-amber-700 dark:text-maybe",
+  maybe: "bg-maybe-bg text-maybe-ink",
 };
 
 /** A decision at the top of the card on a phone (D-74), in its colour: whose it is, and which. */
@@ -473,7 +473,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
       <p className="text-[11px] text-muted-foreground">{t("kwFilterTitle")}</p>
       <ul className="mt-1.5 flex flex-wrap gap-1.5">
         {kwFilter.map((k) => (
-          <li key={k} className="inline-flex max-w-full items-center gap-1 rounded-md bg-brand-50 pl-1.5 text-brand-800 dark:bg-brand-950 dark:text-brand-200">
+          <li key={k} className="inline-flex max-w-full items-center gap-1 rounded-md bg-brand-50 pl-1.5 text-brand-800">
             <span className="truncate">{k}</span>
             <button type="button" aria-label={t("kwRemove", { keyword: k })} title={t("kwRemove", { keyword: k })} onClick={() => togglePick(k)}
                     className="rounded-r-md px-1 py-0.5 hover:bg-black/10"><X className="size-3" /></button>
@@ -485,7 +485,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
           <div role="group" aria-label={t("kwModeLabel")} className="inline-flex rounded-md border border-border bg-card p-0.5">
             {(["all", "any"] as const).map((m) => (
               <button key={m} type="button" aria-pressed={kwMode === m} onClick={() => { setKwMode(m); setCurrent(null); }}
-                      className={cn("rounded px-2 py-0.5", kwMode === m ? "bg-brand-600 text-white" : "text-muted-foreground hover:text-foreground")}>
+                      className={cn("rounded px-2 py-0.5", kwMode === m ? "bg-brand-solid text-white" : "text-muted-foreground hover:text-foreground")}>
                 {t(m === "all" ? "kwModeAll" : "kwModeAny")}
               </button>
             ))}
@@ -644,7 +644,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
             <SheetTrigger asChild>
               <Button variant="outline" className="h-10 min-w-0 rounded-full">
                 <SlidersHorizontal aria-hidden /><span className="sr-only">{t("filters")}: </span><span className="min-w-0 truncate">{views.length ? viewOptions.filter((o) => views.includes(o.value)).map((o) => o.label).join(", ") : t("views.all")}</span>
-                {nFilters > 0 && <span className="shrink-0 rounded-full bg-brand-600 px-1.5 text-[11px] font-semibold tabular-nums leading-[1.125rem] text-white">{nFilters}</span>}
+                {nFilters > 0 && <span className="shrink-0 rounded-full bg-brand-solid px-1.5 text-[11px] font-semibold tabular-nums leading-[1.125rem] text-white">{nFilters}</span>}
               </Button>
             </SheetTrigger>
             <SheetContent title={t("filters")} closeLabel={c("close")}
@@ -687,7 +687,7 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
           )}
           {items.map((r, i) => (
             <li key={r.id}>
-              <button onClick={() => setCurrent(r.id)} className={cn("w-full rounded-lg px-2.5 py-2 text-left transition-colors", r.id === rec?.id ? "bg-brand-50 dark:bg-brand-950" : "hover:bg-muted")}>
+              <button onClick={() => setCurrent(r.id)} className={cn("w-full rounded-lg px-2.5 py-2 text-left transition-colors", r.id === rec?.id ? "bg-brand-50" : "hover:bg-muted")}>
                 <p className="line-clamp-2 text-xs font-medium leading-snug">{r.title ? <Highlight text={r.title} search={search} /> : t("untitled")}</p>
                 <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <span>{offset + i + 1}</span>{r.year && <span>· {r.year}</span>}
@@ -788,9 +788,9 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
                 )}
                 {/* Your suggestion learned from your own decisions (D-54), beside the AI's. */}
                 {rec.learned && (
-                  <div className={cn("flex items-start gap-3 rounded-lg border border-brand-200 bg-brand-50/60 p-3 text-sm dark:border-brand-900 dark:bg-brand-950/40", rec.ai ? "mt-2" : "mt-5")}>
+                  <div className={cn("flex items-start gap-3 rounded-lg border border-brand-200 bg-brand-50/60 p-3 text-sm", rec.ai ? "mt-2" : "mt-5")}>
                     <Lightbulb className="mt-0.5 size-4 shrink-0 text-brand-600" />
-                    <p className="min-w-0"><span className="font-medium text-brand-700 dark:text-brand-300">{t("learnedSuggests")}</span> <b>{decisionWord(rec.learned.decision)}</b> <span className="text-muted-foreground">({t("learnedScore", { n: Math.round(rec.learned.score * 100) })})</span>{rec.learned.reason && <span className="text-muted-foreground"> · {rec.learned.reason}</span>}</p>
+                    <p className="min-w-0"><span className="font-medium text-brand-700">{t("learnedSuggests")}</span> <b>{decisionWord(rec.learned.decision)}</b> <span className="text-muted-foreground">({t("learnedScore", { n: Math.round(rec.learned.score * 100) })})</span>{rec.learned.reason && <span className="text-muted-foreground"> · {rec.learned.reason}</span>}</p>
                   </div>
                 )}
                 {(rec.decisions.length > 0 || (required > 1 && review.settings.blind && !admin)) && (

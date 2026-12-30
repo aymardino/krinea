@@ -24,7 +24,7 @@ const textLink = "link-grow inline-block text-[15px] font-medium text-brand-700 
 function Contact() {
   const t = useTranslations("contact");
   return (
-    <section className="bg-white">
+    <section className="bg-background">
       <div className="container-site py-14 md:py-20 lg:py-24">
         <h1 className="hero-in font-display max-w-[20ch] text-balance text-[32px] font-semibold leading-[1.08] tracking-[-0.025em] text-ink-950 md:text-[40px] lg:text-[44px]">{t("title")}</h1>
         <p className="hero-in mt-5 max-w-[36rem] text-[17px] leading-[1.5] text-ink-700 md:text-[19px] lg:text-xl [animation-delay:70ms]">{t("lede")}</p>

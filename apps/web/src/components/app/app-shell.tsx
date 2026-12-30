@@ -9,6 +9,7 @@ import { LanguageSwitch } from "@/components/marketing/site-header";
 import { Avatar, Skeleton } from "@/components/ui/misc";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { InstallDialog } from "@/components/app/install-dialog";
+import { ThemeMenuItems } from "@/components/theme-choice";
 import { useReviewQuery } from "@/components/app/review-context";
 import { useMe, useSignOut } from "@/lib/auth";
 import { installPlace, openInstallDialog, useInstallable, type InstallPlace } from "@/lib/install";
@@ -55,7 +56,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* The bar of the product, in the brand's blue. Like the header of the public site, it
           spans the window with the same side padding: the wordmark stays where it was when one
           leads to the other, and sits above the left edge of the pages, which span it too. */}
-      <header className="sticky top-0 z-40 border-b border-brand-700 bg-brand-600 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-white">
+      <header className="sticky top-0 z-40 border-b border-brand-solid-line bg-brand-solid pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-white">
         <div className="flex h-14 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-5">
             {/* On a phone the bar is that of an app (D-74): the way back to the reviews, then the
@@ -76,7 +77,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex shrink-0 items-center gap-3">
             <LanguageSwitch bare onDark className="hidden sm:block" />
             <DropdownMenu>
-              <DropdownMenuTrigger ref={menuRef} className="rounded-full outline-none ring-offset-2 ring-offset-brand-600 focus-visible:ring-2 focus-visible:ring-white"><Avatar name={me.name || me.email} /></DropdownMenuTrigger>
+              <DropdownMenuTrigger ref={menuRef} className="rounded-full outline-none ring-offset-2 ring-offset-brand-solid focus-visible:ring-2 focus-visible:ring-white"><Avatar name={me.name || me.email} /></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuLabel className="truncate font-normal">{me.name ? <span className="block text-sm font-medium text-foreground">{me.name}</span> : null}<span className="block truncate text-xs">{me.email}</span></DropdownMenuLabel>
                 <DropdownMenuSeparator />
@@ -88,6 +89,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <DropdownMenuItem onSelect={() => router.push("/app/settings")}><Settings />{t("settings")}</DropdownMenuItem>
                 {installable ? <DropdownMenuItem onSelect={() => void install()}><Smartphone />{n("install.action")}</DropdownMenuItem> : null}
                 {me.is_admin ? <DropdownMenuItem onSelect={() => router.push("/app/admin")}><ShieldCheck />{t("admin")}</DropdownMenuItem> : null}
+                <DropdownMenuSeparator />
+                <ThemeMenuItems />
+                <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={async () => { await signOut(); router.push("/"); }}><LogOut />{t("signOut")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

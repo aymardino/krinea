@@ -1,7 +1,8 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 
-@custom-variant dark (&:where(.dark, .dark *));
+/* The dark theme (D-82) is for the screen: paper stays white, with the light colours. */
+@custom-variant dark { @media not print { &:where(.dark, .dark *) { @slot; } } }
 
 /* Krinea design tokens. One blue family (brand), one warm ink family (ink). The marketing
    pages are white; the application sits on a quiet canvas (further down). The semantic
@@ -14,6 +15,9 @@
 
   --ink-50: #faf9f7;  --ink-100: #f4f3f0; --ink-200: #e4e2dd; --ink-300: #cdcbc5; --ink-400: #86857f;
   --ink-500: #67665f; --ink-700: #403f3b; --ink-800: #2b2a27; --ink-950: #171716;
+
+  /* The blue under white text (the bar of the application, the counters), and its edge. */
+  --brand-solid: var(--brand-600); --brand-solid-line: var(--brand-700);
 
   --amber-500: #d97706; --amber-100: #fef3c7; --amber-700: #b45309;
 
@@ -30,6 +34,9 @@
   --exclude: #b91c1c; --exclude-bg: #fee2e2;
   --conflict: #6d28d9; --conflict-bg: #ede9fe;
   --pending: #475569; --pending-bg: #f1f5f9;
+  /* The same colours as fills under white text, and the amber that reads as text on a card. */
+  --include-solid: var(--include); --maybe-solid: var(--maybe); --exclude-solid: var(--exclude);
+  --maybe-ink: var(--amber-700);
 
   --radius: 10px;
 
@@ -42,26 +49,41 @@
 @media (min-width: 1536px) { :root { --gutter: 40px; --container: 1360px; } }
 @media (min-width: 1920px) { :root { --container: 1440px; } }
 
-.dark {
-  --background: #0b1220; --foreground: #e5edf3;
-  --card: #111a2b; --card-foreground: #e5edf3;
-  --muted: #1a2538; --muted-foreground: #93a3b8;
-  --border: #243049; --input: #243049; --ring: var(--brand-400);
-  --primary: var(--brand-400); --primary-foreground: var(--brand-950);
-  --accent: #16253d; --accent-foreground: var(--brand-200);
-  --destructive: #ef4444; --destructive-foreground: #ffffff;
-  --include: #16a34a; --include-bg: #0f2e1d;
-  --maybe: #d97706;   --maybe-bg: #3a2a08;
-  --exclude: #e11d48; --exclude-bg: #3b1111;
-  --conflict: #8b5cf6; --conflict-bg: #2a1d4d;
-  --pending: #cbd5e1; --pending-bg: #1e293b;
+/* The dark theme (D-82), under the class that lib/theme.ts puts on the root. The two ramps run
+   the other way round: 50 is the faintest tint on the dark ground and 950 the strongest ink, so
+   that a class reads the same in both themes and components need no dark: variant. What carries
+   white text does not turn over: it has the -solid tokens. */
+@media not print {
+  .dark {
+    color-scheme: dark;
+    --brand-50: #14233c;  --brand-100: #1b3154; --brand-200: #26426c; --brand-300: #35609c;
+    --brand-400: #4a7dc4; --brand-500: #5f93da; --brand-600: #7fa9e4; --brand-700: #93b8e8;
+    --brand-800: #b4cef0; --brand-900: #d3e2f7; --brand-950: #f2f6fc;
+    --brand-solid: #2459a9; --brand-solid-line: #1e478a;
+
+    --ink-50: #0f1828;  --ink-100: #1a2538; --ink-200: #243049; --ink-300: #3a4964; --ink-400: #6b7c95;
+    --ink-500: #93a3b8; --ink-700: #c3cfdd; --ink-800: #d8e1ea; --ink-950: #e5edf3;
+
+    --background: #0b1220; --foreground: var(--ink-950);
+    --card: #111a2b; --card-foreground: var(--ink-950);
+    --muted: var(--ink-100); --muted-foreground: #9aaabf;
+    --border: var(--ink-200); --input: #33425e; --ring: var(--brand-500);
+    --primary: var(--brand-500); --primary-foreground: #0b1220;
+    --accent: var(--brand-50); --accent-foreground: var(--brand-900);
+    --destructive: #dc2626; --destructive-foreground: #ffffff;
+    --include: #5cd488; --include-bg: #0f2e1d; --include-solid: #15803d;
+    --maybe: #f0a429;   --maybe-bg: #35270b;   --maybe-solid: #b45309; --maybe-ink: var(--maybe);
+    --exclude: #fb9f9f; --exclude-bg: #3b1518; --exclude-solid: #b91c1c;
+    --conflict: #b3a0fa; --conflict-bg: #2a1d4d;
+    --pending: #a9b8cb; --pending-bg: #1e293b;
+  }
 }
 
 /* The application (every page under the app shell, which carries .app-ui): white surfaces on
    a warm grey canvas, and tighter corners than the marketing pages. Set from the root, so
    that the menus and dialogs, which render outside the shell, follow. */
 :root:has(.app-ui) { --background: #f6f5f2; --radius: 8px; }
-.dark:has(.app-ui) { --background: #0b1220; }
+@media not print { .dark:has(.app-ui) { --background: #0b1220; } }
 
 /* On a phone the messages at the foot of the window stay above the tabs of the review, and above
    the decision bar where there is one (D-74). */
@@ -98,6 +120,9 @@
   --color-maybe: var(--maybe); --color-maybe-bg: var(--maybe-bg);
   --color-exclude: var(--exclude); --color-exclude-bg: var(--exclude-bg);
   --color-conflict: var(--conflict); --color-conflict-bg: var(--conflict-bg);
+  --color-include-solid: var(--include-solid); --color-maybe-solid: var(--maybe-solid);
+  --color-exclude-solid: var(--exclude-solid); --color-maybe-ink: var(--maybe-ink);
+  --color-brand-solid: var(--brand-solid); --color-brand-solid-line: var(--brand-solid-line);
   --color-pending: var(--pending); --color-pending-bg: var(--pending-bg);
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -119,11 +144,10 @@
   ::selection { background: var(--brand-200); color: var(--brand-950); }
   mark.kw-include { background: var(--include-bg); color: var(--include); border-radius: 3px; padding: 0 2px; }
   mark.kw-exclude { background: var(--exclude-bg); color: var(--exclude); border-radius: 3px; padding: 0 2px; }
-  .dark mark.kw-include, .dark mark.kw-exclude { filter: none; }
   /* The text searched for in a list (D-64); over a keyword, underlined in the colour of the keyword. */
   mark.kw-search { background: #fde68a; color: inherit; border-radius: 2px; padding: 0; }
   mark.kw-part { padding: 0; border-radius: 0; }
-  .dark mark.kw-search { background: #854d0e; }
+  @media not print { .dark mark.kw-search { background: #6b430d; } }
   mark.kw-include.kw-search, mark.kw-exclude.kw-search { text-decoration: underline 2px; text-underline-offset: 2px; }
   mark.kw-include.kw-search { text-decoration-color: var(--include); }
   mark.kw-exclude.kw-search { text-decoration-color: var(--exclude); }
@@ -195,14 +219,14 @@
   .swipe-ghost[data-decision="include"] .swipe-stamp { left: 1.25rem; color: var(--include); transform: rotate(-8deg); }
   .swipe-ghost[data-decision="exclude"] .swipe-stamp { right: 1.25rem; color: var(--exclude); transform: rotate(8deg); }
   /* Up, the top of the card leaves the window first: the word is at its foot. */
-  .swipe-ghost[data-decision="maybe"] .swipe-stamp { top: auto; bottom: 1.25rem; left: 50%; color: var(--amber-700); transform: translateX(-50%) rotate(-3deg); }
+  .swipe-ghost[data-decision="maybe"] .swipe-stamp { top: auto; bottom: 1.25rem; left: 50%; color: var(--maybe-ink); transform: translateX(-50%) rotate(-3deg); }
   .swipe-ghost[data-decision="include"] .swipe-tint { background: var(--include); }
   .swipe-ghost[data-decision="exclude"] .swipe-tint { background: var(--exclude); }
   .swipe-ghost[data-decision="maybe"] .swipe-tint { background: var(--maybe); }
   /* Past the line, where a release decides: the word in white on its colour. */
   .swipe-ghost.swipe-armed .swipe-stamp { border-color: transparent; color: #fff; }
-  .swipe-ghost.swipe-armed[data-decision="include"] .swipe-stamp { background: var(--include); }
-  .swipe-ghost.swipe-armed[data-decision="exclude"] .swipe-stamp { background: var(--exclude); }
+  .swipe-ghost.swipe-armed[data-decision="include"] .swipe-stamp { background: var(--include-solid); }
+  .swipe-ghost.swipe-armed[data-decision="exclude"] .swipe-stamp { background: var(--exclude-solid); }
   .swipe-ghost.swipe-armed[data-decision="maybe"] .swipe-stamp { background: var(--amber-700); }
 
   /* Site container and full-bleed helpers (marketing layout). */
@@ -271,9 +295,9 @@
 .prose-krinea ul { @apply mt-4 list-disc space-y-1.5 pl-6; }
 .prose-krinea ol { @apply mt-4 list-decimal space-y-1.5 pl-6; }
 .prose-krinea li > p { @apply mt-1; }
-.prose-krinea a { @apply font-medium text-brand-700 underline underline-offset-4 hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200; }
+.prose-krinea a { @apply font-medium text-brand-700 underline underline-offset-4 hover:text-brand-800; }
 .prose-krinea strong { @apply font-semibold; }
-.prose-krinea blockquote { @apply mt-4 border-l-4 border-brand-300 bg-brand-50 px-4 py-3 text-foreground dark:bg-brand-950; }
+.prose-krinea blockquote { @apply mt-4 border-l-4 border-brand-300 bg-brand-50 px-4 py-3 text-foreground; }
 .prose-krinea hr { @apply my-8 border-border; }
 .prose-krinea code { @apply rounded bg-muted px-1.5 py-0.5 font-mono text-[13px]; }
 .prose-krinea table { @apply mt-4 w-full border-collapse text-sm; }

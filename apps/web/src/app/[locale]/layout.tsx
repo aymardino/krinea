@@ -4,6 +4,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import { Providers } from "@/lib/providers";
+import { THEME_SCRIPT } from "@/lib/theme-script";
 import { SITE_URL, localePath } from "@/lib/site";
 import "../globals.css";
 
@@ -44,6 +45,9 @@ export default async function LocaleLayout({
   setRequestLocale(locale);
   return (
     <html lang={locale} className="h-full" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <NextIntlClientProvider>
           <Providers>{children}</Providers>

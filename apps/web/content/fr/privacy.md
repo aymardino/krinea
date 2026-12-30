@@ -1,6 +1,6 @@
 *Version 0.1, en cours de relecture juridique*
 
-*Dernière mise à jour : 12 octobre 2026*
+*Dernière mise à jour : 30 décembre 2026*
 
 ## En bref
 
@@ -77,6 +77,8 @@ Krinea dépose trois cookies, tous nécessaires au fonctionnement du service :
 - un cookie qui mémorise la langue d'interface choisie (un an).
 
 Aucun cookie de mesure d'audience, de publicité ou de pistage. Ces cookies étant strictement nécessaires, aucun bandeau de consentement n'est requis.
+
+Le thème que vous choisissez (clair, sombre ou celui du système) est gardé dans le stockage local de votre navigateur. Il n'est jamais envoyé à nos serveurs.
 
 ## Où vos données sont hébergées et qui les traite
 

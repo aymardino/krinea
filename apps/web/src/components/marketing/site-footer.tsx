@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { KrineaWordmark } from "@/components/brand/logo";
 import { LanguageSwitch } from "@/components/marketing/site-header";
+import { ThemeSelect } from "@/components/theme-choice";
 import { APP_VERSION, REPO_URL, SUPPORT_URL } from "@/lib/site";
 
 type FooterLink = { label: string; href: string; external?: boolean };
@@ -46,7 +47,7 @@ export function SiteFooter() {
             <KrineaWordmark size={24} />
             <p className="text-sm text-ink-700">{c("tagline")}</p>
             <p className="max-w-xs text-[13px] leading-5 text-ink-500">{t("footer.independence")}</p>
-            <LanguageSwitch />
+            <div className="flex flex-wrap gap-2"><LanguageSwitch /><ThemeSelect /></div>
           </div>
           {groups.map((g) => (
             <div key={g.key}>

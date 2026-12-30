@@ -8,7 +8,7 @@ const badgeVariants = cva("inline-flex items-center rounded-full border px-2.5 p
       default: "border-transparent bg-primary text-primary-foreground",
       secondary: "border-transparent bg-muted text-foreground",
       outline: "text-foreground",
-      brand: "border-transparent bg-brand-100 text-brand-900 dark:bg-brand-900 dark:text-brand-100",
+      brand: "border-transparent bg-brand-100 text-brand-900",
       include: "border-transparent bg-include-bg text-include",
       maybe: "border-transparent bg-maybe-bg text-maybe",
       exclude: "border-transparent bg-exclude-bg text-exclude",

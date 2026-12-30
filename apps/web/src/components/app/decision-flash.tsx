@@ -14,7 +14,7 @@ export type FlashUndo = { label: string; hint: string; busy: boolean; run: () =>
 
 // White text on each: the green and the red of the decisions, an amber darker than that of
 // "maybe", on which white would be hard to read, and a dark grey for a decision taken back.
-const LOOK: { [k: string]: string } = { include: "bg-include", maybe: "bg-[#b45309]", exclude: "bg-exclude", undone: "bg-[#334155]" };
+const LOOK: { [k: string]: string } = { include: "bg-include-solid", maybe: "bg-[#b45309]", exclude: "bg-exclude-solid", undone: "bg-[#334155]" };
 // How long a message stays before it fades (globals.css, .decision-flash-out): the time to
 // reach its Undo when it has one (D-71), a moment otherwise.
 const SHOWN_MS = 1300;

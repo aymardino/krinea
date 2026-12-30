@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
  *  prefers-reduced-motion through the .frame-lift rule). */
 export function BrowserFrame({ url, actions, className, children }: { url: string; actions?: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
-    <div className={cn("frame-lift overflow-hidden rounded-xl border border-brand-200 bg-white shadow-[0_24px_48px_-24px_rgb(15_31_58/0.25)]", className)}>
+    <div className={cn("frame-lift overflow-hidden rounded-xl border border-brand-200 bg-card shadow-[0_24px_48px_-24px_rgb(15_31_58/0.25)]", className)}>
       <div className="flex h-8 items-center gap-3 border-b border-ink-200 bg-ink-50 px-3">
         <div className="flex shrink-0 gap-1.5" aria-hidden="true">
           <span className="size-2.5 rounded-full bg-ink-300" />
