@@ -683,6 +683,8 @@
         "model": "The model {model} is not available with this key (retired, or kept for older accounts). In the review settings, empty the “Screening model” field to use the default model, or enter another one.",
         "quota": "{provider} usage limit reached for this key (requests per minute or per day, tight on free plans). Try again later, or enable billing on your {provider} account.",
         "credit": "No credit left on the {provider} account of this key: top it up, then run again.",
+        "cut": "{model} reached its output limit before giving its answer. Run again; if it comes back, try another model in the “Screening model” field of the review settings.",
+        "refused": "The safeguards of {provider} declined to answer for some references. Running again will not help: decide them yourself, or try another model.",
         "output": "The model sent back no readable answer for some references. Running again usually works.",
         "other": "Something went wrong with {provider}. Its message is below."
       },

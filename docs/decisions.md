@@ -1513,3 +1513,24 @@ the home page are still those of the light theme. The bar of an installed app ke
 the header, which is the same in both themes. The numbers D-75 to D-81 belonged to an interface
 since withdrawn and are not used again. Undo: remove the control and the script; the tokens can
 stay.
+
+## D-83 · 2026-12-30 · decided · Claude gets room to think; a missing answer says why
+
+**Decision.** A Claude call allows 16,384 output tokens for the thinking on top of the answer's
+(1,024 for a screening suggestion, 8,192 to 16,384 for an extraction), as Gemini calls have
+allowed 8,192 since D-35, and it is streamed, since the SDK refuses a plain call with a limit
+that high. For screening, `claude-haiku-5-5` is asked for a low effort
+(`llm.CLAUDE_SCREENING_EFFORT`); no other model is sent the setting, as the older ones refuse it.
+The way a call ended is now read for the three providers: an answer cut off by the limit
+(`cut`) and one declined by the provider's safeguards (`refused`) have their own `error_kind`
+and their own words in the AI panel. A declined call is not made a second time.
+
+**Why.** Claude Haiku 5.5 thinks unless told otherwise, and its thinking counts against the
+limit. With 1,024 tokens for both, the thinking could take everything: the reply came back
+empty and the reviewer read "did not return valid JSON", with the advice to run again, about a
+paper that was perfectly readable.
+
+**Consequences.** The limit is a ceiling, not a cost: only the tokens written are billed. The
+low effort was chosen for a short, frequent task and was not measured against reviewers'
+decisions. `anthropic` 0.77 or later is needed. Undo: `CLAUDE_THINKING_TOKENS = 0` and an empty
+`CLAUDE_SCREENING_EFFORT` give the former requests back.

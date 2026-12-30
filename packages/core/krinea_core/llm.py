@@ -11,7 +11,8 @@ imports without them. Prompts that contain the marker "STUDY TEXT:" are split th
 part before is sent as a cacheable system prompt (cheaper on repeated calls).
 
 When a call fails, `error_kind` says what it means for the user (key refused, model not
-available, quota, credit...) and `retry_after` whether waiting would help.
+available, quota, credit, answer cut off or declined...) and `retry_after` whether waiting
+would help.
 """
 from __future__ import annotations
 
@@ -33,6 +34,13 @@ MARKER = "STUDY TEXT:"
 # under a small cap the call ends before the answer starts, with an empty reply, and a long
 # answer is cut off. The thinking gets this room on top of the answer's.
 GEMINI_THINKING_TOKENS = 8192
+# The same for the Claude models, which think by default since Haiku 5.5 and Sonnet 5. It is a
+# ceiling: only the tokens the model writes are billed.
+CLAUDE_THINKING_TOKENS = 16384
+# How much a Claude model thinks about one record to screen, for the models listed here only:
+# the older ones a review can name (Haiku 4.5...) refuse the setting. The others keep their own
+# default, as every model does for extraction.
+CLAUDE_SCREENING_EFFORT = {"claude-haiku-5-5": "low"}
 # The largest answer the DeepSeek models are asked for.
 DEEPSEEK_MAX_OUTPUT_TOKENS = 8192
 
@@ -48,7 +56,24 @@ class Usage:
 
 
 class LLMError(RuntimeError):
-    pass
+    """`kind` is what `error_kind` answers for it, when the call knows: "cut" (the output limit
+    was reached before the answer) or "refused" (the provider's safeguards declined)."""
+
+    def __init__(self, message: str, kind: str = ""):
+        super().__init__(message)
+        self.kind = kind
+
+
+# Why a call ended, where it explains a missing answer: the providers' own words for it, brought
+# to "cut" or "refused". A caller returns "" for every other ending.
+_CUT = ("max_tokens", "length")
+_REFUSED = ("refusal", "content_filter", "safety", "prohibited_content", "blocklist", "spii", "recitation")
+
+
+def _ending(reason) -> str:
+    """Anthropic's stop_reason, OpenAI's and Google's finish_reason -> "cut", "refused" or ""."""
+    word = str(getattr(reason, "value", reason) or "").lower()
+    return "cut" if word in _CUT else "refused" if word in _REFUSED else ""
 
 
 def parse_json(raw: str) -> dict:
@@ -81,24 +106,28 @@ def _split(prompt: str) -> tuple[str, str]:
     return "", prompt
 
 
-def _call_claude(prompt: str, api_key: str, model: str, max_tokens: int) -> tuple[str, Usage]:
+def _call_claude(prompt: str, api_key: str, model: str, max_tokens: int, purpose: str) -> tuple[str, Usage, str]:
     from anthropic import Anthropic
     client = Anthropic(api_key=api_key)
     system, user = _split(prompt)
-    kwargs = {"model": model, "max_tokens": max_tokens,
+    kwargs = {"model": model, "max_tokens": max_tokens + CLAUDE_THINKING_TOKENS,
               "messages": [{"role": "user", "content": user}]}
     if system:
         kwargs["system"] = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
-    resp = client.messages.create(**kwargs)
+    if purpose == "screening" and model in CLAUDE_SCREENING_EFFORT:
+        kwargs["output_config"] = {"effort": CLAUDE_SCREENING_EFFORT[model]}
+    # Streamed, because the SDK refuses a plain call that allows this many tokens.
+    with client.messages.stream(**kwargs) as stream:
+        resp = stream.get_final_message()
     text = "".join(getattr(b, "text", "") for b in resp.content)
     u = getattr(resp, "usage", None)
     usage = Usage(int(getattr(u, "input_tokens", 0) or 0) + int(getattr(u, "cache_read_input_tokens", 0) or 0)
                   + int(getattr(u, "cache_creation_input_tokens", 0) or 0),
                   int(getattr(u, "output_tokens", 0) or 0))
-    return text, usage
+    return text, usage, _ending(getattr(resp, "stop_reason", ""))
 
 
-def _call_gemini(prompt: str, api_key: str, model: str, max_tokens: int) -> tuple[str, Usage]:
+def _call_gemini(prompt: str, api_key: str, model: str, max_tokens: int, purpose: str) -> tuple[str, Usage, str]:
     from google import genai
     from google.genai import types
     # One client per call: the key goes with this request only, never into process-wide state,
@@ -110,10 +139,14 @@ def _call_gemini(prompt: str, api_key: str, model: str, max_tokens: int) -> tupl
     um = getattr(resp, "usage_metadata", None)
     usage = Usage(int(getattr(um, "prompt_token_count", 0) or 0),          # thinking is billed as output
                   int(getattr(um, "candidates_token_count", 0) or 0) + int(getattr(um, "thoughts_token_count", 0) or 0))
-    return resp.text or "", usage
+    # A prompt blocked before any answer has no candidate, only the reason of the block.
+    candidates = getattr(resp, "candidates", None) or []
+    blocked = getattr(getattr(resp, "prompt_feedback", None), "block_reason", None)
+    ending = _ending(getattr(candidates[0], "finish_reason", "")) if candidates else "refused" if blocked else ""
+    return resp.text or "", usage, ending
 
 
-def _call_deepseek(prompt: str, api_key: str, model: str, max_tokens: int) -> tuple[str, Usage]:
+def _call_deepseek(prompt: str, api_key: str, model: str, max_tokens: int, purpose: str) -> tuple[str, Usage, str]:
     from openai import OpenAI
     client = OpenAI(api_key=api_key, base_url="https://api.deepseek.com")
     system, user = _split(prompt)
@@ -123,7 +156,8 @@ def _call_deepseek(prompt: str, api_key: str, model: str, max_tokens: int) -> tu
                                           response_format={"type": "json_object"})
     u = getattr(resp, "usage", None)
     usage = Usage(int(getattr(u, "prompt_tokens", 0) or 0), int(getattr(u, "completion_tokens", 0) or 0))
-    return resp.choices[0].message.content or "", usage
+    choice = resp.choices[0]
+    return choice.message.content or "", usage, _ending(getattr(choice, "finish_reason", ""))
 
 
 _CALLERS = {"claude": _call_claude, "gemini": _call_gemini, "deepseek": _call_deepseek}
@@ -131,7 +165,9 @@ _CALLERS = {"claude": _call_claude, "gemini": _call_gemini, "deepseek": _call_de
 
 def call_json(prompt: str, provider: str, api_key: str, model: str | None = None,
               purpose: str = "screening", max_tokens: int = 8192, max_retries: int = 1) -> tuple[dict, Usage]:
-    """Call the provider and return (parsed JSON, usage summed over retries)."""
+    """Call the provider and return (parsed JSON, usage summed over retries). `max_tokens` is the
+    room for the answer; the models that think get theirs on top. A call the provider's
+    safeguards declined is not made again: the same text would be declined again."""
     if provider not in _CALLERS:
         raise LLMError(f"Unknown provider {provider!r}; use one of {', '.join(PROVIDERS)}")
     if not api_key:
@@ -139,14 +175,19 @@ def call_json(prompt: str, provider: str, api_key: str, model: str | None = None
     model = model or DEFAULT_MODELS[purpose][provider]
     total = Usage()
     last_err: Exception | None = None
+    ending = ""
     for _ in range(max_retries + 1):
-        text, usage = _CALLERS[provider](prompt, api_key, model, max_tokens)
+        text, usage, ending = _CALLERS[provider](prompt, api_key, model, max_tokens, purpose)
         total.input_tokens += usage.input_tokens
         total.output_tokens += usage.output_tokens
+        if ending == "refused":
+            raise LLMError(f"{provider}/{model} declined to answer (safeguards of the provider)", "refused")
         try:
             return parse_json(text), total
         except json.JSONDecodeError as e:
             last_err = e
+    if ending == "cut":
+        raise LLMError(f"{provider}/{model} reached its output limit before the end of its answer", "cut")
     raise LLMError(f"{provider}/{model} did not return valid JSON: {last_err}")
 
 
@@ -157,9 +198,13 @@ _GONE_WORDS = ("not found", "no longer", "not available", "unavailable", "not su
 def error_kind(e: BaseException) -> str:
     """What a failed provider call means for the user, so that the application can say what to
     do: "key" (the key is refused), "model" (unknown, retired, or not open to this key), "quota"
-    (a rate or usage limit), "credit" (no balance left), "output" (no usable answer) or "other".
+    (a rate or usage limit), "credit" (no balance left), "cut" (the output limit was reached
+    before the answer), "refused" (declined by the provider's safeguards), "output" (no usable
+    answer) or "other".
     Read from the HTTP status the SDKs carry (`status_code` for Anthropic and OpenAI, `code` for
     Google) and from the provider's message."""
+    if isinstance(e, LLMError) and e.kind:
+        return e.kind
     code = next((c for c in (getattr(e, "status_code", None), getattr(e, "code", None))
                  if isinstance(c, int) and not isinstance(c, bool)), None)
     text = str(e).lower()
