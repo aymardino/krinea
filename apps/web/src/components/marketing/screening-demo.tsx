@@ -121,13 +121,13 @@ export function ScreeningDemo({ url }: { url: string }) {
     cn(
       buttonVariants({ variant: d }),
       "demo-decision pointer-events-none select-none",
-      d === "maybe" && !(decided && rec.decision === d) && "text-amber-700",
-      decided && rec.decision === d && d === "include" && "border-include bg-include text-white",
-      decided && rec.decision === d && d === "exclude" && "border-exclude bg-exclude text-white",
+      d === "maybe" && !(decided && rec.decision === d) && "text-maybe-ink",
+      decided && rec.decision === d && d === "include" && "border-include-solid bg-include-solid text-white",
+      decided && rec.decision === d && d === "exclude" && "border-exclude-solid bg-exclude-solid text-white",
       decided && rec.decision === d && d === "maybe" && "border-amber-700 bg-amber-700 text-white",
     );
   const kbdClass = (k: string) =>
-    cn("demo-kbd", pressed && rec.key === k && "border-ink-950 bg-ink-950 text-white", decided && rec.key === k && "border-white/40 bg-white/20 text-white");
+    cn("demo-kbd", pressed && rec.key === k && "border-ink-950 bg-ink-950 text-background", decided && rec.key === k && "border-white/40 bg-white/20 text-white");
 
   return (
     <div ref={frameRef}>

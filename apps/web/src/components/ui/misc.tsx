@@ -28,7 +28,7 @@ export function Avatar({ name, className }: { name: string; className?: string }
   const initials = name.split(/[\s@]+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "?";
   return (
     <AvatarPrimitive.Root className={cn("relative flex h-8 w-8 shrink-0 overflow-hidden rounded-full", className)}>
-      <AvatarPrimitive.Fallback className="flex h-full w-full items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-900 dark:bg-brand-900 dark:text-brand-100">{initials}</AvatarPrimitive.Fallback>
+      <AvatarPrimitive.Fallback className="flex h-full w-full items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-900">{initials}</AvatarPrimitive.Fallback>
     </AvatarPrimitive.Root>
   );
 }
@@ -57,7 +57,7 @@ export function Stat({ label, value, hint, tone, bare, className }: { label: str
   return (
     <div className={cn("bg-card px-4 py-3.5", bare ? "min-w-40 flex-1" : "rounded-lg border border-border", className)}>
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className={cn("mt-1.5 font-display text-2xl font-semibold leading-none tabular-nums", tone === "include" && "text-include", tone === "maybe" && "text-maybe", tone === "exclude" && "text-exclude", tone === "conflict" && "text-conflict", tone === "brand" && "text-brand-700 dark:text-brand-300")}>{value}</p>
+      <p className={cn("mt-1.5 font-display text-2xl font-semibold leading-none tabular-nums", tone === "include" && "text-include", tone === "maybe" && "text-maybe", tone === "exclude" && "text-exclude", tone === "conflict" && "text-conflict", tone === "brand" && "text-brand-700")}>{value}</p>
       {hint && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );

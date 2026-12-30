@@ -81,7 +81,7 @@ function Landing() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ORG_LD) }} />
 
       {/* Hero: text left, the live screening demo right, bleeding to the viewport edge from lg. */}
-      <section id="top" className="overflow-x-clip bg-white">
+      <section id="top" className="overflow-x-clip bg-background">
         <div className="container-site grid gap-10 pb-16 pt-12 lg:grid-cols-12 lg:items-start lg:gap-10 lg:pb-24 lg:pt-16 xl:gap-12">
           <div className="max-w-[640px] lg:col-span-5 lg:pt-6">
             <h1 className="hero-in font-display text-balance text-4xl font-semibold leading-[1.06] tracking-[-0.025em] text-ink-950 sm:text-[44px] xl:text-[48px] 2xl:text-[52px]">{t("hero.title")}</h1>
@@ -104,7 +104,7 @@ function Landing() {
       </section>
 
       {/* Facts strip: the rhythm of a logo row, filled with checkable facts. */}
-      <section id="facts" className="bg-white">
+      <section id="facts" className="bg-background">
         <div className="container-site border-b border-ink-200 border-t-ink-300 border-t py-6">
           <Reveal as="dl" className="grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
             {FACT_KEYS.map((k) => (
@@ -120,7 +120,7 @@ function Landing() {
       </section>
 
       {/* The product tour: forty seconds of the real screens, silent, one file per language. */}
-      <section id="video" className="scroll-mt-16 bg-white py-14 md:py-20 lg:py-24 2xl:py-28">
+      <section id="video" className="scroll-mt-16 bg-background py-14 md:py-20 lg:py-24 2xl:py-28">
         <div className="container-site">
           <Reveal className="max-w-[640px]">
             <p className="text-[13px] font-semibold uppercase tracking-[0.06em] text-brand-700">{t("video.kicker")}</p>
@@ -147,7 +147,7 @@ function Landing() {
       </section>
 
       {/* Photograph band: breathing space between the product and the people. */}
-      <section className="bg-white">
+      <section className="bg-background">
         <Photo slug="library-laptop" alt={t("photoBand.alt")} sizes="100vw" width={1280} height={853} position="50% 45%" className="h-60 w-full md:h-80 lg:h-[420px]" />
         <div className="container-site pt-3">
           <Reveal as="p" className="text-[13px] leading-5 text-ink-500">{t("photoBand.caption")}</Reveal>
@@ -155,7 +155,7 @@ function Landing() {
       </section>
 
       {/* Origin story, in the maintainer's own words. */}
-      <section id="story" className="bg-white py-14 md:py-20 lg:py-24 2xl:py-28">
+      <section id="story" className="bg-background py-14 md:py-20 lg:py-24 2xl:py-28">
         <div className="container-site grid gap-10 lg:grid-cols-12">
           <Reveal className="lg:col-span-5">
             <h2 className={h2}>{t("story.title")}</h2>
@@ -169,7 +169,7 @@ function Landing() {
       </section>
 
       {/* Two reviewers: the one section that shows two people working together. */}
-      <section id="two-reviewers" className="bg-white">
+      <section id="two-reviewers" className="bg-background">
         <div className="container-site border-t border-ink-200 py-14 md:py-20 lg:py-24 2xl:py-28">
           <div className="grid gap-10 lg:grid-cols-12 lg:items-center xl:gap-16">
             <Reveal as="figure" className="lg:col-span-6">
@@ -191,7 +191,7 @@ function Landing() {
       </section>
 
       {/* Principles: plain text cells with hairlines, no icons, no cards. */}
-      <section id="principles" className="bg-white">
+      <section id="principles" className="bg-background">
         <div className="container-site border-t border-ink-200 py-14 md:py-20 lg:py-24 2xl:py-28">
           <Reveal>
             <h2 className={h2}>{t("principles.title")}</h2>
@@ -229,7 +229,7 @@ function Landing() {
       </section>
 
       {/* Questions people ask first. */}
-      <section id="faq" className="bg-white py-14 md:py-20 lg:py-24 2xl:py-28">
+      <section id="faq" className="bg-background py-14 md:py-20 lg:py-24 2xl:py-28">
         <div className="container-site grid gap-10 lg:grid-cols-12">
           <Reveal className="lg:col-span-4">
             <h2 className={h2}>{t("faq.title")}</h2>
@@ -259,7 +259,7 @@ function Landing() {
               <Button size="lg" variant="outline" asChild><a href={`${REPO_URL}#readme`} target="_blank" rel="noreferrer">{t("closing.secondary")}</a></Button>
             </div>
           </div>
-          <aside id="support" className="reveal-item scroll-mt-16 rounded-2xl border border-ink-200 bg-white p-6 shadow-[0_24px_60px_-30px_rgba(23,23,22,0.18)] lg:col-span-4 lg:col-start-9">
+          <aside id="support" className="reveal-item scroll-mt-16 rounded-2xl border border-ink-200 bg-card p-6 shadow-[0_24px_60px_-30px_rgba(23,23,22,0.18)] lg:col-span-4 lg:col-start-9">
             <h2 className="text-lg font-semibold text-ink-950">{support("title")}</h2>
             <p className="mt-2 text-[15px] leading-relaxed text-ink-700">{support("text")}</p>
             <Button variant="outline" className="mt-5" asChild>

@@ -19,6 +19,8 @@ Ce guide suit une revue du premier import jusqu'au diagramme PRISMA. Chaque sect
 
 **Sur téléphone.** Les onglets d'une revue sont en bas de l'écran, les moins utilisés derrière **Plus**. Krinea peut aussi s'installer : ouvrez le menu du compte (vos initiales, en haut à droite) et choisissez **Installer l'application**. Elle s'ouvre ensuite depuis sa propre icône, comme une autre application. Une connexion reste nécessaire.
 
+**Thème sombre.** Le menu du compte propose **Clair**, **Sombre** ou **Système**, qui suit le réglage de votre appareil. Sur le site public, le même choix est en bas des pages. Il est retenu sur cet appareil. Les PDF, le diagramme PRISMA et les pages imprimées restent sur fond blanc.
+
 ## 1. Importer vos recherches (onglet Données)
 
 Cliquez sur **Ajouter des résultats de recherche** et déposez vos exports : RIS, BibTeX, PubMed (`.nbib`), Web of Science (`.txt`), CSV, TSV ou Excel. Indiquer la base source (Scopus, PubMed…) est facultatif ; PRISMA compte les notices de chaque source.

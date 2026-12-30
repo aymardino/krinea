@@ -52,6 +52,13 @@
     "app": "Open the app",
     "about": "About",
     "menu": "Menu",
+    "theme": {
+      "label": "Theme",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System",
+      "long": { "light": "Light theme", "dark": "Dark theme", "system": "System theme" }
+    },
     "install": {
       "action": "Install the app",
       "title": "Install Krinea",

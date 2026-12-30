@@ -1488,3 +1488,28 @@ language, so the cookie that remembers it now lasts a year instead of ending wit
 Undo: `useNarrow()` answering false gives the former content back, and the title and tabs of
 the review layout are shown at every width again in place of `BottomNav`; the manifest and the
 menu entry go on their own.
+
+## D-82 · 2026-12-30 · decided · A dark theme, chosen by the reader
+
+**Decision.** The dark tokens that D-18 asked for and D-20 left without a control are finished
+and can be chosen: light, dark, or as the system is. The control is in the account menu of the
+application and, on the public site, at the foot of the pages and in the menu of a phone. The
+choice is kept in `localStorage` (`krinea-theme`) and never sent; a short script in the head puts
+the class `dark` on the root before the first paint, so that a dark page does not flash white.
+Without a choice the page is light, whatever the system says. In the dark theme the two ramps
+(`brand`, `ink`) run the other way round, so that a class such as `text-brand-700` or
+`bg-brand-50` means the same thing in both, and the `dark:` variants of the components are gone.
+What carries white text (the bar of the application, the counters, the decision just taken) has
+tokens of its own, ending in `-solid`. Paper stays white: the PDF viewers, the PRISMA diagram,
+and any page printed, whatever the theme.
+
+**Why.** Screening means hours in front of the same page. Forced on as they were, the old tokens
+left 675 texts under the WCAG AA contrast in 28 views (21 pages on a computer, 7 on a phone).
+
+**Consequences.** The light theme keeps its colours: the same 28 views were compared pixel by
+pixel, and only the new control differs. A new surface takes `bg-card` or `bg-background`, not
+`bg-white`, and a fill under white text takes a `-solid` token. The screenshots and the video of
+the home page are still those of the light theme. The bar of an installed app keeps the blue of
+the header, which is the same in both themes. The numbers D-75 to D-81 belonged to an interface
+since withdrawn and are not used again. Undo: remove the control and the script; the tokens can
+stay.

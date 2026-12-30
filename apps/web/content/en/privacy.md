@@ -1,6 +1,6 @@
 *Version 0.1, under legal review*
 
-*Last updated: 12 October 2026*
+*Last updated: 30 December 2026*
 
 ## In short
 
@@ -77,6 +77,8 @@ Krinea uses three cookies, all necessary for the service to work:
 - a cookie that remembers your chosen interface language (one year).
 
 No analytics, no advertising, no tracking cookies. Because every cookie is strictly necessary, no cookie banner is needed.
+
+The theme you choose (light, dark or that of your system) is kept in the local storage of your browser. It is never sent to our servers.
 
 ## Where data is hosted and who processes it
 

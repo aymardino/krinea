@@ -57,7 +57,7 @@ export default function ReviewLayout({ children, params }: { children: React.Rea
                       className={cn("inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 font-medium transition-colors", active ? "border-brand-600 text-foreground" : "border-transparent text-muted-foreground hover:border-ink-300 hover:text-foreground")}>
                   {tab.label}
                   {typeof tab.n === "number" && tab.n > 0 && (
-                    <span className={cn("rounded-md px-1.5 py-px text-[11px] font-medium tabular-nums", active ? "bg-brand-100 text-brand-900 dark:bg-brand-900 dark:text-brand-100" : "bg-muted text-muted-foreground")}>{formatNumber(tab.n, locale)}</span>
+                    <span className={cn("rounded-md px-1.5 py-px text-[11px] font-medium tabular-nums", active ? "bg-brand-100 text-brand-900" : "bg-muted text-muted-foreground")}>{formatNumber(tab.n, locale)}</span>
                   )}
                 </Link>
               );

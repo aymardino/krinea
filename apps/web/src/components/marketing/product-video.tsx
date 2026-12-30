@@ -42,10 +42,10 @@ export function ProductVideo({ className }: { className?: string }) {
 
   return (
     <figure className={className}>
-      <div className="relative overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-[0_24px_60px_-30px_rgba(23,23,22,0.28)]">
+      <div className="relative overflow-hidden rounded-2xl border border-ink-200 bg-card shadow-[0_24px_60px_-30px_rgba(23,23,22,0.28)]">
         <video
           ref={ref}
-          className="block aspect-video w-full bg-white"
+          className="block aspect-video w-full bg-card"
           poster={`${base}-poster.jpg`}
           muted
           loop
@@ -64,7 +64,7 @@ export function ProductVideo({ className }: { className?: string }) {
           onClick={toggle}
           aria-label={playing ? t("pause") : t("play")}
           className={cn(
-            "absolute bottom-4 left-4 inline-flex h-10 items-center gap-2 rounded-full border border-ink-200 bg-white/95 pl-3 pr-4 text-sm font-medium text-ink-950 shadow-sm backdrop-blur transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2",
+            "absolute bottom-4 left-4 inline-flex h-10 items-center gap-2 rounded-full border border-ink-200 bg-card/95 pl-3 pr-4 text-sm font-medium text-ink-950 shadow-sm backdrop-blur transition-colors hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2",
           )}
         >
           {playing ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4" aria-hidden="true" />}

@@ -94,7 +94,7 @@ export default function ExportsPage() {
   const fold = (n: number, content: React.ReactNode) => (narrow ? (
     <details className="group rounded-md border border-border">
       <summary className="flex h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
-        <span className="flex-1">{t("filter")}{n > 0 && <span className="ml-2 rounded-full bg-brand-600 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">{n}</span>}</span>
+        <span className="flex-1">{t("filter")}{n > 0 && <span className="ml-2 rounded-full bg-brand-solid px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">{n}</span>}</span>
         <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
       </summary>
       <div className="grid gap-4 border-t border-border p-3 sm:grid-cols-2">{content}</div>

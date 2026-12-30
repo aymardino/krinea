@@ -7,6 +7,7 @@ import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { KrineaWordmark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { ThemeSelect } from "@/components/theme-choice";
 import { useMe } from "@/lib/auth";
 import { REPO_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -55,7 +56,7 @@ export function SiteHeader() {
     <Button asChild><Link href="/sign-up"><span className="sm:hidden">{c("signUp")}</span><span className="hidden sm:inline">{m("primary")}</span></Link></Button>
   );
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-white/90 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
       <div className="flex h-16 items-center px-4 sm:px-6 lg:px-8 xl:h-[72px]">
         <Link href="/" className="flex shrink-0 items-center" aria-label="Krinea"><KrineaWordmark /></Link>
         <nav className="ml-10 hidden items-center gap-8 text-[15px] font-medium text-ink-700 md:flex" aria-label="Main">
@@ -84,7 +85,7 @@ export function SiteHeader() {
             <a href={REPO_URL} target="_blank" rel="noreferrer" className="rounded-md px-2 py-2 text-ink-500 hover:bg-muted">{t("github")}</a>
           </nav>
           <div className="mt-3 flex flex-col gap-2 border-t border-border pt-4">
-            <LanguageSwitch />
+            <div className="flex flex-wrap gap-2"><LanguageSwitch /><ThemeSelect /></div>
             {me ? (
               <Button asChild><Link href="/app" onClick={() => setOpen(false)}>{t("app")}</Link></Button>
             ) : (

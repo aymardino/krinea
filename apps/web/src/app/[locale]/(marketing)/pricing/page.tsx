@@ -27,14 +27,14 @@ function Pricing() {
   const faq = FAQ_KEYS.map((k) => ({ key: k, q: m(`faq.items.${k}.q`), a: m(`faq.items.${k}.a`) }));
   return (
     <>
-      <section className="bg-white">
+      <section className="bg-background">
         <div className="container-site py-14 md:py-20 lg:py-24">
           <div className="max-w-[36rem]">
             <h1 className="hero-in font-display max-w-[20ch] text-balance text-[32px] font-semibold leading-[1.08] tracking-[-0.025em] text-ink-950 md:text-[40px] lg:text-[44px]">{t("title")}</h1>
             <p className="hero-in mt-5 text-[17px] leading-[1.5] text-ink-700 md:text-[19px] lg:text-xl [animation-delay:70ms]">{t("subtitle")}</p>
           </div>
 
-          <div className="mt-12 grid divide-y divide-border rounded-2xl border border-border bg-white md:grid-cols-3 md:divide-x md:divide-y-0">
+          <div className="mt-12 grid divide-y divide-border rounded-2xl border border-border bg-card md:grid-cols-3 md:divide-x md:divide-y-0">
             {PLANS.map((p) => {
               const available = p === "free";
               return (
@@ -81,7 +81,7 @@ function Pricing() {
             <aside id="support" className="mt-8 scroll-mt-16 rounded-2xl border border-ink-200 bg-brand-50 p-6 lg:col-span-4 lg:col-start-9 lg:mt-0">
               <h2 className="text-lg font-semibold text-ink-950">{t("support.title")}</h2>
               <p className="mt-2 text-[15px] leading-relaxed text-ink-700">{t("support.text")}</p>
-              <Button variant="outline" className="mt-5 bg-white" asChild>
+              <Button variant="outline" className="mt-5 bg-card" asChild>
                 <a href={SUPPORT_URL} target="_blank" rel="noreferrer noopener"><Coffee />{t("support.cta")}</a>
               </Button>
               <p className="mt-3 text-[13px] leading-5 text-ink-500">{t("support.note")}</p>
@@ -90,7 +90,7 @@ function Pricing() {
         </div>
       </section>
 
-      <section id="faq" className="bg-white">
+      <section id="faq" className="bg-background">
         <div className="container-site grid gap-10 border-t border-ink-200 py-14 md:py-20 lg:grid-cols-12 lg:py-24">
           <div className="lg:col-span-4">
             <h2 className={h2}>{t("faqTitle")}</h2>

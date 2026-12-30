@@ -6,6 +6,11 @@ Zenodo with its own DOI.
 
 ## [Unreleased]
 
+- **Dark theme.** Krinea can be read on a dark ground: **Light**, **Dark** or
+  **System** in the account menu, and at the foot of the public pages. The
+  choice stays on the device. The light theme remains the one shown until
+  another is chosen, and looks as it did. PDFs, the PRISMA diagram and printed
+  pages stay on white.
 - **On a phone.** Krinea is laid out as an app: the title of the review in the
   bar at the top and its tabs at the bottom of the window. The files and the
   records of the Data page are short rows instead of wide tables, and the
