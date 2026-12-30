@@ -94,3 +94,78 @@ def test_gemini_call_uses_its_own_client_and_leaves_room_for_thinking(monkeypatc
 def test_no_default_model_is_one_google_closed_to_new_projects():
     for purpose in ("screening", "extraction"):
         assert not llm.DEFAULT_MODELS[purpose]["gemini"].startswith(("gemini-2.", "gemini-1."))
+
+
+def fake_claude(monkeypatch, replies):
+    """A stand-in for the Anthropic client: `replies` are (blocks, stop_reason), one a call.
+    Returns the list the requests are added to."""
+    import anthropic
+    seen = []
+
+    class Stream:
+        def __init__(self, blocks, stop_reason):
+            usage = SimpleNamespace(input_tokens=100, output_tokens=50)
+            self.message = SimpleNamespace(content=blocks, stop_reason=stop_reason, usage=usage)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            pass
+
+        def get_final_message(self):
+            return self.message
+
+    class Client:
+        def __init__(self, *, api_key):
+            self.messages = self
+
+        def stream(self, **kwargs):
+            seen.append(kwargs)
+            return Stream(*replies.pop(0))
+
+    monkeypatch.setattr(anthropic, "Anthropic", Client)
+    return seen
+
+
+THINKING = SimpleNamespace(type="thinking", thinking="", signature="x")
+TEXT = SimpleNamespace(type="text", text='{"decision": "include"}')
+
+
+@pytest.mark.parametrize("model, purpose, effort", [
+    ("claude-haiku-5-5", "screening", {"effort": "high"}),
+    ("claude-haiku-5-5", "extraction", None),
+    ("claude-haiku-4-5", "screening", None),              # refuses the setting
+    ("claude-sonnet-5-5", "screening", None),
+])
+def test_claude_has_room_to_think_before_it_answers(monkeypatch, model, purpose, effort):
+    seen = fake_claude(monkeypatch, [([THINKING, TEXT], "end_turn")])
+    data, usage = llm.call_json("Criteria STUDY TEXT: a study", "claude", "k", model, purpose=purpose, max_tokens=1024)
+    assert data == {"decision": "include"} and usage.total == 150
+    assert seen[0]["max_tokens"] == 1024 + llm.CLAUDE_THINKING_TOKENS     # 1024 went on the thinking alone (D-83)
+    assert seen[0].get("output_config") == effort
+
+
+def test_an_answer_that_never_came_says_why(monkeypatch):
+    # The limit reached while thinking: tried again, then reported as such.
+    seen = fake_claude(monkeypatch, [([THINKING], "max_tokens")] * 2)
+    with pytest.raises(llm.LLMError, match="output limit") as e:
+        llm.call_json("p", "claude", "k")
+    assert llm.error_kind(e.value) == "cut" and len(seen) == 2
+    # Declined: not tried again, and what was written before is not taken for an answer.
+    seen = fake_claude(monkeypatch, [([TEXT], "refusal")])
+    with pytest.raises(llm.LLMError, match="declined") as e:
+        llm.call_json("p", "claude", "k")
+    assert llm.error_kind(e.value) == "refused" and len(seen) == 1
+    # Text that is no JSON stays "output".
+    fake_claude(monkeypatch, [([SimpleNamespace(type="text", text="I would include it.")], "end_turn")] * 2)
+    with pytest.raises(llm.LLMError, match="valid JSON") as e:
+        llm.call_json("p", "claude", "k")
+    assert llm.error_kind(e.value) == "output"
+
+
+def test_endings_are_read_in_the_words_of_each_provider():
+    from google.genai import types
+    assert llm._ending(types.FinishReason.MAX_TOKENS) == llm._ending("length") == "cut"
+    assert llm._ending(types.FinishReason.SAFETY) == llm._ending("content_filter") == "refused"
+    assert llm._ending(types.FinishReason.STOP) == llm._ending("stop") == llm._ending(None) == ""
