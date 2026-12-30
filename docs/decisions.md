@@ -1536,7 +1536,7 @@ and its price: a run is slower and writes more tokens. It was not measured again
 decisions. Haiku stays the default for screening. `anthropic` 0.77 or later is needed. Undo: `CLAUDE_THINKING_TOKENS = 0` and an empty
 `CLAUDE_SCREENING_EFFORT` give the former requests back.
 
-## D-84 · 2026-12-30 · decided · At full text the AI settles; "maybe" names what is missing
+## D-84 · 2026-12-30 · withdrawn · At full text the AI settles; "maybe" names what is missing
 
 **Decision.** The screening prompt of the full-text stage no longer repeats the caution of the
 title and abstract stage. It asks for include or exclude after each criterion is checked against
@@ -1585,3 +1585,16 @@ the memory of the server (D-56). Past about 100,000 tokens, Haiku 5.5 costs five
 token. Scans without a text layer are still left aside (D-44), although these models could read
 them. The Streamlit edition still sends text. The privacy policy, the terms and the security page
 name the file. Undo: empty `llm.PDF_PROVIDERS`.
+
+## D-87 · 2026-12-30 · decided · At full text the AI may doubt, and says why
+
+**Decision.** Replaces D-84. At full text the AI answers include or exclude only when the text
+clearly supports it; when it is not sure it answers "maybe", and the rationale names the criterion
+in doubt and why: what the text does not report, or what can be read either way.
+
+**Why.** D-84 pressed the AI to settle. A reviewer who leans on a suggestion pays more for a wrong
+include or exclude, stated with confidence, than for a doubt to settle in the PDF. What was wrong
+with the former "maybe" was that it did not say what the doubt was about.
+
+**Consequences.** More "maybe" than under D-84. Suggestions already saved stay as they are until
+they are asked for again. Undo: the sentence for the full text in `build_screening_prompt`.
