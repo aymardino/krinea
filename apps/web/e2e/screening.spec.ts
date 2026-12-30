@@ -222,3 +222,27 @@ test.describe("drag", () => {
     expect(await decisionOf(page.request, s.rid, s.ids[0])).toBe("");
   });
 });
+
+test("the list goes down to the bottom of the window wherever the page is scrolled", async ({ page }) => {
+  const more = Array.from({ length: 40 }, (_, i) => `TY  - JOUR\nAU  - Other${i}, B.\nTI  - Reference ${i} of a longer list\nPY  - 2020\nAB  - ${"A long abstract to scroll. ".repeat(60)}\nER  - \n`).join("\n");
+  const imported = await page.request.post(`/api/reviews/${s.rid}/imports`, {
+    multipart: { files: { name: "more.ris", mimeType: "text/plain", buffer: Buffer.from(more) }, source_db: "Scopus" },
+  });
+  expect(imported.ok(), await imported.text()).toBeTruthy();
+  // Tall, then the height a laptop leaves to a page.
+  for (const height of [900, 640]) {
+    await page.setViewportSize({ width: 1440, height });
+    await openScreening(page, s.rid);
+    await page.getByText("Reference 39 of a longer list").last().click();
+    const list = page.locator("aside").filter({ has: page.locator("ol") });
+    const next = list.getByRole("button", { name: L.next });
+    const left = () => list.evaluate((el) => Math.round(window.innerHeight - el.getBoundingClientRect().bottom));
+    // At the top of the page, on the way, and once the list is stuck under the header.
+    for (const y of [0, 80, 300]) {
+      await page.evaluate((to) => window.scrollTo(0, to), y);
+      await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(y);
+      await expect.poll(left).toBe(24);
+      await expect(next).toBeInViewport({ ratio: 1 });
+    }
+  }
+});

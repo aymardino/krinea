@@ -14,6 +14,7 @@ import { DecisionFlash, type Flash } from "@/components/app/decision-flash";
 import { AiCard, AiRunSummary, aiErrorKind, DEFAULT_PROVIDER, type AiRunResult } from "@/components/app/ai-card";
 import { JobProgress } from "@/components/app/job-progress";
 import { isLive, useJob } from "@/lib/use-job";
+import { followTop } from "@/lib/follow-top";
 import { useNarrow } from "@/lib/use-narrow";
 import { attachSwipe, type SwipeDecision, type SwipeHandle } from "@/lib/swipe-card";
 import { KeywordsCard } from "@/components/app/keywords-card";
@@ -669,11 +670,12 @@ export function ScreeningWorkbench({ stage }: { stage: Stage }) {
           </Sheet>
         </div>
       )}
-      {/* Queue: as tall as the window allows and never less than about five records, the page
-          scrolling instead when the window is short (zoomed in, small screen). It stays in view
-          under the app header while the page scrolls, when the window is tall enough to hold it.
+      {/* Queue: down to the bottom of the window wherever the page is scrolled, less the padding
+          of the page (1.5rem). It stays in view under the app header (4.5rem) while the page
+          scrolls, and grows as it gets there. In a window too short to hold it, it keeps the
+          height of about five records and goes with the page.
           Not on a phone, where it stood between the filters and the record to decide (D-74). */}
-      {!narrow && <aside className="flex max-h-[max(calc(100vh_-_17rem),28rem)] flex-col rounded-lg border border-border bg-card lg:self-start lg:[@media(min-height:34rem)]:sticky lg:[@media(min-height:34rem)]:top-[4.5rem]">
+      {!narrow && <aside ref={followTop} className="flex max-h-[28rem] flex-col rounded-lg border border-border bg-card lg:self-start lg:[@media(min-height:34rem)]:sticky lg:[@media(min-height:34rem)]:top-[4.5rem] lg:[@media(min-height:34rem)]:max-h-[max(calc(100dvh_-_max(var(--panel-top,15.5rem),4.5rem)_-_1.5rem),22rem)]">
         <div className="space-y-2 border-b border-border p-3">
           {pickedKeywords}
           {progress}

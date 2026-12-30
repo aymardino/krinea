@@ -25,6 +25,9 @@ Zenodo with its own DOI.
   room for both, for screening and extraction, and Haiku 5.5 thinks more about
   each record to screen. When no answer comes, the AI panel says whether it was
   cut off or declined by the provider.
+- **Screening.** On a computer, the list of references goes down to the bottom
+  of the window wherever the page is scrolled. It stopped well above it once
+  the page was scrolled, cutting the list short over an empty space.
 - **Dark theme.** Krinea can be read on a dark ground: **Light**, **Dark** or
   **System** in the account menu, and at the foot of the public pages. The
   choice stays on the device. The light theme remains the one shown until
