@@ -180,7 +180,7 @@ Un champ *doi* est rempli par Krinea avec le lien du DOI de la notice de l'étud
 
 ### Extraire et vérifier
 
-**Comment l'IA extrait.** L'IA lit le PDF de chaque étude une seule fois, avec tous ses champs ensemble, et renvoie chaque valeur avec une courte citation exacte du texte. Claude et Gemini lisent aussi les tableaux et les figures, jusqu'à 40 pages et 10 Mo ; au-delà, et avec DeepSeek, l'IA ne lit que le texte. Pour une valeur lue dans une figure, la citation nomme la figure : vérifiez-la sur le PDF, car une valeur lue sur un graphique est approximative. Une consigne peut donc faire référence à un autre champ par sa clé, par exemple « Volets touchés autres que main_strand » ; placez le champ cité en premier.
+**Comment l'IA extrait.** L'IA lit le PDF de chaque étude une seule fois, avec tous ses champs ensemble, et renvoie chaque valeur avec une courte citation exacte du texte. Une consigne peut donc faire référence à un autre champ par sa clé, par exemple « Volets touchés autres que main_strand » ; placez le champ cité en premier. Claude et Gemini lisent aussi les tableaux et les figures, jusqu'à 40 pages et 10 Mo ; au-delà, et avec DeepSeek, l'IA ne lit que le texte. Pour une valeur lue dans une figure, la citation nomme la figure : vérifiez-la sur le PDF, car une valeur lue sur un graphique est approximative.
 
 **Lancer l'IA.** **Extraire avec l'IA** traite les études affichées qui ont un PDF et pas encore de brouillon ; filtrez la liste pour en traiter moins. Les filtres par fichier, étiquette et statut acceptent plusieurs valeurs, comme au tri, et la liste peut suivre l'ordre d'import ou être classée par titre, année, premier auteur ou revue. Dans une étude ouverte, **Relancer l'IA** ne refait que celle-ci.
 

@@ -180,7 +180,7 @@ A *doi* field is filled in by Krinea with the link of the DOI of the study's cit
 
 ### Extracting and verifying
 
-**How the AI extracts.** The AI reads each study's PDF once, with all of its fields together, and returns each value with a short verbatim quote. Claude and Gemini read the tables and figures too, up to 40 pages and 10 MB; beyond, and with DeepSeek, the AI reads the text only. For a value read in a figure, the quote names the figure: check it on the PDF, as a value read off a chart is approximate. An instruction can therefore refer to another field by its key, for example "Strands touched other than main_strand"; place the field referred to first.
+**How the AI extracts.** The AI reads each study's PDF once, with all of its fields together, and returns each value with a short verbatim quote. An instruction can therefore refer to another field by its key, for example "Strands touched other than main_strand"; place the field referred to first. Claude and Gemini read the tables and figures too, up to 40 pages and 10 MB; beyond, and with DeepSeek, the AI reads the text only. For a value read in a figure, the quote names the figure: check it on the PDF, as a value read off a chart is approximate.
 
 **Running the AI.** **Extract with AI** runs on the studies shown that have a PDF and no draft yet; filter the list to run it on fewer. The file, label and status filters take several values, as in screening, and the list can be put in import order or ordered by title, year, first author or journal. In an open study, **Run AI again** redoes that one only.
 
