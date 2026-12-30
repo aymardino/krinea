@@ -94,7 +94,7 @@ La page a trois colonnes : la liste à gauche, la référence au centre, les pa
 - la liste des motifs d'exclusion ;
 - la notice : titre, résumé, mots-clés, etc.
 
-Au texte intégral, elle reçoit aussi le texte du PDF, jusqu'à 120 000 caractères ; pour un document plus long, le début et la fin. Elle ne reçoit jamais les mots-clés surlignés.
+Au texte intégral, elle reçoit aussi le texte du PDF, jusqu'à 300 000 caractères ; pour un document plus long, le début et la fin. Elle ne voit pas les figures. Elle ne reçoit jamais les mots-clés surlignés.
 
 **Une consigne pour un lancement.** Au-dessus du bouton, une zone reçoit ce que vous voulez dire à l'IA sur les références de ce lancement, en plus de la question et des critères : un cas limite à inclure, une précision sur la requête dont elles viennent. Elle est envoyée avec chaque référence du lancement et n'est pas gardée pour le suivant. Le panneau l'affiche sous le résultat de votre dernier passage, où **La reprendre** la remet dans la zone. 4 000 caractères au plus. Ce qui vaut pour toute la revue a sa place dans sa question et ses critères (**Paramètres**) : une consigne propre à une seule requête peut faire exclure une étude qu'une autre requête devrait garder.
 

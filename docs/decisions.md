@@ -1552,3 +1552,17 @@ the whole paper to read again.
 **Consequences.** Suggestions already saved stay as they are until they are asked for again. The
 AI reads the text of the PDF, not its images: what only a figure shows can still end in "maybe".
 Undo: give both stages the same sentence again in `build_screening_prompt`.
+
+## D-85 · 2026-12-30 · decided · Up to 300,000 characters of a PDF for a screening suggestion
+
+**Decision.** A full-text suggestion sends up to 300,000 characters of the PDF
+(`ai.MAX_FULL_TEXT`) instead of 120,000. A longer document still keeps its beginning (70 %) and
+its end. Extraction keeps its own limit, 800,000.
+
+**Why.** A long article, a review or a report could pass 120,000 characters and lose its middle,
+methods and results included, just where a criterion is checked.
+
+**Consequences.** Nothing changes for a paper under the old limit. A longer one costs more, in
+proportion to its text. The new limit aims to stay under 100,000 tokens, above which Claude Haiku
+5.5 is billed at five times its price a token. The figures are still not sent. Undo: put
+120,000 back.

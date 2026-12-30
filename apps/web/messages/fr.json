@@ -683,8 +683,8 @@
         "model": "Le modèle {model} n'est pas disponible avec cette clé (retiré, ou réservé aux comptes plus anciens). Dans les paramètres de la revue, videz le champ « Modèle de tri » pour utiliser le modèle par défaut, ou indiquez-en un autre.",
         "quota": "Limite d'utilisation de {provider} atteinte pour cette clé (requêtes par minute ou par jour, serrées en offre gratuite). Réessayez plus tard, ou activez la facturation sur votre compte {provider}.",
         "credit": "Plus de crédit sur le compte {provider} de cette clé : rechargez-le, puis relancez.",
-        "cut": "{model} a atteint sa limite de sortie avant de donner sa réponse. Relancez ; si cela se répète, essayez un autre modèle dans le champ « Modèle de tri » des paramètres de la revue.",
-        "refused": "Les filtres de sécurité de {provider} ont refusé de répondre pour certaines références. Relancer n'y changera rien : décidez-en vous-même, ou essayez un autre modèle.",
+        "cut": "{model} a atteint sa limite de sortie avant de donner sa réponse. Relancez ; si cela se répète, essayez un autre modèle dans le champ « Modèle de tri » des paramètres de la revue.",
+        "refused": "Les filtres de sécurité de {provider} ont refusé de répondre pour certaines références. Relancer n'y changera rien : décidez-en vous-même, ou essayez un autre modèle.",
         "output": "Le modèle n'a pas renvoyé de réponse lisible pour certaines références. Relancer suffit en général.",
         "other": "Une erreur est survenue chez {provider}. Son message est ci-dessous."
       },
