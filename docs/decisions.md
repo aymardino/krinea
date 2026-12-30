@@ -1535,3 +1535,20 @@ high effort (the model's own default is medium) puts the care of a suggestion be
 and its price: a run is slower and writes more tokens. It was not measured against reviewers'
 decisions. Haiku stays the default for screening. `anthropic` 0.77 or later is needed. Undo: `CLAUDE_THINKING_TOKENS = 0` and an empty
 `CLAUDE_SCREENING_EFFORT` give the former requests back.
+
+## D-84 · 2026-12-30 · decided · At full text the AI settles; "maybe" names what is missing
+
+**Decision.** The screening prompt of the full-text stage no longer repeats the caution of the
+title and abstract stage. It asks for include or exclude after each criterion is checked against
+the text, and keeps "maybe" for a deciding criterion that the text does not report, or that falls
+where the text is cut off or unreadable; the rationale then names the criterion and what is
+missing. A study is still never excluded only because information is missing. The prompt of the
+title and abstract stage is unchanged.
+
+**Why.** "Maybe" at title and abstract sends the study to the full text. At full text there is
+nothing further to read, so a "maybe" that does not say what is missing leaves the reviewer with
+the whole paper to read again.
+
+**Consequences.** Suggestions already saved stay as they are until they are asked for again. The
+AI reads the text of the PDF, not its images: what only a figure shows can still end in "maybe".
+Undo: give both stages the same sentence again in `build_screening_prompt`.

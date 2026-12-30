@@ -152,17 +152,26 @@ def build_screening_prompt(criteria: dict, record: dict, stage: str = "ta",
                            full_text: str = "", instructions: str = "") -> str:
     """What the AI is asked about one record: the question and the criteria of the review, the
     same whichever search found the record (D-61), then what the reviewer typed for this run,
-    if anything (D-66). Without instructions the prompt is what it was before they existed."""
+    if anything (D-66). Without instructions the prompt is what it was before they existed.
+    With the full text at hand, the AI is asked to settle: "maybe" is for a criterion the text
+    leaves open, which it has to name (D-84)."""
     c = criteria_with_defaults(criteria)
     reasons = " | ".join(c["exclusion_reasons"])
     what = ("its title and abstract" if stage == "ta" else "its full text")
+    unsure = ('When the text does not give enough information to decide, answer "maybe": never exclude a study '
+              'only because information is missing.')
     body = record_text(record)
     if stage == "ft" and full_text:
+        unsure = ('You have the full text: check each criterion against it, methods and results included, then answer '
+                  '"include" or "exclude". Answer "maybe" only when a criterion that decides the matter cannot be '
+                  'settled from the text, because the text does not report it or is cut off or unreadable there; the '
+                  'rationale then names that criterion and what is missing. Never exclude a study only because '
+                  'information is missing.')
         body += "\n\nFULL TEXT:\n" + full_text
     note = run_instructions(instructions)
     extra = ("\n\nADDITIONAL INSTRUCTIONS FROM THE REVIEWER FOR THIS RUN (they add to the question and the "
              f"criteria above; the answer keeps the format asked below):\n{note}") if note else ""
-    return f"""You are assisting a systematic review. Decide whether the study below should be INCLUDED based on {what}, strictly applying the criteria. When the text does not give enough information to decide, answer "maybe": never exclude a study only because information is missing.
+    return f"""You are assisting a systematic review. Decide whether the study below should be INCLUDED based on {what}, strictly applying the criteria. {unsure}
 
 Research question: {c['question'] or '(not stated)'}
 

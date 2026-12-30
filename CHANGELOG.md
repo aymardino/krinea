@@ -6,6 +6,9 @@ Zenodo with its own DOI.
 
 ## [Unreleased]
 
+- **AI suggestions at full text.** With the whole paper to read, the AI is now
+  asked to answer include or exclude, and to keep maybe for a criterion the
+  text does not settle, which it has to name.
 - **AI suggestions with Claude.** The recent Claude models think before they
   answer, and the limit set on the answer could be used up by the thinking
   alone: the suggestion failed with "did not return valid JSON". They now have
