@@ -6,9 +6,10 @@ Zenodo with its own DOI.
 
 ## [Unreleased]
 
-- **AI suggestions at full text.** With the whole paper to read, the AI is now
-  asked to answer include or exclude, and to keep maybe for a criterion the
-  text does not settle, which it has to name. When only the text is sent
+- **AI suggestions at full text.** With the whole paper to read, the AI checks
+  each criterion and answers include or exclude only when the text clearly
+  supports it. When it is not sure it says maybe, and names the criterion in
+  doubt and why. When only the text is sent
   (below), it is up to 300,000 characters instead of 120,000.
 - **Figures.** For full-text suggestions and for extraction, Claude and Gemini
   now receive the PDF itself, with its tables and figures, up to 40 pages and

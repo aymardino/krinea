@@ -153,8 +153,7 @@ def build_screening_prompt(criteria: dict, record: dict, stage: str = "ta",
     """What the AI is asked about one record: the question and the criteria of the review, the
     same whichever search found the record (D-61), then what the reviewer typed for this run,
     if anything (D-66). Without instructions the prompt is what it was before they existed.
-    With the full text at hand, the AI is asked to settle: "maybe" is for a criterion the text
-    leaves open, which it has to name (D-84). `attached`: the PDF goes with the prompt, in place
+    With the full text at hand, a "maybe" has to name the criterion in doubt and why (D-87). `attached`: the PDF goes with the prompt, in place
     of `full_text` (D-86)."""
     c = criteria_with_defaults(criteria)
     reasons = " | ".join(c["exclusion_reasons"])
@@ -163,11 +162,11 @@ def build_screening_prompt(criteria: dict, record: dict, stage: str = "ta",
               'only because information is missing.')
     body = record_text(record)
     if stage == "ft" and (full_text or attached):
-        unsure = ('You have the full text: check each criterion against it, methods and results included, then answer '
-                  '"include" or "exclude". Answer "maybe" only when a criterion that decides the matter cannot be '
-                  'settled from the text, because the text does not report it or is cut off or unreadable there; the '
-                  'rationale then names that criterion and what is missing. Never exclude a study only because '
-                  'information is missing.')
+        unsure = ('You have the full text: check each criterion against it, methods and results included. Answer '
+                  '"include" or "exclude" only when the text clearly supports it. If you are not sure, answer "maybe": '
+                  'a wrong inclusion or exclusion costs the reviewers more than a doubt they settle themselves. The '
+                  'rationale of a "maybe" names the criterion in doubt and says why: what the text does not report, '
+                  'or what can be read either way. Never exclude a study only because information is missing.')
         body += "\n\nFULL TEXT:\n" + ("the attached PDF. Read its tables and figures too." if attached else full_text)
     note = run_instructions(instructions)
     extra = ("\n\nADDITIONAL INSTRUCTIONS FROM THE REVIEWER FOR THIS RUN (they add to the question and the "

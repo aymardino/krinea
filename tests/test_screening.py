@@ -33,9 +33,9 @@ def test_criteria_defaults_and_prompt():
     assert "Q?" in p and "STUDY TEXT:" in p and "Title: T" in p and "Abstract: A" in p
     p2 = screening.build_screening_prompt(c, rec, stage="ft", full_text="BODY")
     assert "FULL TEXT:\nBODY" in p2
-    # At full text there is nothing further to read: the AI settles, or names what is missing (D-84).
-    settle = "Answer \"maybe\" only when a criterion that decides the matter cannot be settled"
-    assert settle in p2.split("STUDY TEXT:")[0] and settle not in p
+    # At full text the AI may doubt, but says which criterion and why (D-87).
+    doubt = "names the criterion in doubt and says why"
+    assert 'If you are not sure, answer "maybe"' in p2 and doubt in p2.split("STUDY TEXT:")[0] and doubt not in p
     assert all("ever exclude a study only because information is missing" in x for x in (p, p2))
 
 
