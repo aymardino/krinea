@@ -35,7 +35,7 @@ export function ThemeSelect({ className }: { className?: string }) {
   return (
     <label className={className}>
       <span className="sr-only">{t("label")}</span>
-      <select aria-label={t("label")} value={theme} onChange={(e) => setTheme(e.target.value as Theme)} className="h-8 rounded-md border border-border bg-card px-2 text-sm">
+      <select aria-label={t("label")} value={theme} onChange={(e) => setTheme(e.target.value as Theme)} className="h-8 rounded-full border border-border bg-card px-3 text-sm">
         {THEMES.map((k) => <option key={k} value={k}>{t(`long.${k}`)}</option>)}
       </select>
     </label>

@@ -122,7 +122,7 @@ export function KeywordsCard({ review, counts, editable, picked = [], onPick, on
   const empty = !general.include.length && !general.exclude.length && !own.include.length && !own.exclude.length;
   if (!editable && empty && !hasSearchKeywords) return null;
   return (
-    <div className="@container rounded-lg border border-border bg-card p-4">
+    <div className="@container surface p-4">
       <p className="text-[13px] font-semibold">{t("keywordsTitle")}</p>
       <KeywordLists title={search ? t("kwReview") : undefined} lists={general} counts={counts} editable={editable} picked={picked}
                     pending={saveGeneral.isPending} onSave={(next) => saveGeneral.mutate(next)} onPick={onPick} />

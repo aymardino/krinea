@@ -6,11 +6,11 @@ const badgeVariants = cva("inline-flex items-center rounded-full border px-2.5 p
   variants: {
     variant: {
       default: "border-transparent bg-primary text-primary-foreground",
-      secondary: "border-transparent bg-muted text-foreground",
+      secondary: "border-transparent bg-brand-50 text-ink-700",
       outline: "text-foreground",
-      brand: "border-transparent bg-brand-100 text-brand-900",
+      brand: "border-transparent bg-brand-50 text-brand-900",
       include: "border-transparent bg-include-bg text-include",
-      maybe: "border-transparent bg-maybe-bg text-maybe",
+      maybe: "border-transparent bg-maybe-bg text-maybe-ink",
       exclude: "border-transparent bg-exclude-bg text-exclude",
       conflict: "border-transparent bg-conflict-bg text-conflict",
       pending: "border-transparent bg-pending-bg text-pending",

@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 const KINDS = ["text", "sentences", "number", "year", "yesno", "enum", "multi", "list", "search", "doi"];
 const PROVIDERS = ["claude", "gemini", "deepseek"];
 // A section reached from the menu of the page stops below the app header and that menu.
-const ANCHOR = "scroll-mt-28";
+const ANCHOR = "scroll-mt-28 lg:scroll-mt-32";
 
 /** The searches (imported files) an extraction field belongs to (D-48): none ticked, the field
  *  is asked of every study; else only of the studies of the searches ticked. */
@@ -177,7 +177,7 @@ export default function SettingsPage() {
       <PageHeader title={t("title")} className="mb-0" />
       {/* The sections of this long page, one click away: the menu stays in view under the app
           header while the page scrolls. */}
-      <nav aria-label={t("title")} className="sticky top-14 z-20 -mx-4 bg-background/95 px-4 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+      <nav aria-label={t("title")} className="sticky top-14 z-20 -mx-4 bg-background px-4 sm:-mx-6 sm:px-6 lg:top-[4.75rem]">
         {/* The line is as wide as the cards; the background runs to the edges of the page. */}
         <div className="border-b border-border">
           <ul className="-ml-2.5 flex gap-1 overflow-x-auto py-2 text-sm [scrollbar-width:none]">

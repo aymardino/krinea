@@ -1623,3 +1623,29 @@ receives the DOI and a contact address, that of the service (`UNPAYWALL_EMAIL`) 
 person searching; the privacy policy says so. PDFs found before this have no version shown. The
 server refuses links to its own network, and PDFs over 50 MB. Undo: the button and the job; the
 table can stay.
+
+## D-89 · 2026-12-30 · decided · Round white cards on a pale blue ground; the screening page fills the window
+
+**Decision.** The light theme changes: a pale blue ground (`--background` under `.app-ui`), white
+cards without borders (`surface`), buttons and fields as pills, DM Sans instead of Inter. The blue
+bar at the top goes; the tabs of a review stand in a white pill in the header
+(`review-tabs.tsx`). The public pages keep a white ground. The dark theme (D-82) keeps its colours
+and takes the shapes.
+
+Screening from 1024 px wide: the columns fill the window (`tall:`, at least 36rem high) and the page
+does not scroll. The list and the record each scroll in their own card, and the decision bar is the
+foot of the record. The filters open from a button beside the search field. The panels of the right
+column become round buttons, one panel open at most: beside the record from 1280 px, over it below.
+At full text a switch shows the abstract or the PDF, one at a time in the same card; the PDF stays
+the choice from a study to the next, and a study without one shows its abstract. A phone keeps the
+layout of D-74, with the new look and the switch.
+
+**Why.** The former light theme was found odd by its user. Eight directions, then four mixes of two of
+them, were drawn before any code; this one was chosen: round shapes, the list still there, the
+record in the middle with little around it. The PDF had been under the abstract, at the bottom of a
+long page.
+
+**Consequences.** The panels are one press away instead of always in sight: a run of the AI shows its
+count on its button. The keys that scroll a page scroll the record. The fix of the height of the
+list (`follow-top.ts`) has no more use and is removed. The screen captures and the video of the home
+page still show the former look, until they are made again. Undo: the commit of this entry.

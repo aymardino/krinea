@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import fr from "../messages/fr.json";
-import { seed, TITLES } from "./helpers";
+import { L, seed, TITLES } from "./helpers";
 
 // Unpaywall and the publishers are not asked in a test: the two answers of the API that depend
 // on them are given here, everything else is the real API.
@@ -26,6 +26,7 @@ test("the open-access PDFs of all the studies are looked for, and what is left s
   });
 
   await page.goto(`/fr/app/reviews/${rid}/full-text`);
+  await page.getByRole("group", { name: L.tools }).getByRole("button", { name: fr.review.bulkPdf.cardTitle }).click();
   await page.getByRole("button", { name: oa.open }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("4 études sans PDF à chercher.")).toBeVisible();

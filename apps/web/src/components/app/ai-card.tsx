@@ -87,7 +87,7 @@ export function AiCard({ review, onRun, running, label, hint, options, status }:
   });
 
   return (
-    <div className="rounded-lg border border-border bg-card p-4">
+    <div className="surface p-4">
       <p className="flex items-center gap-2 text-[13px] font-semibold"><Bot className="size-3.5 text-muted-foreground" />{t("aiTitle")}</p>
       <p className="mt-2 flex items-baseline justify-between gap-2 text-xs text-muted-foreground"><span className="truncate">{t("aiProvider")} <span className="font-medium text-foreground">{name}</span></span><Link href={`/app/reviews/${review.id}/settings`} className="shrink-0 underline-offset-2 hover:underline">{t("aiChange")}</Link></p>
       {keys.isSuccess && (mine ? (

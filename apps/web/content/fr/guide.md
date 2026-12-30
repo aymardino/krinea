@@ -52,7 +52,7 @@ La notice gardée voit ses champs vides complétés par les autres, et chaque so
 
 ## 3. Tri sur titre et résumé (onglet Tri)
 
-La page a trois colonnes : la liste à gauche, la référence au centre, les panneaux à droite. Les vues, les filtres et l'ordre de la liste sont dans une barre au-dessus des colonnes, ce qui laisse la colonne de gauche aux références. Les boutons de décision restent en bas de la fenêtre pendant que vous lisez un long résumé ou un PDF.
+Sur ordinateur, la liste est à gauche et la référence au centre. Chacune défile de son côté, et les boutons de décision restent sous la référence pendant que vous lisez. Le bouton rond à côté de la recherche ouvre les vues, les filtres et l'ordre de la liste ; la ligne en dessous dit ce que la liste montre. Les boutons ronds à droite ouvrent l'**IA**, les **PDF** (au texte intégral), les **Mots-clés** et les **Raccourcis**, un seul à la fois : appuyez de nouveau sur le même bouton pour refermer son panneau.
 
 **Sur téléphone**, il n'y a pas de liste : la page est la référence à décider. En haut de sa carte figurent la suggestion de l'IA et celle tirée de vos décisions, quand il y en a, puis, avant le résumé, le DOI, à toucher pour ouvrir l'article. Balayez la carte, ou utilisez les trois boutons en dessous. La ligne au-dessus des boutons ouvre le motif d'exclusion, les étiquettes et la note. Les flèches au-dessus de la carte passent à une autre référence sans décider, et le bouton à côté ouvre les vues, les filtres, la recherche et l'ordre décrits plus bas. L'IA, les mots-clés et les autres panneaux sont repliés sous la carte.
 
@@ -113,13 +113,15 @@ Le lancement commence par la référence affichée et suit la liste telle qu'ell
 
 Cet onglet contient les références incluses au tri sur titre et résumé.
 
-**Obtenir les PDF :**
+**Résumé ou PDF.** Le bouton double en haut de la référence montre son résumé ou son PDF, qui prend alors toute la carte, au-dessus des boutons de décision. Le PDF reste affiché d'une étude à la suivante ; une étude sans PDF montre son résumé.
+
+**Obtenir les PDF**, sous le résumé d'une étude qui n'en a pas :
 
 - **Téléverser le PDF** ;
 - **Chercher un PDF en accès libre** (il faut un DOI) : la version publiée si elle est accessible, sinon le manuscrit accepté, sinon un preprint, et Krinea dit laquelle ;
-- une fois le PDF en place, **Remplacer le PDF** ou **Retirer le PDF**.
+- une fois le PDF en place, **Remplacer le PDF** ou **Retirer le PDF**, au-dessus de lui.
 
-**Plusieurs PDF d'un coup.** Dans le panneau **PDF** à droite, **Ajouter plusieurs PDF** prend autant de fichiers que vous en choisissez, ou en déposez. Krinea lit chacun et retrouve son étude parmi celles incluses au tri sur titre et résumé :
+**Plusieurs PDF d'un coup.** Appuyez sur **PDF** à droite : **Ajouter plusieurs PDF** prend autant de fichiers que vous en choisissez, ou en déposez. Krinea lit chacun et retrouve son étude parmi celles incluses au tri sur titre et résumé :
 
 - par son DOI, dans les métadonnées du fichier, sur sa première page ou dans son nom (la bibliographie n'est jamais lue : ses DOI sont ceux d'autres articles) ;
 - sinon par son titre, trouvé en haut de ses premières pages ;

@@ -38,5 +38,5 @@ How we handle your data, which cookies we use and what your rights are is explai
 
 ## Credits
 
-- Font: Inter, SIL Open Font License 1.1.
+- Font: DM Sans, SIL Open Font License 1.1.
 - Icons: Lucide, under the ISC licence.

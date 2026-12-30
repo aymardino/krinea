@@ -49,7 +49,7 @@ export default function OverviewPage() {
             <Card key={stage}>
               <CardHeader className="flex-row items-start justify-between">
                 <div><CardTitle>{t(`stage.${stage}`)}</CardTitle><CardDescription>{t("pool", { n: st.pool })} · {t("left", { n: st.my_left })}{st.my_seconds ? ` · ${t("timeSpent", { t: formatDuration(st.my_seconds) })}` : ""}</CardDescription></div>
-                <Link href={`${base}/${stage === "ta" ? "screening" : "full-text"}`} className="text-sm text-primary hover:underline">{c("next")} →</Link>
+                <Link href={`${base}/${stage === "ta" ? "screening" : "full-text"}`} className="shrink-0 whitespace-nowrap text-sm text-primary hover:underline">{c("next")} →</Link>
               </CardHeader>
               <CardContent className="space-y-5">
                 <StackedBar total={st.pool} segments={[

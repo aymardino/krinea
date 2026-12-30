@@ -22,6 +22,11 @@ export const L = {
   details: sc.details,
   detailsDone: sc.detailsDone,
   tabs: fr.review.tabs,
+  tools: sc.tools,
+  shortcuts: sc.shortcuts,
+  shortcutList: sc.shortcutList,
+  ai: sc.aiTitle,
+  runAi: sc.runAi,
 };
 
 export const TITLES = [

@@ -6,6 +6,20 @@ Zenodo with its own DOI.
 
 ## [Unreleased]
 
+- **A new look, softer and rounder.** White cards on a pale blue ground, a
+  typeface with rounder letters (DM Sans), large round buttons, and the tabs of
+  the review in a bar at the top of the page. It holds for the whole
+  application and, in part, for the public site. The dark theme takes the same
+  shapes and keeps its colours.
+- **Screening, on a computer.** The page fills the window and no longer
+  scrolls: the list on the left and the reference in the middle scroll on their
+  own, the three decision buttons always in sight. The filters open beside the
+  list. The AI, the PDFs, the keywords and the shortcuts are round buttons at
+  the right, which open one panel at a time and leave the width to the
+  reference.
+- **Full text.** A switch at the top of the reference shows the **abstract** or
+  the **PDF**, which then takes the whole card. The PDF stays shown from a study
+  to the next. A study without a PDF shows how to add one under its abstract.
 - **Open-access PDFs, all at once.** In full-text screening, **Find open-access
   PDFs** looks for a free copy of every study without a PDF, in the background.
   The published version comes first, then the accepted manuscript. Preprints
@@ -32,19 +46,14 @@ Zenodo with its own DOI.
   room for both, for screening and extraction, and Haiku 5.5 thinks more about
   each record to screen. When no answer comes, the AI panel says whether it was
   cut off or declined by the provider.
-- **Screening.** On a computer, the list of references goes down to the bottom
-  of the window wherever the page is scrolled. It stopped well above it once
-  the page was scrolled, cutting the list short over an empty space.
 - **Dark theme.** Krinea can be read on a dark ground: **Light**, **Dark** or
   **System** in the account menu, and at the foot of the public pages. The
   choice stays on the device. The light theme remains the one shown until
-  another is chosen, and looks as it did. PDFs, the PRISMA diagram and printed
-  pages stay on white.
+  another is chosen. PDFs, the PRISMA diagram and printed pages stay on white.
 - **On a phone.** Krinea is laid out as an app: the title of the review in the
   bar at the top and its tabs at the bottom of the window. The files and the
   records of the Data page are short rows instead of wide tables, and the
-  filters of the exports are folded. Windows at least 1024 px wide keep the
-  pages they had.
+  filters of the exports are folded.
 - **Screening on a phone.** The list of references no longer stands above the
   one to decide: the screen is the card you swipe. The suggestion of the AI
   and the one from your decisions show at its top, then the DOI above the

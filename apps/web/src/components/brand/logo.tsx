@@ -15,12 +15,11 @@ export function KrineaMark({ className, size = 28 }: { className?: string; size?
   );
 }
 
-/** `onDark`: all in white, for a coloured bar (the header of the application). */
-export function KrineaWordmark({ className, size = 28, onDark = false }: { className?: string; size?: number; onDark?: boolean }) {
+export function KrineaWordmark({ className, size = 28 }: { className?: string; size?: number }) {
   return (
-    <span className={cn("inline-flex items-center gap-2", onDark ? "text-white" : "text-brand-700", className)}>
+    <span className={cn("inline-flex items-center gap-2 text-brand-600", className)}>
       <KrineaMark size={size} />
-      <span className={cn("font-display text-[1.3em] font-bold tracking-tight", onDark ? "text-white" : "text-ink-800")}>Krinea</span>
+      <span className="font-display text-[1.3em] font-bold tracking-tight text-ink-950">Krinea</span>
     </span>
   );
 }

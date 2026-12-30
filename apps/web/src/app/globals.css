@@ -1,25 +1,30 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/dm-sans/opsz.css";
 
 /* The dark theme (D-82) is for the screen: paper stays white, with the light colours. */
 @custom-variant dark { @media not print { &:where(.dark, .dark *) { @slot; } } }
 
-/* Krinea design tokens. One blue family (brand), one warm ink family (ink). The marketing
-   pages are white; the application sits on a quiet canvas (further down). The semantic
+/* A window wide enough for the columns of a review and tall enough to hold them: the screening
+   pages then fill it and scroll inside their panels (D-89). */
+@custom-variant tall { @media (min-width: 64rem) and (min-height: 36rem) { @slot; } }
+
+/* Krinea design tokens (D-89). One blue family (brand), one ink family that leans to the same
+   blue (ink). The marketing pages are white; the application sits on a pale blue ground, its
+   surfaces white and round (further down). The semantic
    screening colours (include, maybe, exclude, conflict, pending) belong to the application
    and are not marketing accents. */
 :root {
-  --brand-50: #f2f6fc;  --brand-100: #e3ecf9; --brand-200: #c4d8f3; --brand-300: #93b8e8;
-  --brand-400: #5f93da; --brand-500: #3672c6; --brand-600: #2459a9; --brand-700: #1e478a;
-  --brand-800: #1b3c70; --brand-900: #19325a; --brand-950: #0f1f3a;
+  --brand-50: #eef1fb;  --brand-100: #e1e7fa; --brand-200: #c6d1f5; --brand-300: #9fb1ec;
+  --brand-400: #7189e0; --brand-500: #5270d8; --brand-600: #3f5fcf; --brand-700: #3451b8;
+  --brand-800: #2b4191; --brand-900: #26386f; --brand-950: #1a2547;
 
-  --ink-50: #faf9f7;  --ink-100: #f4f3f0; --ink-200: #e4e2dd; --ink-300: #cdcbc5; --ink-400: #86857f;
-  --ink-500: #67665f; --ink-700: #403f3b; --ink-800: #2b2a27; --ink-950: #171716;
+  --ink-50: #f8f9fe;  --ink-100: #f1f3fb; --ink-200: #dde3f3; --ink-300: #c2cbe4; --ink-400: #7d87a8;
+  --ink-500: #565f80; --ink-700: #39436a; --ink-800: #2a3355; --ink-950: #1e2542;
 
-  /* The blue under white text (the bar of the application, the counters), and its edge. */
+  /* The blue under white text (the tab on screen, the counters), and its edge. */
   --brand-solid: var(--brand-600); --brand-solid-line: var(--brand-700);
 
-  --amber-500: #d97706; --amber-100: #fef3c7; --amber-700: #b45309;
+  --amber-500: #d97706; --amber-100: #fdebbf; --amber-700: #8a5600;
 
   --background: #ffffff; --foreground: var(--ink-950);
   --card: #ffffff; --card-foreground: var(--ink-950);
@@ -27,18 +32,20 @@
   --border: var(--ink-200); --input: var(--ink-200); --ring: var(--brand-500);
   --primary: var(--brand-600); --primary-foreground: #ffffff;
   --accent: var(--brand-50); --accent-foreground: var(--brand-900);
-  --destructive: #b91c1c; --destructive-foreground: #ffffff;
+  --destructive: #b02a37; --destructive-foreground: #ffffff;
+  /* The edge of a white surface on the ground of the application: its shadow is enough. */
+  --surface-line: transparent;
 
-  --include: #15803d; --include-bg: #dcfce7;
-  --maybe: #d97706;   --maybe-bg: #fef3c7;
-  --exclude: #b91c1c; --exclude-bg: #fee2e2;
-  --conflict: #6d28d9; --conflict-bg: #ede9fe;
-  --pending: #475569; --pending-bg: #f1f5f9;
+  --include: #0f6b43; --include-bg: #d3f1e0;
+  --maybe: #b06f00;   --maybe-bg: #fdebbf;
+  --exclude: #b02a37; --exclude-bg: #fbdfe0;
+  --conflict: #6440c4; --conflict-bg: #ece6fd;
+  --pending: #39436a; --pending-bg: #eef1fb;
   /* The same colours as fills under white text, and the amber that reads as text on a card. */
-  --include-solid: var(--include); --maybe-solid: var(--maybe); --exclude-solid: var(--exclude);
-  --maybe-ink: var(--amber-700);
+  --include-solid: #147f50; --maybe-solid: #a06400; --exclude-solid: #cb3a47;
+  --maybe-ink: #7a4b00;
 
-  --radius: 10px;
+  --radius: 18px;
 
   /* Site container: 1280px of content at 1440, 1360 at 1536, 1440 at 1920. */
   --gutter: 16px; --container: 1280px;
@@ -71,6 +78,7 @@
     --primary: var(--brand-500); --primary-foreground: #0b1220;
     --accent: var(--brand-50); --accent-foreground: var(--brand-900);
     --destructive: #dc2626; --destructive-foreground: #ffffff;
+    --surface-line: var(--border);
     --include: #5cd488; --include-bg: #0f2e1d; --include-solid: #15803d;
     --maybe: #f0a429;   --maybe-bg: #35270b;   --maybe-solid: #b45309; --maybe-ink: var(--maybe);
     --exclude: #fb9f9f; --exclude-bg: #3b1518; --exclude-solid: #b91c1c;
@@ -80,9 +88,9 @@
 }
 
 /* The application (every page under the app shell, which carries .app-ui): white surfaces on
-   a warm grey canvas, and tighter corners than the marketing pages. Set from the root, so
-   that the menus and dialogs, which render outside the shell, follow. */
-:root:has(.app-ui) { --background: #f6f5f2; --radius: 8px; }
+   a pale blue ground. Set from the root, so that the menus and dialogs, which render outside
+   the shell, follow. */
+:root:has(.app-ui) { --background: #e8edfb; }
 @media not print { .dark:has(.app-ui) { --background: #0b1220; } }
 
 /* On a phone the messages at the foot of the window stay above the tabs of the review, and above
@@ -124,14 +132,25 @@
   --color-exclude-solid: var(--exclude-solid); --color-maybe-ink: var(--maybe-ink);
   --color-brand-solid: var(--brand-solid); --color-brand-solid-line: var(--brand-solid-line);
   --color-pending: var(--pending); --color-pending-bg: var(--pending-bg);
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --font-sans: "DM Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "DM Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Buttons and one-line fields are pills (rounded-full); these are for the rest. */
+  --radius-sm: 8px;
+  --radius-md: 12px;
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 6px);
-  --shadow-card: 0 1px 2px rgb(15 31 58 / 0.04), 0 1px 3px rgb(15 31 58 / 0.06);
-  --shadow-pop: 0 10px 30px -10px rgb(15 31 58 / 0.25);
+  --radius-xl: 24px;
+  --radius-2xl: 26px;
+  --radius-3xl: 32px;
+  --shadow-card: 0 2px 14px rgb(63 95 207 / 0.09);
+  --shadow-pop: 0 12px 34px -8px rgb(38 56 111 / 0.28);
+}
+
+/* A white, round surface on the ground: the panels of a page and its cards (D-89). */
+@utility surface {
+  border: 1px solid var(--surface-line);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
 }
 
 @layer base {
@@ -139,11 +158,11 @@
   @media (prefers-reduced-motion: no-preference) {
     html { scroll-behavior: smooth; }
   }
-  body { @apply bg-background text-foreground font-sans antialiased; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; font-optical-sizing: auto; }
+  body { @apply bg-background text-foreground font-sans antialiased; font-optical-sizing: auto; }
   h1, h2, h3 { @apply tracking-tight; }
   ::selection { background: var(--brand-200); color: var(--brand-950); }
-  mark.kw-include { background: var(--include-bg); color: var(--include); border-radius: 3px; padding: 0 2px; }
-  mark.kw-exclude { background: var(--exclude-bg); color: var(--exclude); border-radius: 3px; padding: 0 2px; }
+  mark.kw-include { background: var(--include-bg); color: var(--include); border-radius: 5px; padding: 0 3px; }
+  mark.kw-exclude { background: var(--exclude-bg); color: var(--exclude); border-radius: 5px; padding: 0 3px; }
   /* The text searched for in a list (D-64); over a keyword, underlined in the colour of the keyword. */
   mark.kw-search { background: #fde68a; color: inherit; border-radius: 2px; padding: 0; }
   mark.kw-part { padding: 0; border-radius: 0; }
@@ -210,12 +229,12 @@
   }
   html.swiping, html.swiping * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
   .swipe-stage { position: fixed; inset: 0; z-index: 30; overflow: hidden; pointer-events: none; }
-  .swipe-ghost { position: absolute; overflow: hidden; border-radius: var(--radius); background: var(--card); box-shadow: 0 0 0 1px var(--border), 0 24px 48px -12px rgb(15 31 58 / 0.35); will-change: transform; }
+  .swipe-ghost { position: absolute; overflow: hidden; border-radius: var(--radius-xl); background: var(--card); box-shadow: 0 0 0 1px var(--border), 0 24px 48px -12px rgb(38 56 111 / 0.35); will-change: transform; }
   .swipe-ghost * { animation: none !important; transition: none !important; }
   .swipe-copy { position: absolute; left: 0; }
   .swipe-blank { background: var(--muted); }
   .swipe-tint { position: absolute; inset: 0; opacity: 0; }
-  .swipe-stamp { position: absolute; top: 1.25rem; opacity: 0; padding: 0.125rem 0.75rem; border: 3px solid currentColor; border-radius: 0.5rem; background: var(--card); font-size: 1.25rem; font-weight: 800; line-height: 1.6; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
+  .swipe-stamp { position: absolute; top: 1.25rem; opacity: 0; padding: 0.125rem 0.75rem; border: 3px solid currentColor; border-radius: 999px; background: var(--card); font-size: 1.25rem; font-weight: 800; line-height: 1.6; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
   .swipe-ghost[data-decision="include"] .swipe-stamp { left: 1.25rem; color: var(--include); transform: rotate(-8deg); }
   .swipe-ghost[data-decision="exclude"] .swipe-stamp { right: 1.25rem; color: var(--exclude); transform: rotate(8deg); }
   /* Up, the top of the card leaves the window first: the word is at its foot. */
@@ -246,7 +265,7 @@
 
   /* Browser frame lift on hover: 2px, larger shadow. */
   .frame-lift { transition: transform 150ms ease, box-shadow 150ms ease; }
-  .frame-lift:hover { transform: translateY(-2px); box-shadow: 0 28px 56px -24px rgb(15 31 58 / 0.3); }
+  .frame-lift:hover { transform: translateY(-2px); box-shadow: 0 28px 56px -24px rgb(38 56 111 / 0.3); }
 }
 
 /* Motion. Sections fade and lift once when they enter the viewport (the Reveal component
