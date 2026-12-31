@@ -52,7 +52,7 @@ The record kept gets its empty fields filled from the others, and every source t
 
 ## 3. Title and abstract screening (Screening tab)
 
-The page has three columns: the list on the left, the reference in the middle, panels on the right. The views, the filters and the order of the list are in a bar above the columns, which leaves the left column to the references. The decision buttons stay at the bottom of the window while you read a long abstract or a PDF.
+On a computer, the list is on the left and the reference in the middle. Each scrolls on its own, and the decision buttons stay under the reference while you read. The round button beside the search field opens the views, the filters and the order of the list; the line under it says what the list shows. The round buttons at the right open the **AI**, the **PDFs** (at full text), the **Keywords** and the **Shortcuts**, one at a time: press the same button again to close its panel.
 
 **On a phone**, there is no list: the page is the reference to decide. At its top are the suggestion of the AI and the one from your decisions, when there are any, then, before the abstract, the DOI, to touch to open the article. Swipe the card, or use the three buttons under it. The line above the buttons opens the exclusion reason, the labels and the note. The arrows above the card go to another reference without deciding, and the button beside them opens the views, the filters, the search and the order described below. The AI, the keywords and the other panels are folded under the card.
 
@@ -113,19 +113,26 @@ The run starts with the reference on screen and follows the list as filtered and
 
 This tab holds the references included at title and abstract.
 
-**Getting the PDFs:**
+**Abstract or PDF.** The switch at the top of the reference shows its abstract or its PDF, which then takes the whole card, above the decision buttons. The PDF stays shown from a study to the next; a study without a PDF shows its abstract.
+
+**Getting the PDFs**, under the abstract of a study that has none:
 
 - **Upload PDF**;
-- **Find open-access PDF** (needs a DOI);
-- once a PDF is there, **Replace PDF** or **Remove PDF**.
+- **Find open-access PDF** (needs a DOI): the published version if it can be had, else the accepted manuscript, else a preprint, and Krinea says which;
+- once a PDF is there, **Replace PDF** or **Remove PDF**, above it.
 
-**Many PDFs at once.** In the **PDFs** panel on the right, **Add several PDFs** takes as many files as you choose, or drop. Krinea reads each one and finds its study among those included at title and abstract:
+**Many PDFs at once.** Press **PDFs** at the right: **Add several PDFs** takes as many files as you choose, or drop. Krinea reads each one and finds its study among those included at title and abstract:
 
 - by its DOI, in the file's metadata, on its first page or in its name (the reference list is never read: the DOIs there belong to other papers);
 - otherwise by its title, found at the top of its first pages;
 - otherwise by its file name, as Zotero or Mendeley write it (*Author - Year - Title.pdf*).
 
 Nothing is added yet: a list shows each file with the study found and how. Change a study or leave a file out, then click **Add**. When two studies fit as well, none is picked and both are offered first. A study already chosen for one file cannot be chosen for another, and a study that already has a PDF keeps it unless you choose it by hand. The same button is in the Extraction tab.
+
+**Open-access PDFs, all at once.** In the same panel, **Find open-access PDFs** looks for a free copy of every study without a PDF that has a DOI, and adds those it finds: the published version first, then the accepted manuscript. The search runs in the background, and you can keep working.
+
+- **Preprints** are left out, as they can differ from the published article. Tick **Also add preprints when nothing better can be had** to take them: each is then marked as a preprint in the list and above its PDF. A reference that is itself a preprint is always looked for.
+- **What is left** is listed afterwards: the articles that are free but whose site does not give the file to a program (open the link, download the PDF, then use **Add several PDFs**), those with only a preprint, and those with no free copy, to get through your institution.
 
 The views **No PDF yet** and **Not retrievable** list what is missing.
 

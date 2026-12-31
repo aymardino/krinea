@@ -4,26 +4,26 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow-sm hover:bg-brand-700",
+        default: "bg-primary text-primary-foreground hover:bg-brand-700",
         secondary: "bg-muted text-foreground hover:bg-border",
         outline: "border border-border bg-card hover:bg-ink-100",
         ghost: "hover:bg-muted",
         link: "text-primary underline-offset-4 hover:underline",
         destructive: "bg-destructive text-destructive-foreground hover:opacity-90",
-        include: "bg-include-bg text-include border border-include/30 hover:bg-include-solid hover:text-white",
-        maybe: "bg-maybe-bg text-maybe border border-maybe/30 hover:bg-maybe-solid hover:text-white",
-        exclude: "bg-exclude-bg text-exclude border border-exclude/30 hover:bg-exclude-solid hover:text-white",
+        include: "bg-include-bg text-include hover:bg-include-solid hover:text-white",
+        maybe: "bg-maybe-bg text-maybe-ink hover:bg-maybe-solid hover:text-white",
+        exclude: "bg-exclude-bg text-exclude hover:bg-exclude-solid hover:text-white",
       },
       size: {
         default: "h-9 px-4 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-12 rounded-lg px-6 text-base",
+        sm: "h-8 px-3.5 text-xs",
+        lg: "h-12 px-7 text-base",
         icon: "h-9 w-9",
-        xs: "h-7 rounded px-2 text-xs",
+        xs: "h-7 px-3 text-xs",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

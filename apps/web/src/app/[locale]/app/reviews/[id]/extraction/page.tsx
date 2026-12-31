@@ -234,7 +234,7 @@ export default function ExtractionPage() {
         />
         {progress}
         <div className="grid gap-5 lg:grid-cols-2">
-          <div className="space-y-4 rounded-lg border border-border bg-card p-5">
+          <div className="space-y-4 surface p-5">
             <div className={`rounded-md px-3 py-2 text-sm ${Object.keys(flags).length ? "bg-maybe-bg text-maybe" : "bg-include-bg text-include"}`}>{Object.keys(flags).length ? t("flags", { errors: nErr, warnings: nWarn }) : t("noFlags")}</div>
             {ex?.error && <p className="rounded-md bg-exclude-bg px-3 py-2 text-sm text-exclude">{ex.error}</p>}
             {shownFields.map((f) => (
@@ -251,11 +251,11 @@ export default function ExtractionPage() {
           </div>
           {/* On wide screens the paper stays in view, under the app header, while the form
               scrolls: 4.5rem from the top, 1rem from the bottom, less the card's tabs and padding. */}
-          <div className="rounded-lg border border-border bg-card p-3 lg:sticky lg:top-[4.5rem] lg:self-start">
+          <div className="surface p-3 lg:sticky lg:top-[4.75rem] lg:self-start">
             <Tabs defaultValue={current.has_pdf ? "pdf" : "text"}>
               <TabsList><TabsTrigger value="pdf">{t("pdf")}</TabsTrigger><TabsTrigger value="text">{t("textTab")}</TabsTrigger></TabsList>
-              <TabsContent value="pdf">{current.has_pdf ? <iframe title="pdf" src={api.url(`/reviews/${rid}/records/${current.id}/pdf`)} className="h-[75vh] w-full rounded-lg border border-border bg-white lg:h-[calc(100vh-10.25rem)]" /> : <p className="p-4 text-sm text-muted-foreground">{t("noPdf")}</p>}</TabsContent>
-              <TabsContent value="text"><pre className="h-[75vh] overflow-auto whitespace-pre-wrap rounded-lg bg-muted p-3 text-xs leading-relaxed lg:h-[calc(100vh-10.25rem)]">{ex?.text_extracted || "—"}</pre></TabsContent>
+              <TabsContent value="pdf">{current.has_pdf ? <iframe title="pdf" src={api.url(`/reviews/${rid}/records/${current.id}/pdf`)} className="h-[75vh] w-full rounded-lg border border-border bg-white lg:h-[calc(100vh-10.75rem)]" /> : <p className="p-4 text-sm text-muted-foreground">{t("noPdf")}</p>}</TabsContent>
+              <TabsContent value="text"><pre className="h-[75vh] overflow-auto whitespace-pre-wrap rounded-lg bg-muted p-3 text-xs leading-relaxed lg:h-[calc(100vh-10.75rem)]">{ex?.text_extracted || "—"}</pre></TabsContent>
             </Tabs>
           </div>
         </div>

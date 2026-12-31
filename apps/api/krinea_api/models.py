@@ -171,6 +171,21 @@ class Record(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
     __table_args__ = (Index("ix_records_review_dup", "review_id", "is_duplicate"),)
 
+    open_access: Mapped["OpenAccess | None"] = relationship(cascade="all, delete-orphan", passive_deletes=True)
+
+
+class OpenAccess(Base):
+    """What the last open-access lookup of a record found (D-88): the version of the PDF it added,
+    or why it added none. Deleted when a PDF is added or removed by hand."""
+    __tablename__ = "open_access"
+    record_id: Mapped[int] = mapped_column(ForeignKey("records.id", ondelete="CASCADE"), primary_key=True)
+    review_id: Mapped[str] = mapped_column(ForeignKey("reviews.id", ondelete="CASCADE"), index=True)
+    outcome: Mapped[str] = mapped_column(String(20))                      # added | blocked | preprint | none
+    version: Mapped[str] = mapped_column(String(20), default="")          # krinea_core.unpaywall.VERSIONS
+    url: Mapped[str] = mapped_column(Text, default="")                    # the copy, to open by hand
+    host: Mapped[str] = mapped_column(String(200), default="")
+    at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+
 
 class DedupCandidate(Base):
     __tablename__ = "dedup_candidates"

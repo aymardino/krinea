@@ -222,3 +222,72 @@ test.describe("drag", () => {
     expect(await decisionOf(page.request, s.rid, s.ids[0])).toBe("");
   });
 });
+
+test("the list and the record fill the window, each with its own scroll", async ({ page }) => {
+  const more = Array.from({ length: 40 }, (_, i) => `TY  - JOUR\nAU  - Other${i}, B.\nTI  - Reference ${i} of a longer list\nPY  - 2020\nAB  - ${"A long abstract to scroll. ".repeat(160)}\nER  - \n`).join("\n");
+  const imported = await page.request.post(`/api/reviews/${s.rid}/imports`, {
+    multipart: { files: { name: "more.ris", mimeType: "text/plain", buffer: Buffer.from(more) }, source_db: "Scopus" },
+  });
+  expect(imported.ok(), await imported.text()).toBeTruthy();
+  const list = page.locator("aside").filter({ has: page.locator("ol") });
+  const card = page.locator("article");
+  const left = (el: typeof card) => el.evaluate((e) => Math.round(window.innerHeight - e.getBoundingClientRect().bottom));
+  // Tall, then the height a laptop leaves to a page.
+  for (const height of [900, 640]) {
+    await page.setViewportSize({ width: 1440, height });
+    await openScreening(page, s.rid);
+    await page.getByText("Reference 39 of a longer list").last().click();
+    await expect.poll(() => left(list)).toBe(24);
+    await expect.poll(() => left(card)).toBe(24);
+    // The page itself does not scroll: the keys of a page move the record above its buttons.
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("End");
+    await expect(onScreen(page)).not.toBeInViewport();
+    await expect(card.getByRole("button", { name: L.button.include })).toBeInViewport({ ratio: 1 });
+    await expect(list.getByRole("button", { name: L.next })).toBeInViewport({ ratio: 1 });
+    // The next record is read from its title.
+    await page.keyboard.press("k");
+    await expect(onScreen(page)).toHaveText("Reference 38 of a longer list");
+    await expect(onScreen(page)).toBeInViewport();
+  }
+});
+
+test("in a window too short for the columns the page scrolls, and nothing is cut", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await openScreening(page, s.rid);
+  const include = page.locator("article").getByRole("button", { name: L.button.include });
+  await include.scrollIntoViewIfNeeded();
+  await expect(include).toBeInViewport({ ratio: 1 });
+  await include.click();
+  await expect(flash(page)).toContainText(L.decided.include);
+});
+
+test("the filters open beside the list and change it", async ({ page }) => {
+  await page.keyboard.press("i");
+  await expect(onScreen(page)).toHaveText(TITLES[1]);
+  await page.getByRole("button", { name: L.filters }).click();
+  const panel = page.getByRole("dialog", { name: L.filters });
+  await panel.getByRole("button", { name: L.views.todo, exact: true }).click();
+  await panel.getByRole("button", { name: L.views.mine_include, exact: true }).click();
+  // The keys decide nothing while the panel is open.
+  await page.keyboard.press("e");
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(onScreen(page)).toHaveText(TITLES[0]);
+  await expect(page.locator("aside ol li")).toHaveCount(1);
+  expect(await decisionOf(page.request, s.rid, s.ids[0])).toBe("include");
+});
+
+test("a round button opens its tool, another takes its place, a second press closes it", async ({ page }) => {
+  const tools = page.getByRole("group", { name: L.tools });
+  const panel = page.locator("#screening-tools");
+  await expect(panel).toBeHidden();
+  await tools.getByRole("button", { name: L.shortcuts }).click();
+  await expect(panel.getByText(L.shortcutList)).toBeVisible();
+  await tools.getByRole("button", { name: L.ai, exact: true }).click();
+  await expect(panel.getByText(L.shortcutList)).toBeHidden();
+  await expect(panel.getByRole("button", { name: L.runAi })).toBeVisible();
+  await tools.getByRole("button", { name: L.ai, exact: true }).click();
+  await expect(panel).toBeHidden();
+});

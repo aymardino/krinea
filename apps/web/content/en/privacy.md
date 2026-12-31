@@ -92,6 +92,7 @@ A few third parties process data on our behalf:
 | OVHcloud (OVH SAS) | Sending sign-in links and invitations from a mailbox on krinea.org | France, EU |
 | Google | Optional sign-in with a Google account | USA |
 | Anthropic, Google or DeepSeek | AI suggestions and extractions, only when a reviewer triggers them | Depends on the provider, may be outside the EU |
+| Unpaywall (OurResearch) | Finding open-access PDFs, only when a reviewer asks for it: it receives the DOI of each study and a contact e-mail address, that of the service or, when none is set, that of the person searching | USA |
 
 Some of these companies are established in the United States. When data leaves the EU, the transfer relies on the European Commission's standard contractual clauses or, where applicable, on the EU-US Data Privacy Framework.
 

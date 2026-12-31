@@ -12,8 +12,8 @@ import { useMe } from "@/lib/auth";
 import { REPO_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
-/** `bare`: no box around the menu; `onDark` with it: white text, for a coloured bar. */
-export function LanguageSwitch({ className, bare = false, onDark = false }: { className?: string; bare?: boolean; onDark?: boolean }) {
+/** `bare`: no box around the menu. */
+export function LanguageSwitch({ className, bare = false }: { className?: string; bare?: boolean }) {
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
@@ -25,8 +25,7 @@ export function LanguageSwitch({ className, bare = false, onDark = false }: { cl
         aria-label={t("language")}
         value={locale}
         onChange={(e) => router.replace(pathname, { locale: e.target.value as "en" | "fr" })}
-        className={cn("h-8 rounded-md text-sm", !bare ? "border border-border bg-card px-2" : "border-0 bg-transparent px-1",
-                      bare && (onDark ? "text-white/85 hover:text-white [&>option]:text-ink-950" : "text-ink-500 hover:text-ink-950"))}
+        className={cn("h-8 rounded-full text-sm", bare ? "border-0 bg-transparent px-1 text-ink-500 hover:text-ink-950" : "border border-border bg-card px-3")}
       >
         <option value="en">English</option>
         <option value="fr">Français</option>

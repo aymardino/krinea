@@ -112,7 +112,7 @@ export default function DataPage() {
           <EmptyState icon={<Upload />} title={t("upload")} description={t("uploadHint")} />
         ) : narrow ? (
           // On a phone (D-74), a line or two for each file instead of a table wider than the screen.
-          <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+          <ul className="divide-y divide-border surface">
             {imports.data.map((i) => (
               <li key={i.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
@@ -225,7 +225,7 @@ export default function DataPage() {
 
       {/* On a phone the records are folded, and each is a title and a line (D-74). */}
       {!!records.data?.items.length && narrow && (
-        <details className="group rounded-lg border border-border bg-card">
+        <details className="group surface">
           <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
             <span className="min-w-0 flex-1">{t("records")} <span className="font-normal text-muted-foreground">({formatNumber(records.data.total, locale)})</span></span>
             <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />

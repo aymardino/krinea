@@ -92,6 +92,7 @@ Quelques prestataires traitent des données pour notre compte :
 | OVHcloud (OVH SAS) | Envoi des liens de connexion et des invitations depuis une boîte aux lettres du domaine krinea.org | France (UE) |
 | Google | Connexion facultative avec un compte Google | États-Unis |
 | Anthropic, Google ou DeepSeek | Suggestions et extractions par IA, uniquement lorsqu'un relecteur les déclenche | Selon le fournisseur, possiblement hors UE |
+| Unpaywall (OurResearch) | Recherche des PDF en accès libre, uniquement lorsqu'un relecteur la demande : reçoit le DOI de chaque étude et une adresse e-mail de contact, celle du service ou, à défaut, celle de la personne qui cherche | États-Unis |
 
 Certaines de ces sociétés sont établies aux États-Unis. Lorsque des données quittent l'UE, le transfert s'appuie sur les clauses contractuelles types de la Commission européenne ou, le cas échéant, sur le cadre de protection des données UE-États-Unis (Data Privacy Framework).
 

@@ -1598,3 +1598,54 @@ with the former "maybe" was that it did not say what the doubt was about.
 
 **Consequences.** More "maybe" than under D-84. Suggestions already saved stay as they are until
 they are asked for again. Undo: the sentence for the full text in `build_screening_prompt`.
+
+## D-88 · 2026-12-30 · decided · Open-access PDFs of all the studies at once, published version first
+
+**Decision.** **Find open-access PDFs**, in the PDFs panel of full-text screening, looks up every
+study without a PDF (not flagged not retrievable, with a DOI) in a background job, ten per turn of
+the worker. Unpaywall says which version each open copy is: the published version is tried first,
+then the accepted manuscript, on every site that has one and not only the first; a page without a
+link to its PDF is read for the one it declares (`citation_pdf_url`). DOIs of arXiv, which Unpaywall does not know,
+go to arXiv. A preprint is left out unless
+the reviewer ticks the box, except when the reference is itself a preprint. The button of a single
+study takes a preprint when there is nothing better. The version is kept (`open_access` table) and
+shown above the PDF; a preprint is marked there and in the list. The studies left without a PDF are
+listed with why: open but the site refuses programs, only a preprint, no open copy. A PDF added or
+removed by hand clears what the lookup had found.
+
+**Why.** The lookup existed for one study at a time, from the first full-text screen, and was never
+extended when many PDFs could be added at once (D-55). It tried only the copy Unpaywall ranks best
+and never said which version came: when only a preprint is open, that is the preprint, taken for the
+article. Extracted values can differ between the two.
+
+**Consequences.** Sites that refuse programs are not worked around: their link is given. Unpaywall
+receives the DOI and a contact address, that of the service (`UNPAYWALL_EMAIL`) or else that of the
+person searching; the privacy policy says so. PDFs found before this have no version shown. The
+server refuses links to its own network, and PDFs over 50 MB. Undo: the button and the job; the
+table can stay.
+
+## D-89 · 2026-12-30 · decided · Round white cards on a pale blue ground; the screening page fills the window
+
+**Decision.** The light theme changes: a pale blue ground (`--background` under `.app-ui`), white
+cards without borders (`surface`), buttons and fields as pills, DM Sans instead of Inter. The blue
+bar at the top goes; the tabs of a review stand in a white pill in the header
+(`review-tabs.tsx`). The public pages keep a white ground. The dark theme (D-82) keeps its colours
+and takes the shapes.
+
+Screening from 1024 px wide: the columns fill the window (`tall:`, at least 36rem high) and the page
+does not scroll. The list and the record each scroll in their own card, and the decision bar is the
+foot of the record. The filters open from a button beside the search field. The panels of the right
+column become round buttons, one panel open at most: beside the record from 1280 px, over it below.
+At full text a switch shows the abstract or the PDF, one at a time in the same card; the PDF stays
+the choice from a study to the next, and a study without one shows its abstract. A phone keeps the
+layout of D-74, with the new look and the switch.
+
+**Why.** The former light theme was found odd by its user. Eight directions, then four mixes of two of
+them, were drawn before any code; this one was chosen: round shapes, the list still there, the
+record in the middle with little around it. The PDF had been under the abstract, at the bottom of a
+long page.
+
+**Consequences.** The panels are one press away instead of always in sight: a run of the AI shows its
+count on its button. The keys that scroll a page scroll the record. The fix of the height of the
+list (`follow-top.ts`) has no more use and is removed. The screen captures and the video of the home
+page still show the former look, until they are made again. Undo: the commit of this entry.

@@ -38,5 +38,5 @@ Le traitement de vos données, les cookies utilisés et vos droits sont décrits
 
 ## Crédits
 
-- Police : Inter, SIL Open Font License 1.1.
+- Police : DM Sans, SIL Open Font License 1.1.
 - Icônes : Lucide, sous licence ISC.
