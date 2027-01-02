@@ -88,20 +88,20 @@
   },
   "marketing": {
     "home": {
-      "title": "Your whole systematic review in one place",
+      "title": "Your whole systematic review in one place",
       "line": "The AI suggests, you decide.",
       "cta": "Create a free account",
-      "demo": "Demonstration on fictitious studies",
+      "demo": "Demo on fictitious studies",
       "steps": "Steps of the review",
       "pause": "Pause the demo",
       "play": "Play the demo",
       "south": {
         "title": "Costs and benefits of <no>grid extension</no> in southern Europe",
-        "text": "We compare the costs and the benefits of connecting 1,240 remote dwellings in Spain, Portugal and Italy."
+        "text": "We weigh the costs and benefits of connecting 1,240 remote homes in Spain, Portugal and Italy."
       },
       "kenya": {
         "title": "The cost of electricity from <yes>solar mini-grids</yes> in rural Kenya",
-        "text": "We estimate the cost of electricity from 24 <yes>solar mini-grids</yes> operating between 2015 and 2018."
+        "text": "We estimate the cost of electricity from 24 <yes>solar mini-grids</yes> in operation between 2015 and 2018."
       },
       "extraction": {
         "text": "We study <sites>24 solar mini-grids</sites> in <country>rural Kenya</country>. The median cost is <cost>0.62 USD/kWh</cost>.",

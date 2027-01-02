@@ -42,7 +42,7 @@ function Home() {
       <section className="home-ui overflow-x-clip">
         <div className="container-site grid gap-8 pb-16 pt-7 sm:pt-12 lg:min-h-[calc(100dvh-11.5rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:items-center lg:gap-10 lg:py-10 xl:gap-24">
           <div className="text-center lg:text-left">
-            <h1 className="hero-in font-display mx-auto max-w-[13ch] text-balance text-[clamp(2.1rem,10.2vw,2.5rem)] font-semibold leading-[1.04] tracking-[-0.035em] text-ink-950 sm:text-[3.25rem] lg:mx-0 lg:text-5xl lg:leading-[1.04] xl:text-7xl xl:leading-[1.03]">{t("title")}</h1>
+            <h1 className="hero-in font-display mx-auto max-w-[15ch] text-balance lg:max-w-[13ch] text-[clamp(2.1rem,10.2vw,2.5rem)] font-semibold leading-[1.04] tracking-[-0.035em] text-ink-950 sm:text-[3.25rem] lg:mx-0 lg:text-5xl lg:leading-[1.04] xl:text-7xl xl:leading-[1.03]">{t("title")}</h1>
             <p className="hero-in mt-4 text-lg text-ink-700 [animation-delay:70ms] lg:mt-6 lg:text-[22px]">{t("line")}</p>
             <div className="hero-in mt-6 [animation-delay:140ms] lg:mt-9">
               <HomeCta className="w-full text-[17px] sm:w-auto sm:px-9 lg:h-14" />
