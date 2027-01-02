@@ -9,8 +9,8 @@
 @custom-variant tall { @media (min-width: 64rem) and (min-height: 36rem) { @slot; } }
 
 /* Krinea design tokens (D-89). One blue family (brand), one ink family that leans to the same
-   blue (ink). The marketing pages are white; the application sits on a pale blue ground, its
-   surfaces white and round (further down). The semantic
+   blue (ink). The marketing pages are white; the home page and the application sit on a pale blue
+   ground, their surfaces white and round (further down). The semantic
    screening colours (include, maybe, exclude, conflict, pending) belong to the application
    and are not marketing accents. */
 :root {
@@ -88,10 +88,10 @@
 }
 
 /* The application (every page under the app shell, which carries .app-ui): white surfaces on
-   a pale blue ground. Set from the root, so that the menus and dialogs, which render outside
-   the shell, follow. */
-:root:has(.app-ui) { --background: #e8edfb; }
-@media not print { .dark:has(.app-ui) { --background: #0b1220; } }
+   a pale blue ground, and the home page with it (D-91). Set from the root, so that the menus and
+   dialogs, which render outside the shell, follow. */
+:root:has(.app-ui, .home-ui) { --background: #e8edfb; }
+@media not print { .dark:has(.app-ui, .home-ui) { --background: #0b1220; } }
 
 /* On a phone the messages at the foot of the window stay above the tabs of the review, and above
    the decision bar where there is one (D-74). */
@@ -324,24 +324,80 @@
 .prose-krinea td { @apply border-b border-border py-2 pr-4 align-top; }
 .prose-krinea h2 + p, .prose-krinea h3 + p { @apply mt-3; }
 
-/* Marketing motion: the hero screening demo and the hero bleed. The card enters, leaves or
-   crossfades through a data attribute set by the ScreeningDemo component; decision buttons
-   and key caps change colour in place. Everything is off under prefers-reduced-motion. */
-.demo-card[data-anim="in"] { animation: demo-in 360ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-.demo-card[data-anim="out"] { animation: demo-out 240ms ease-in both; }
-.demo-card[data-anim="fade"] { animation: demo-fade 300ms ease both; }
-@keyframes demo-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-@keyframes demo-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-8px); } }
-@keyframes demo-fade { from { opacity: 0; } to { opacity: 1; } }
-.demo-decision { transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease; }
-.demo-kbd { transition: background-color 80ms ease, color 80ms ease, border-color 80ms ease; }
+/* The deck of the home page (D-91, home-demo.tsx). The card in front comes from the one behind it,
+   and leaves the way of its decision with the word stamped on it, as in the application; the others
+   move up by one. --x, --turn and --reach follow the pointer while the card is held. */
+.deck { --fly: 112%; --out: cubic-bezier(0.16, 1, 0.3, 1); }
+@media (min-width: 64rem) { .deck { --fly: 62%; } }
+.deck-tab { transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1); }
+.deck-near, .deck-far { transform-origin: 50% 100%; }
+.deck-near { transform: translateY(0.75rem) scale(0.94); opacity: 0.7; animation: deck-near 480ms var(--out); }
+.deck-far { transform: translateY(1.5rem) scale(0.88); opacity: 0.4; animation: deck-far 480ms var(--out); }
+.deck-sheet { transform-origin: 50% 100%; animation: deck-front 480ms var(--out); }
+@keyframes deck-front { from { transform: translateY(0.75rem) scale(0.94); } }
+@keyframes deck-near { from { transform: translateY(1.5rem) scale(0.88); opacity: 0.4; } }
+@keyframes deck-far { from { transform: translateY(2.25rem) scale(0.82); opacity: 0; } }
 
-/* The hero demo panel runs to the right edge of the viewport from lg, whatever the gutter. */
-@media (min-width: 1024px) {
-  .hero-bleed-right { margin-right: min(calc(-1 * var(--gutter)), calc((var(--container) - 100vw) / 2)); }
+.deck-study { touch-action: pan-y pinch-zoom; cursor: grab; transform: translateX(var(--x, 0)) rotate(var(--turn, 0deg)); transition: transform 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.deck-study[data-held] { cursor: grabbing; transition: none; }
+.deck-stamp { position: absolute; top: 1.25rem; z-index: 1; padding: 0 0.75rem; border: 3px solid currentColor; border-radius: 999px; background: var(--card); font-size: 1.125rem; font-weight: 800; line-height: 1.7; letter-spacing: 0.05em; text-transform: uppercase; opacity: 0; pointer-events: none; }
+.deck-stamp[data-for="include"] { left: 1.25rem; color: var(--include); transform: rotate(-8deg); }
+.deck-stamp[data-for="exclude"] { right: 1.25rem; color: var(--exclude); transform: rotate(8deg); }
+.deck-stamp[data-for="maybe"] { left: 50%; color: var(--maybe-ink); transform: translateX(-50%) rotate(-3deg); }
+[data-lean="include"] > * > .deck-stamp[data-for="include"],
+[data-lean="exclude"] > * > .deck-stamp[data-for="exclude"] { opacity: var(--reach, 0); }
+
+.deck-sheet[data-exit] { cursor: auto; }
+.deck-sheet[data-exit="include"] { --side: 1; }
+.deck-sheet[data-exit="exclude"] { --side: -1; }
+.deck-sheet:is([data-exit="include"], [data-exit="exclude"]) { animation: deck-decide 820ms both; }
+.deck-sheet[data-thrown]:is([data-exit="include"], [data-exit="exclude"]) { animation: deck-throw 300ms cubic-bezier(0.4, 0, 1, 1) both; }
+.deck-sheet[data-exit="maybe"] { animation: deck-rise 820ms both; }
+.deck-sheet[data-exit="up"] { animation: deck-lift 380ms cubic-bezier(0.4, 0, 1, 1) both; }
+@keyframes deck-decide {
+  from { transform: none; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+  55% { transform: translateX(calc(var(--side) * 1.75rem)) rotate(calc(var(--side) * 2.5deg)); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  85% { opacity: 1; }
+  to { transform: translateX(calc(var(--side) * var(--fly))) rotate(calc(var(--side) * 11deg)); opacity: 0; }
 }
+@keyframes deck-throw {
+  from { transform: translateX(var(--x, 0)) rotate(var(--turn, 0deg)); }
+  60% { opacity: 1; }
+  to { transform: translateX(calc(var(--side) * var(--fly))) rotate(calc(var(--side) * 11deg)); opacity: 0; }
+}
+@keyframes deck-rise {
+  from { transform: none; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+  55% { transform: translateY(-1rem); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  80% { opacity: 1; }
+  to { transform: translateY(-45%); opacity: 0; }
+}
+@keyframes deck-lift { 50% { opacity: 1; } to { transform: translateY(-14%) scale(0.98); opacity: 0; } }
+/* The decision taken: its word in white on its colour, its button pressed. */
+.deck-sheet[data-exit="include"] :is(.deck-stamp, .deck-decision)[data-for="include"] { background: var(--include-solid); color: #fff; }
+.deck-sheet[data-exit="exclude"] :is(.deck-stamp, .deck-decision)[data-for="exclude"] { background: var(--exclude-solid); color: #fff; }
+.deck-sheet[data-exit="maybe"] :is(.deck-stamp, .deck-decision)[data-for="maybe"] { background: var(--maybe-solid); color: #fff; }
+.deck-sheet[data-exit="include"] .deck-stamp[data-for="include"],
+.deck-sheet[data-exit="exclude"] .deck-stamp[data-for="exclude"],
+.deck-sheet[data-exit="maybe"] .deck-stamp[data-for="maybe"] { border-color: transparent; opacity: 1; animation: deck-stamp 200ms var(--out); }
+@keyframes deck-stamp { from { opacity: 0; scale: 1.35; } }
 
+/* A sentence the AI relies on is marked from left to right, then its value comes into the form. */
+.deck-quote { border-radius: 6px; padding: 1px 3px; margin: 0 -3px; color: inherit; background: linear-gradient(var(--brand-200), var(--brand-200)) 0 0 / 100% 100% no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone; animation: deck-quote 520ms var(--out) var(--at, 0ms) backwards; }
+@keyframes deck-quote { from { background-size: 0% 100%; } }
+.deck-value { animation: deck-value 420ms var(--out) calc(var(--at, 0ms) + 380ms) backwards; }
+@keyframes deck-value { from { opacity: 0; transform: translateY(-0.5rem); filter: blur(5px); } }
+
+/* The diagram draws itself from the top. */
+.deck-box { animation: deck-box 420ms var(--out) var(--at, 0ms) backwards; }
+.deck-across { transform-origin: 0 50%; animation: deck-across 220ms ease-out var(--at, 0ms) backwards; }
+.deck-down { transform-origin: 50% 0; animation: deck-down 240ms ease-out var(--at, 0ms) backwards; }
+@keyframes deck-box { from { opacity: 0; transform: scale(0.94); } }
+@keyframes deck-across { from { transform: scaleX(0); } }
+@keyframes deck-down { from { transform: scaleY(0); } }
+
+/* With less motion the deck does not play alone; a card fades where it would fly. */
 @media (prefers-reduced-motion: reduce) {
-  .demo-card[data-anim] { animation: none; }
-  .demo-decision, .demo-kbd { transition: none; }
+  .deck-tab, .deck-study { transition: none; }
+  .deck-near, .deck-far, .deck-sheet, .deck-quote, .deck-value, .deck-box, .deck-across, .deck-down { animation: none; }
+  .deck-sheet[data-exit], .deck-sheet[data-thrown][data-exit] { animation: sheet-fade-out 260ms 120ms linear both; }
 }

@@ -1667,3 +1667,22 @@ from the former blueprint keeps its worker until it is deleted in the dashboard,
 removes no service. The variable is now changed in the file, as a sync resets a fixed value. Undo:
 uncomment the block and set the variable to "0", then give the worker its keys
 (`docs/deploy-render.md`).
+
+## D-91 · 2027-01-02 · decided · The home page is one screen
+
+**Decision.** Replaces the home page of D-25. A title, a line, one button and a deck of cards
+(`home-demo.tsx`), on the ground of the application (D-89). The deck follows a study: two references
+are screened, the AI fills in the form of the one kept and quotes its words, a person verifies, the
+PRISMA diagram draws itself. It plays alone, can be paused, and answers to the visitor: a card is
+swiped or decided with its buttons, a step is chosen at the top. For those who ask for less motion
+it does not play alone. The header of this page offers to sign in, the button being in the page, and
+its footer keeps contact, support and the legal pages. The sections, the video and their components
+are gone.
+
+**Why.** On a phone the page was thirteen screens long, and its user found it heavy, with too much
+text. What it said is elsewhere: the questions on the Pricing page, the rest in the guide and on the
+About page.
+
+**Consequences.** The studies and the figures of the deck are made up, in the language of the page,
+and it is not the code of the screening page: a change of look there is to be carried over by hand.
+The captures and the video in `public/` are no longer shown anywhere. Undo: the commit of this entry.
