@@ -34,33 +34,36 @@ export function LanguageSwitch({ className, bare = false }: { className?: string
   );
 }
 
-const NAV: { key: "howItWorks" | "pricing" | "docs" | "about"; href: string; path: string }[] = [
-  { key: "howItWorks", href: "/#how-it-works", path: "/#how-it-works" },
-  { key: "pricing", href: "/pricing", path: "/pricing" },
-  { key: "docs", href: "/guide", path: "/guide" },
-  { key: "about", href: "/about", path: "/about" },
-];
+const NAV = [
+  { key: "pricing", href: "/pricing" },
+  { key: "docs", href: "/guide" },
+  { key: "about", href: "/about" },
+] as const;
 
-/** Full-width header: wordmark at the far left of the viewport, primary button at the far right. */
+/** Full-width header: wordmark at the far left of the viewport, primary button at the far right.
+ *  The home page has its own button to open an account: there the header only offers to sign in. */
 export function SiteHeader() {
   const t = useTranslations("nav");
   const c = useTranslations("common");
-  const m = useTranslations("marketing.hero");
+  const m = useTranslations("marketing.home");
   const pathname = usePathname();
+  const home = pathname === "/";
   const { data: me } = useMe();
   const [open, setOpen] = useState(false);
   const primary = me ? (
     <Button asChild><Link href="/app">{t("app")}</Link></Button>
+  ) : home ? (
+    <Button variant="outline" className="border-[var(--surface-line)] shadow-card" asChild><Link href="/sign-in">{c("signIn")}</Link></Button>
   ) : (
-    <Button asChild><Link href="/sign-up"><span className="sm:hidden">{c("signUp")}</span><span className="hidden sm:inline">{m("primary")}</span></Link></Button>
+    <Button asChild><Link href="/sign-up"><span className="sm:hidden">{c("signUp")}</span><span className="hidden sm:inline">{m("cta")}</span></Link></Button>
   );
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
+    <header className={cn("sticky top-0 z-40 border-b bg-background/90 backdrop-blur", home ? "border-transparent" : "border-border")}>
       <div className="flex h-16 items-center px-4 sm:px-6 lg:px-8 xl:h-[72px]">
         <Link href="/" className="flex shrink-0 items-center" aria-label="Krinea"><KrineaWordmark /></Link>
         <nav className="ml-10 hidden items-center gap-8 text-[15px] font-medium text-ink-700 md:flex" aria-label="Main">
           {NAV.map((n) => {
-            const active = n.path !== "/#how-it-works" && pathname === n.path;
+            const active = pathname === n.href;
             return (
               <Link key={n.key} href={n.href} aria-current={active ? "page" : undefined} className={cn("link-grow py-1 hover:text-ink-950", active && "text-ink-950")}>
                 {t(n.key)}
@@ -71,7 +74,7 @@ export function SiteHeader() {
         <div className="ml-auto flex items-center gap-2 sm:gap-4">
           <a href={REPO_URL} target="_blank" rel="noreferrer" className="link-grow hidden text-[13px] text-ink-500 hover:text-ink-950 xl:inline">{t("source")}</a>
           <LanguageSwitch bare className="hidden sm:block" />
-          {!me && <Button variant="ghost" className="hidden md:inline-flex" asChild><Link href="/sign-in">{c("signIn")}</Link></Button>}
+          {!me && !home && <Button variant="ghost" className="hidden md:inline-flex" asChild><Link href="/sign-in">{c("signIn")}</Link></Button>}
           {primary}
           <Button variant="ghost" size="icon" className="md:hidden" aria-label={t("menu")} onClick={() => setOpen(true)}><Menu className="size-5" /></Button>
         </div>
@@ -90,7 +93,7 @@ export function SiteHeader() {
             ) : (
               <>
                 <Button variant="outline" asChild><Link href="/sign-in" onClick={() => setOpen(false)}>{c("signIn")}</Link></Button>
-                <Button asChild><Link href="/sign-up" onClick={() => setOpen(false)}>{m("primary")}</Link></Button>
+                <Button asChild><Link href="/sign-up" onClick={() => setOpen(false)}>{m("cta")}</Link></Button>
               </>
             )}
           </div>

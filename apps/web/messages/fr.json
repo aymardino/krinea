@@ -87,146 +87,45 @@
     }
   },
   "marketing": {
-    "hero": {
-      "title": "Revues systématiques : l'IA extrait les données, vous les vérifiez.",
-      "lede": "Krinea réunit toute votre revue systématique au même endroit, de l'import des références au diagramme PRISMA 2020. Pour l'extraction, l'IA pré-remplit votre grille en citant la phrase exacte derrière chaque valeur, et vous n'avez plus qu'à vérifier. Open source, seul ou en équipe.",
-      "primary": "Créer un compte gratuit",
-      "secondary": "Voir comment ça marche",
-      "note": "Sans carte bancaire. Licence AGPL-3.0. Hébergé à Francfort (UE), ou chez vous.",
-      "demoCaption": "Démonstration réalisée avec la vraie interface de sélection, sur une revue d'exemple de 55 références fictives."
-    },
-    "demo": {
-      "stage": "Titre et résumé",
-      "progress": "{done} / {total} traitées par vous",
-      "reason": "Motif d'exclusion",
-      "note": "Note",
-      "hint": "I inclure · M peut-être · E exclure",
+    "home": {
+      "title": "Toute votre revue systématique au même endroit",
+      "line": "L'IA propose, vous décidez.",
+      "cta": "Créer un compte gratuit",
+      "demo": "Démonstration sur des études fictives",
+      "steps": "Étapes de la revue",
       "pause": "Mettre la démonstration en pause",
-      "play": "Relancer la démonstration"
-    },
-    "facts": {
-      "licence": {
-        "label": "Licence",
-        "value": "AGPL-3.0, moteur sous licence MIT"
+      "play": "Relancer la démonstration",
+      "south": {
+        "title": "Coûts et bénéfices de l''<no>extension du réseau</no> électrique en Europe du Sud",
+        "text": "Nous comparons le coût et les bénéfices du raccordement de 1 240 logements isolés en Espagne, au Portugal et en Italie."
       },
-      "imports": {
-        "label": "Formats",
-        "value": "RIS, BibTeX, PubMed, Web of Science, CSV, TSV, Excel"
+      "kenya": {
+        "title": "Le coût de l'électricité des <yes>mini-réseaux solaires</yes> au Kenya rural",
+        "text": "Nous estimons le coût de l'électricité de 24 <yes>mini-réseaux solaires</yes> en service entre 2015 et 2018."
       },
-      "screening": {
-        "label": "Sélection",
-        "value": "Seul ou en équipe, en aveugle, avec gestion des désaccords"
+      "extraction": {
+        "text": "Nous étudions <sites>24 mini-réseaux solaires</sites> au <country>Kenya rural</country>. Le coût médian est de <cost>0,62 USD/kWh</cost>.",
+        "sites": {
+          "label": "Sites",
+          "value": "24"
+        },
+        "country": {
+          "label": "Pays",
+          "value": "Kenya"
+        },
+        "cost": {
+          "label": "Coût",
+          "value": "0,62 USD/kWh"
+        }
       },
-      "reporting": {
-        "label": "Rapport",
-        "value": "Effectifs et diagramme PRISMA 2020"
-      },
-      "hosting": {
-        "label": "Hébergement",
-        "value": "Francfort (UE), ou votre propre serveur"
+      "prisma": {
+        "identified": "Identifiées",
+        "screened": "Triées",
+        "assessed": "Évaluées",
+        "included": "Études incluses",
+        "duplicates": "Doublons",
+        "excluded": "Exclues"
       }
-    },
-    "how": {
-      "title": "Une revue, cinq étapes.",
-      "lede": "Une revue systématique passe par cinq étapes, et Krinea les réunit dans un seul espace de travail, d'où tout peut être exporté à tout moment. Les écrans ci-dessous sont ceux de la vraie application, sur une revue d'exemple composée de 55 références fictives.",
-      "stage": "Étape {n} sur 5",
-      "tabs": {
-        "import": "Import",
-        "dedup": "Doublons",
-        "screen": "Sélection",
-        "extract": "Extraction",
-        "report": "Rapport"
-      },
-      "import": {
-        "title": "Importez tous vos exports de recherche.",
-        "b1": "Déposez vos fichiers RIS, BibTeX, PubMed, Web of Science, CSV, TSV ou Excel : le format est reconnu automatiquement.",
-        "b2": "Chaque fichier est conservé comme un lot distinct, avec sa base de données d'origine et sa date d'import.",
-        "b3": "Dès ce premier import, les effectifs par source commencent à alimenter le diagramme PRISMA.",
-        "alt": "Page Données d'une revue : trois compteurs, la zone d'import et un tableau listant deux fichiers importés"
-      },
-      "dedup": {
-        "title": "Éliminez les doublons, en gardant la trace.",
-        "b1": "Les références qui partagent le même DOI ou le même titre sont fusionnées automatiquement.",
-        "b2": "Lorsque la ressemblance est moins nette, Krinea vous présente les deux références côte à côte avec leur score de similarité, et c'est vous qui tranchez.",
-        "b3": "Toute fusion reste réversible.",
-        "alt": "Panneau des doublons avec deux curseurs de similarité et des paires de références presque identiques à vérifier"
-      },
-      "screen": {
-        "title": "Sélectionnez les études, seul ou en équipe.",
-        "b1": "La sélection se fait d'abord sur titre et résumé, puis sur texte intégral, avec vos mots-clés surlignés et les raccourcis I, M et E pour aller vite.",
-        "b2": "En double lecture, chaque relecteur décide sans voir le choix des autres ; les désaccords sont ensuite réunis dans une liste pour être tranchés.",
-        "b3": "Chaque décision est enregistrée avec son motif, son auteur et son heure.",
-        "alt": "Écran de sélection : la liste des références avec la progression, une fiche avec les mots-clés surlignés et les boutons Inclure, Peut-être et Exclure"
-      },
-      "extract": {
-        "title": "Extrayez les données, citations à l'appui.",
-        "b1": "Vous définissez la grille, puis l'IA la remplit à partir de chaque PDF.",
-        "b2": "Chaque valeur proposée est accompagnée du passage exact dont elle provient, pour que vous puissiez la contrôler sans rouvrir l'article.",
-        "b3": "Tant qu'une personne ne l'a pas validée, une valeur n'est qu'une proposition.",
-        "alt": "Grille d'extraction avec des valeurs et, sous chacune, le passage dont elle est tirée"
-      },
-      "report": {
-        "title": "Produisez le diagramme PRISMA 2020 officiel.",
-        "b1": "Les effectifs du diagramme sont calculés à partir de vos décisions, si bien que vous n'avez rien à ressaisir.",
-        "b2": "Vous pouvez ensuite télécharger le diagramme en SVG, et les notices de chaque étape en RIS, CSV ou Excel, filtrées par décision, motif d'exclusion, fichier ou étiquette.",
-        "b3": "Le journal des décisions s'exporte lui aussi, pour la traçabilité.",
-        "alt": "Page PRISMA 2020 : six compteurs, le bouton de téléchargement SVG et le haut du diagramme de flux"
-      }
-    },
-    "photoBand": {
-      "caption": "Lecture dans une bibliothèque. Photo : Tima Miroshnichenko, Pexels.",
-      "alt": "Un chercheur lit sur son ordinateur portable, à une table de bibliothèque, des livres ouverts à côté de lui"
-    },
-    "story": {
-      "title": "Conçu par un chercheur, pour ses propres revues.",
-      "p1": "Krinea a commencé comme un simple script, écrit pendant une vraie revue systématique sur les modèles énergétiques de long terme en Afrique. Il fallait extraire des données structurées de centaines de PDF sans jamais perdre la trace du passage d'où venait chaque valeur. Le script s'est enrichi d'une grille, puis d'une citation à côté de chaque valeur, puis d'une étape de sélection pour que l'équipe décide d'abord quels articles lire.",
-      "p2": "Aujourd'hui, Krinea est un projet open source indépendant, maintenu par un développeur-chercheur installé en France, sans entreprise derrière lui. La version hébergée tourne à Francfort et reste gratuite pendant la bêta. Le code est sous licence AGPL-3.0 : quoi qu'il arrive, vous pourrez toujours le faire tourner vous-même.",
-      "link": "Lire toute l'histoire"
-    },
-    "two": {
-      "title": "Pensé pour le travail en équipe, désaccords compris.",
-      "lede": "La plupart des revues se font à plusieurs, et c'est précisément pour cela que Krinea a été conçu. Chaque relecteur travaille de son côté, en aveugle si la revue le prévoit, puis les désaccords sont rassemblés dans une liste où l'on peut les trancher en connaissance de cause, pendant que l'avancement de chacun reste visible.",
-      "f1": "Lecture simple ou double, au choix pour chaque revue, quel que soit le nombre de membres.",
-      "f2": "Le mode aveugle s'applique à chaque étape, sur titre et résumé comme sur texte intégral.",
-      "f3": "Un désaccord se règle avec les deux décisions et leurs motifs sous les yeux, et la décision finale est consignée.",
-      "link": "Invitez un collègue depuis les réglages de la revue",
-      "credit": "Photo : Kaboompics, Pexels.",
-      "alt": "Deux collègues examinent ensemble un rapport imprimé"
-    },
-    "principles": {
-      "title": "Six principes qui ne bougeront pas.",
-      "ai": {
-        "title": "L'IA propose, une personne décide.",
-        "text": "Ses suggestions sont enregistrées à part des décisions, si bien qu'elles ne valent jamais décision tant que quelqu'un ne les a pas reprises à son compte."
-      },
-      "reason": {
-        "title": "Chaque décision garde son motif.",
-        "text": "Qu'il s'agisse d'une inclusion, d'une exclusion ou d'un doute, le motif, l'auteur et l'heure sont consignés dans un journal que vous pouvez exporter."
-      },
-      "blind": {
-        "title": "La double lecture se fait en aveugle.",
-        "text": "Chacun décide sans voir le choix de l'autre, et ce n'est qu'une fois les deux décisions saisies que les désaccords apparaissent."
-      },
-      "yours": {
-        "title": "Vos données vous appartiennent.",
-        "text": "Références, journal des décisions, extractions et diagramme PRISMA s'exportent en RIS, CSV ou Excel, à tout moment et sans abonnement."
-      },
-      "open": {
-        "title": "Open source, pour de bon.",
-        "text": "L'application est publiée sous licence AGPL-3.0 et le moteur sous licence MIT, de sorte que vous pouvez l'héberger vous-même avec Docker Compose ou le blueprint Render."
-      },
-      "lang": {
-        "title": "En français et en anglais.",
-        "text": "L'interface, les e-mails et ce site ont été rédigés dans les deux langues, séparément plutôt que traduits automatiquement."
-      }
-    },
-    "open": {
-      "title": "Développé au grand jour.",
-      "lede": "Krinea est en version {version}. Chaque modification est publique. Les trois plus récentes :",
-      "releases": "Toutes les versions sur GitHub",
-      "roadmap": "Feuille de route et tickets ouverts",
-      "credit": "Photo : Kaboompics, Pexels.",
-      "alt": "Une main surligne un passage dans un manuel"
     },
     "faq": {
       "title": "Les questions qu'on nous pose en premier.",
@@ -259,24 +158,12 @@
       }
     },
     "closing": {
-      "title": "Lancez votre première revue. C'est gratuit.",
-      "lede": "Importez un premier export de recherche, invitez un collègue si vous le souhaitez, et avancez en sachant que tout reste exportable, dès le premier jour.",
-      "primary": "Créer un compte gratuit",
       "secondary": "Lire la documentation"
     },
     "about": {
       "photoCredit": "La bibliothèque Balme de l'Université du Ghana, à Accra. Photo : Maxx Sas, Pexels."
     },
-    "footer": "Conçu pour la synthèse des connaissances. © {year} Krinea.",
-    "video": {
-      "kicker": "Krinea en 40 secondes",
-      "title": "Une revue complète, de l'import au diagramme PRISMA.",
-      "text": "Les écrans sont ceux de la vraie application, sur une revue d'exemple de 55 références fictives. Sans son.",
-      "play": "Lire la vidéo",
-      "pause": "Mettre en pause",
-      "aria": "Présentation de Krinea en 40 secondes, sans son",
-      "caption": "Vidéo réalisée à partir de captures réelles de l'application. Les noms, les articles et les chiffres sont fictifs."
-    }
+    "footer": "Conçu pour la synthèse des connaissances. © {year} Krinea."
   },
   "pricing": {
     "title": "Des tarifs simples, un code ouvert.",

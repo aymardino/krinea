@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
+import { Link, usePathname } from "@/i18n/navigation";
 import { KrineaWordmark } from "@/components/brand/logo";
 import { LanguageSwitch } from "@/components/marketing/site-header";
 import { ThemeSelect } from "@/components/theme-choice";
@@ -9,7 +9,43 @@ import { APP_VERSION, REPO_URL, SUPPORT_URL } from "@/lib/site";
 
 type FooterLink = { label: string; href: string; external?: boolean };
 
+function FooterAnchor({ link }: { link: FooterLink }) {
+  const look = "transition-colors duration-150 hover:text-ink-950";
+  return link.external
+    ? <a href={link.href} target="_blank" rel="noreferrer" className={look}>{link.label}</a>
+    : <Link href={link.href} className={look}>{link.label}</Link>;
+}
+
+/** The foot of the home page (D-91): the links the law asks for, contact and support, on a line. */
+function HomeFooter() {
+  const t = useTranslations("nav");
+  const links: FooterLink[] = [
+    { label: t("footer.contact"), href: "/contact" },
+    { label: t("footer.support"), href: SUPPORT_URL, external: true },
+    { label: t("footer.privacy"), href: "/privacy" },
+    { label: t("footer.terms"), href: "/terms" },
+    { label: t("footer.legalNotice"), href: "/legal" },
+  ];
+  return (
+    <footer className="text-[13px] text-ink-500">
+      <div className="container-site flex flex-col items-center gap-x-8 gap-y-5 pb-8 lg:flex-row lg:justify-between">
+        <div className="text-center lg:text-left">
+          <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2 lg:justify-start">
+            {links.map((l) => <li key={l.href}><FooterAnchor link={l} /></li>)}
+          </ul>
+          <p className="mt-3 text-balance">{t("footer.independence")}</p>
+        </div>
+        <div className="flex shrink-0 gap-2"><LanguageSwitch /><ThemeSelect /></div>
+      </div>
+    </footer>
+  );
+}
+
 export function SiteFooter() {
+  return usePathname() === "/" ? <HomeFooter /> : <FullFooter />;
+}
+
+function FullFooter() {
   const t = useTranslations("nav");
   const m = useTranslations("marketing");
   const c = useTranslations("common");
@@ -54,13 +90,7 @@ export function SiteFooter() {
               <p className="text-[13px] font-medium text-ink-950">{g.title}</p>
               <ul className="mt-3 space-y-2 text-sm text-ink-500">
                 {g.links.map((l) => (
-                  <li key={l.label}>
-                    {l.external ? (
-                      <a href={l.href} target="_blank" rel="noreferrer" className="transition-colors duration-150 hover:text-ink-950">{l.label}</a>
-                    ) : (
-                      <Link href={l.href} className="transition-colors duration-150 hover:text-ink-950">{l.label}</Link>
-                    )}
-                  </li>
+                  <li key={l.label}><FooterAnchor link={l} /></li>
                 ))}
               </ul>
             </div>

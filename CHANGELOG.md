@@ -6,6 +6,10 @@ Zenodo with its own DOI.
 
 ## [Unreleased]
 
+- **Home page.** One screen instead of a long page: what Krinea is, one button,
+  and a deck of cards that shows a study being screened, extracted and counted
+  in the PRISMA diagram. On a phone, the card can be swiped. The questions and
+  answers stay on the Pricing page.
 - **A new look, softer and rounder.** White cards on a pale blue ground, a
   typeface with rounder letters (DM Sans), large round buttons, and the tabs of
   the review in a bar at the top of the page. It holds for the whole

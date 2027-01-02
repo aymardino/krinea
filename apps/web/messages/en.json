@@ -87,146 +87,45 @@
     }
   },
   "marketing": {
-    "hero": {
-      "title": "Systematic reviews: the AI extracts the data, you verify it.",
-      "lede": "Krinea keeps your whole systematic review in one place, from importing references to the PRISMA 2020 diagram. For extraction, the AI fills in your form and quotes the exact sentence behind each value, so you only have to check. Open source, alone or as a team.",
-      "primary": "Create a free account",
-      "secondary": "See how it works",
-      "note": "No credit card. AGPL-3.0. Hosted in Frankfurt (EU) or on your own server.",
-      "demoCaption": "Live demo built from the real screening view, on a sample review of 55 fictitious records."
-    },
-    "demo": {
-      "stage": "Title and abstract",
-      "progress": "{done, number} / {total, number} screened by you",
-      "reason": "Exclusion reason",
-      "note": "Note",
-      "hint": "I include · M maybe · E exclude",
+    "home": {
+      "title": "Your whole systematic review in one place",
+      "line": "The AI suggests, you decide.",
+      "cta": "Create a free account",
+      "demo": "Demonstration on fictitious studies",
+      "steps": "Steps of the review",
       "pause": "Pause the demo",
-      "play": "Play the demo"
-    },
-    "facts": {
-      "licence": {
-        "label": "Licence",
-        "value": "AGPL-3.0, engine under MIT"
+      "play": "Play the demo",
+      "south": {
+        "title": "Costs and benefits of <no>grid extension</no> in southern Europe",
+        "text": "We compare the costs and the benefits of connecting 1,240 remote dwellings in Spain, Portugal and Italy."
       },
-      "imports": {
-        "label": "Imports",
-        "value": "RIS, BibTeX, PubMed, Web of Science, CSV, TSV, Excel"
+      "kenya": {
+        "title": "The cost of electricity from <yes>solar mini-grids</yes> in rural Kenya",
+        "text": "We estimate the cost of electricity from 24 <yes>solar mini-grids</yes> operating between 2015 and 2018."
       },
-      "screening": {
-        "label": "Screening",
-        "value": "Alone or as a team, blind, with disagreements handled"
+      "extraction": {
+        "text": "We study <sites>24 solar mini-grids</sites> in <country>rural Kenya</country>. The median cost is <cost>0.62 USD/kWh</cost>.",
+        "sites": {
+          "label": "Sites",
+          "value": "24"
+        },
+        "country": {
+          "label": "Country",
+          "value": "Kenya"
+        },
+        "cost": {
+          "label": "Cost",
+          "value": "0.62 USD/kWh"
+        }
       },
-      "reporting": {
-        "label": "Reporting",
-        "value": "PRISMA 2020 counts and diagram"
-      },
-      "hosting": {
-        "label": "Hosting",
-        "value": "Frankfurt (EU), or your own server"
+      "prisma": {
+        "identified": "Identified",
+        "screened": "Screened",
+        "assessed": "Assessed",
+        "included": "Studies included",
+        "duplicates": "Duplicates",
+        "excluded": "Excluded"
       }
-    },
-    "how": {
-      "title": "One review, five stages.",
-      "lede": "A systematic review goes through five stages, and Krinea keeps them in one workspace from which everything can be exported at any time. The screens below are the real application, on a sample review of 55 fictitious records.",
-      "stage": "Stage {n} of 5",
-      "tabs": {
-        "import": "Import",
-        "dedup": "Deduplicate",
-        "screen": "Screen",
-        "extract": "Extract",
-        "report": "Report"
-      },
-      "import": {
-        "title": "Import every search export.",
-        "b1": "Drop in your RIS, BibTeX, PubMed, Web of Science, CSV, TSV or Excel files: the format is recognised on upload.",
-        "b2": "Each file is kept as a separate batch, with its source database and the date it came in.",
-        "b3": "From that first import, the counts per source start feeding the PRISMA diagram.",
-        "alt": "Data page of a review: three count tiles, the import box and a table of two imported files"
-      },
-      "dedup": {
-        "title": "Remove duplicates, keep the evidence.",
-        "b1": "References that share a DOI or a title are merged on their own.",
-        "b2": "When the resemblance is less clear, Krinea shows you both records side by side with their similarity score, and you make the call.",
-        "b3": "Any merge can be undone.",
-        "alt": "Duplicates panel with two similarity sliders and pairs of near-identical records to check"
-      },
-      "screen": {
-        "title": "Screen the studies, alone or as a team.",
-        "b1": "Screening starts on title and abstract and moves on to full text, with your keywords highlighted and the I, M and E shortcuts to keep the pace.",
-        "b2": "In double screening, each reviewer decides without seeing the others' choice; the disagreements are then gathered in one list to be settled.",
-        "b3": "Every decision is recorded with its reason, its author and its time.",
-        "alt": "Screening view: the record list with progress, a record card with highlighted keywords and the Include, Maybe and Exclude buttons"
-      },
-      "extract": {
-        "title": "Extract with quotes you can check.",
-        "b1": "You design the form, then the AI fills it in from each PDF.",
-        "b2": "Every proposed value comes with the exact passage it was taken from, so you can check it without reopening the paper.",
-        "b3": "Until a person has validated it, a value is only a proposal.",
-        "alt": "Extraction form with values and, under each value, the sentence it was taken from"
-      },
-      "report": {
-        "title": "Report with the official PRISMA 2020 diagram.",
-        "b1": "The diagram's counts are computed from your decisions, so there is nothing to retype.",
-        "b2": "You can then download the diagram as SVG, and the records of each stage as RIS, CSV or Excel, filtered by decision, exclusion reason, file or label.",
-        "b3": "The decision log exports too, for traceability.",
-        "alt": "PRISMA 2020 page: six count tiles, the Download SVG button and the top of the flow diagram"
-      }
-    },
-    "photoBand": {
-      "caption": "Reading at a library desk. Photo: Tima Miroshnichenko, Pexels.",
-      "alt": "A researcher reading on a laptop at a library desk, open books beside him"
-    },
-    "story": {
-      "title": "Built by a researcher who needed it.",
-      "p1": "Krinea began as a script written during a real systematic review on long-term energy-system models in Africa. Its author needed to pull structured data out of hundreds of PDFs without losing track of where each value came from. The script grew a form, then a quote next to every value, then a screening step so the same team could decide which papers to read at all.",
-      "p2": "Today Krinea is an independent open-source project maintained by one developer-researcher based in France, with no company behind it. The hosted edition runs in Frankfurt and is free while it is in beta. The code is AGPL-3.0, so whatever happens to the hosted edition, you can run it yourself.",
-      "link": "Read the full story"
-    },
-    "two": {
-      "title": "Built for teams, disagreements included.",
-      "lede": "Most reviews are done by several people, and that is exactly what Krinea was designed for. Each reviewer works on their own, blind if the review calls for it, and the disagreements are then gathered in one list where they can be settled with full context, while everyone's progress stays visible.",
-      "f1": "Single or double screening, chosen per review, whatever the size of the team.",
-      "f2": "Blind mode applies at every stage, on title and abstract as on full text.",
-      "f3": "A disagreement is settled with both decisions and their reasons on screen, and the final call is logged.",
-      "link": "Invite a colleague from the review settings",
-      "credit": "Photo: Kaboompics, Pexels.",
-      "alt": "Two colleagues going through a printed report together at a desk"
-    },
-    "principles": {
-      "title": "Six things Krinea will not change its mind about.",
-      "ai": {
-        "title": "The AI suggests. A person decides.",
-        "text": "Its suggestions are stored apart from the decisions, so they never count as one until someone has made them their own."
-      },
-      "reason": {
-        "title": "Every decision keeps its reason.",
-        "text": "Whether it is an inclusion, an exclusion or a doubt, the reason, the author and the time go into a log you can export."
-      },
-      "blind": {
-        "title": "Double screening is blind.",
-        "text": "Each reviewer decides without seeing the other's choice, and only once both decisions are in do the disagreements show up."
-      },
-      "yours": {
-        "title": "Your data leaves when you want.",
-        "text": "References, the decision log, extractions and the PRISMA diagram export as RIS, CSV or Excel, at any time and without a subscription."
-      },
-      "open": {
-        "title": "Open source, for good.",
-        "text": "The application is released under AGPL-3.0 and the engine under MIT, so you can host it yourself with Docker Compose or the Render blueprint."
-      },
-      "lang": {
-        "title": "In French and in English.",
-        "text": "The interface, the e-mails and this site were written in both languages, separately rather than machine-translated."
-      }
-    },
-    "open": {
-      "title": "Built in the open.",
-      "lede": "Krinea is at version {version}. Every change is public. The three most recent, from the repository:",
-      "releases": "All releases on GitHub",
-      "roadmap": "Roadmap and open issues",
-      "credit": "Photo: Kaboompics, Pexels.",
-      "alt": "A hand highlighting a passage in a textbook with a teal highlighter"
     },
     "faq": {
       "title": "Questions people ask first.",
@@ -259,24 +158,12 @@
       }
     },
     "closing": {
-      "title": "Start your first review. It is free.",
-      "lede": "Import a first search export, invite a colleague if you like, and move forward knowing that everything stays exportable, from day one.",
-      "primary": "Create a free account",
       "secondary": "Read the documentation"
     },
     "about": {
       "photoCredit": "The Balme Library at the University of Ghana, Accra. Photo: Maxx Sas, Pexels."
     },
-    "footer": "Made for evidence synthesis. © {year} Krinea.",
-    "video": {
-      "kicker": "Krinea in 40 seconds",
-      "title": "One complete review, from import to PRISMA diagram.",
-      "text": "The screens are the real application, on a sample review of 55 fictitious records. No sound.",
-      "play": "Play the video",
-      "pause": "Pause",
-      "aria": "Krinea presented in 40 seconds, without sound",
-      "caption": "Video made from real screenshots of the application. Names, papers and figures are fictitious."
-    }
+    "footer": "Made for evidence synthesis. © {year} Krinea."
   },
   "pricing": {
     "title": "Simple pricing, open code.",
