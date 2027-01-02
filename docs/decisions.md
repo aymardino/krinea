@@ -1649,3 +1649,21 @@ long page.
 count on its button. The keys that scroll a page scroll the record. The fix of the height of the
 list (`follow-top.ts`) has no more use and is removed. The screen captures and the video of the home
 page still show the former look, until they are made again. Undo: the commit of this entry.
+
+## D-90 · 2027-01-02 · decided · The Render blueprint has no worker service
+
+**Decision.** `render.yaml` declares two services, `tamis-api` and `tamis-web`, and the database. The
+API runs the queued jobs in a thread (`EMBEDDED_WORKER=1`, D-63), a value now written in the
+blueprint instead of typed in the dashboard. The block of `tamis-worker` stays in the file as a
+comment, with the steps to bring it back. Changes the topology of D-21 on Render only: `docker
+compose` keeps its worker, and the default of the variable stays a worker process.
+
+**Why.** The hosted service has run this way since D-63 and its worker service was deleted, but the
+file still declared it: Render creates again, and bills, a service that a blueprint declares and
+that was deleted by hand.
+
+**Consequences.** Those of D-63: the jobs share the memory and the CPU of the API. A deployment made
+from the former blueprint keeps its worker until it is deleted in the dashboard, since a sync
+removes no service. The variable is now changed in the file, as a sync resets a fixed value. Undo:
+uncomment the block and set the variable to "0", then give the worker its keys
+(`docs/deploy-render.md`).
