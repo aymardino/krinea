@@ -1,6 +1,6 @@
-# Render blueprint for Krinea (decisions D-17, D-21, D-23).
+# Render blueprint for Krinea (decisions D-17, D-21, D-23, D-90).
 #
-# Services: PostgreSQL, API, worker, web. Browsers only talk to `tamis-web`; it proxies
+# Services: PostgreSQL, API, web. Browsers only talk to `tamis-web`; it proxies
 # `/api/*` to the API over Render's private network, so the deployment also works on the
 # default *.onrender.com address, without a domain of your own.
 #
@@ -10,16 +10,16 @@
 # Custom domain: add it to `tamis-web` (Settings → Custom domains), then update both values.
 # `fromService` values are filled in when the Blueprint syncs: if a service failed to build
 # during a sync, run "Manual sync" once everything is green so tamis-web gets API_URL.
-# One paid service fewer: set EMBEDDED_WORKER=1 on tamis-api in the dashboard, then suspend
-# tamis-worker. The API runs the queued jobs itself, in a thread (D-63): enough for a small
-# service, while the jobs of a large review then share the memory and the CPU of the API.
-# Cheaper test setup: `plan: free` on tamis-web and tamis-api, INLINE_JOBS=1 on the API, no
-# worker. Free instances cannot receive private-network traffic, so then set API_URL on
-# tamis-web to the API's public https URL by hand (and expect 50 s cold starts).
+# Jobs: the API runs the queued jobs itself, in a thread (EMBEDDED_WORKER=1, D-63), so there is
+# no worker service to pay for. Enough for a small service, while the jobs of a large review
+# share the memory and the CPU of the API. The block of a worker service is kept below as a
+# comment, with the steps to bring it back.
+# Cheaper test setup: `plan: free` on tamis-web and tamis-api, INLINE_JOBS "1" on the API. Free
+# instances cannot receive private-network traffic, so then set API_URL on tamis-web to the
+# API's public https URL by hand (and expect 50 s cold starts).
 # PDFs: set S3_BUCKET / S3_ENDPOINT_URL / S3_REGION (Cloudflare R2, Backblaze B2, OVHcloud…)
-# on tamis-api and tamis-worker. A Render disk attaches to one service only, so a disk on
-# tamis-api at /data works only without a worker service (EMBEDDED_WORKER=1 or
-# INLINE_JOBS=1); with the worker service, use S3.
+# on tamis-api, or attach a disk to it at /data. A Render disk attaches to one service only: with
+# a worker service, use S3, and set it on tamis-worker too.
 # E-mail: the hosted service uses an OVHcloud mailbox (EMAIL_PROVIDER=smtp,
 # SMTP_HOST=ssl0.ovh.net, SMTP_PORT=465); without a provider the API refuses to send.
 databases:
@@ -49,6 +49,10 @@ services:
         value: "true"
       - key: INLINE_JOBS
         value: "0"
+      # The API runs the queued jobs: no worker service. Set here and not in the dashboard, where
+      # a sync would reset it; "0" only together with the tamis-worker block below.
+      - key: EMBEDDED_WORKER
+        value: "1"
       # required: public https URL of the site, e.g. https://krinea.org
       - key: BASE_URL
         sync: false
@@ -99,37 +103,46 @@ services:
       - key: GOOGLE_CLIENT_SECRET
         sync: false
 
-  - type: worker
-    name: tamis-worker
-    runtime: docker
-    dockerfilePath: apps/api/Dockerfile
-    dockerContext: .
-    dockerCommand: python -m krinea_api.worker
-    plan: starter
-    region: frankfurt
-    envVars:
-      - key: KRINEA_ENV
-        value: production
-      - key: DATABASE_URL
-        fromDatabase: { name: tamis-db, property: connectionString }
-      - key: SECRET_KEY
-        fromService: { type: web, name: tamis-api, envVarKey: SECRET_KEY }
-      - key: S3_BUCKET
-        sync: false
-      - key: S3_ENDPOINT_URL
-        sync: false
-      - key: S3_REGION
-        sync: false
-      - key: AWS_ACCESS_KEY_ID
-        sync: false
-      - key: AWS_SECRET_ACCESS_KEY
-        sync: false
-      - key: ANTHROPIC_API_KEY
-        sync: false
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: DEEPSEEK_API_KEY
-        sync: false
+  # The worker as a service of its own, off: the API runs the jobs (EMBEDDED_WORKER above).
+  # To bring it back, at a moment when no job runs:
+  #   1. remove the "# " in front of each line of the block below;
+  #   2. set EMBEDDED_WORKER to "0" on tamis-api, above;
+  #   3. push to the branch the Blueprint follows, and let it sync;
+  #   4. on tamis-worker → Environment, copy the S3_*, AWS_* and AI keys of tamis-api: Render
+  #      does not ask for `sync: false` values when a sync adds a service;
+  #   5. check that /api/health on the site says "jobs": "worker".
+  #
+  # - type: worker
+  #   name: tamis-worker
+  #   runtime: docker
+  #   dockerfilePath: apps/api/Dockerfile
+  #   dockerContext: .
+  #   dockerCommand: python -m krinea_api.worker
+  #   plan: starter
+  #   region: frankfurt
+  #   envVars:
+  #     - key: KRINEA_ENV
+  #       value: production
+  #     - key: DATABASE_URL
+  #       fromDatabase: { name: tamis-db, property: connectionString }
+  #     - key: SECRET_KEY
+  #       fromService: { type: web, name: tamis-api, envVarKey: SECRET_KEY }
+  #     - key: S3_BUCKET
+  #       sync: false
+  #     - key: S3_ENDPOINT_URL
+  #       sync: false
+  #     - key: S3_REGION
+  #       sync: false
+  #     - key: AWS_ACCESS_KEY_ID
+  #       sync: false
+  #     - key: AWS_SECRET_ACCESS_KEY
+  #       sync: false
+  #     - key: ANTHROPIC_API_KEY
+  #       sync: false
+  #     - key: GEMINI_API_KEY
+  #       sync: false
+  #     - key: DEEPSEEK_API_KEY
+  #       sync: false
 
   - type: web
     name: tamis-web

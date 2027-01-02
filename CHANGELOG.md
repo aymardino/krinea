@@ -74,6 +74,11 @@ Zenodo with its own DOI.
   export stay right; undoing a consensus decision puts back the consensus it
   had replaced. Every change of a decision is now kept on the server, ready
   for an export of their history.
+- **Hosting.** The Render blueprint no longer has a worker service: the API runs
+  the queued jobs itself (`EMBEDDED_WORKER=1`), one paid service fewer. The
+  worker stays in `render.yaml` as a comment, with the steps to bring it back.
+  A worker service created by an earlier version is not removed by a sync:
+  delete it in the dashboard (`docs/deploy-render.md`).
 
 ## [0.4.0] - 2026-12-16
 
